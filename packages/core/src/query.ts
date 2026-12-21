@@ -1,6 +1,6 @@
 // Turns a user's words into filters (D30). No fuzzy matching: a word we don't recognise must match a dish name.
 import type { dishes } from "@twiggy/db";
-import { type Allergen, toAllergens, unknownAllergen } from "./dietary.ts";
+import { type Allergen, ALLERGEN_WORDS, toAllergens, unknownAllergen } from "./dietary.ts";
 import { type City, toCity } from "./places.ts";
 import { keysFor, singular } from "./words.ts";
 
@@ -25,12 +25,21 @@ export type ParsedQuery = {
   exclude: Allergen[];
   warnings: string[];
   veg_type?: typeof dishes.$inferSelect.veg_type;
+  /** Set by "no meat" and the like. Unlike `veg_type: "veg"`, it leaves egg dishes in. */
+  no_nonveg?: boolean;
   jain_only?: boolean;
   spice_min?: number;
   spice_max?: number;
   max_price?: number;
   max_eta_min?: number;
 };
+
+/** Ruling out any of these leaves out every non-veg dish: "no chicken" often means "no meat", and guessing narrow isn't safe. */
+const MEATS = ["meat", "nonveg", "chicken", "mutton", "fish"] as const;
+type Avoidable = Allergen | (typeof MEATS)[number];
+const toAvoidable = (text: string): Avoidable[] => [
+  ...new Set([...toAllergens(text), ...MEATS.filter((meat) => meat === singular(text))]),
+];
 
 const NEGATORS = new Set(
   "no not non nothing never without avoid avoiding exclude excluding except minus dont cant cannot hate dislike".split(" "),
@@ -46,7 +55,7 @@ const STOPWORDS = new Set(
     "restaurant restaurants place places office home people person guests " +
     "nice good great best tasty yummy delicious light quick fast very really too so quite bit little just " +
     "today tonight now arrive arrives arriving deliver delivers delivered delivery rupees rs inr new " +
-    "but contain contains containing " +
+    "but only pure strictly contain contains containing " +
     "one two three four five six seven eight nine ten couple free allergy allergies allergic intolerant intolerance"
   ).split(" "),
 );
@@ -57,7 +66,8 @@ const isAllergyWord = (token: string | undefined) => /^(allerg|intoleran)/.test(
 export function parseQuery(query: string): ParsedQuery {
   const parsed: ParsedQuery = { words: [], cuisines: [], cities: [], exclude: [], warnings: [] };
   let text = query.normalize("NFKC").toLowerCase().replace(/['’]/g, "").replace(/[-_]+/g, " ");
-  text = text.replace(/\b(any|every)thing but\b/g, "no").replace(/\beggless\b/g, "egg free");
+  text = text.replace(/\b(any|every)thing but\b/g, "no").replace(/\bnothing but\b/g, " ");
+  text = text.replace(/\b(egg|meat)less\b/g, "$1 free");
   const take = (pattern: RegExp, use: (value: string) => void) => {
     text = text.replace(pattern, (_match, value: string) => {
       use(value);
@@ -74,7 +84,7 @@ export function parseQuery(query: string): ParsedQuery {
   );
   take(/\b(\d[\d,]*) ?(?:rupees|rs|inr)\b/g, (n) => (parsed.max_price = number(n)));
   take(/\b(i am|im) (?:a )?non ?veg(?:etarian)?\b/g, () => {}); // what the person eats, not what the dish must be
-  take(/\bnon ?veg(?:etarian)?\b/g, () => (parsed.veg_type = "nonveg"));
+  text = text.replace(/\bnon ?veg(?:etarian)?\b/g, "nonveg");
   take(/\b(?:not|less|no|non|nothing)(?: (?:too|very|so|that))? (?:spicy|hot)\b/g, () => (parsed.spice_max = 2));
 
   const tokens = text.replace(/[.;:!?]/g, ",").replaceAll("&", " and ").match(/[\p{L}\p{M}\p{N}]+|,/gu) ?? [];
@@ -91,13 +101,13 @@ export function parseQuery(query: string): ParsedQuery {
   const cuisinesIn = (text: string) => keysFor(CUISINE_WORDS, text).filter((cuisine) => cuisine !== "Biryani");
   const citiesIn = (text: string) => [toCity(text)].filter((city) => city !== undefined);
 
-  /** Reads "nuts, dairy or soy". After a comma or "and", "prawn curry" is a dish, not the next allergen. */
-  const allergenList = (start: number) => {
-    let { found, end } = longest(start, toAllergens);
+  /** Reads "nuts, dairy or soy". After a comma or "and", "prawn curry" is a dish, not the next thing to avoid. */
+  const listAt = <T>(start: number, lookup: (text: string) => T[]) => {
+    let { found, end } = longest(start, lookup);
     while (found.length > 0) {
       let next = end;
       while (SEPARATORS.has(tokens[next] ?? "")) next++;
-      const item = longest(next, toAllergens);
+      const item = longest(next, lookup);
       const after = tokens[item.end];
       const endsHere = after === undefined || SEPARATORS.has(after) || STOPWORDS.has(after);
       if (next === end || item.found.length === 0 || !(endsHere || tokens[next - 1] === "or")) break;
@@ -107,17 +117,32 @@ export function parseQuery(query: string): ParsedQuery {
     return { found, end };
   };
 
+  const avoid = (items: Avoidable[]) => {
+    for (const item of items) {
+      if (item in ALLERGEN_WORDS) parsed.exclude.push(item as Allergen);
+      if (!MEATS.some((meat) => meat === item)) continue;
+      parsed.no_nonveg = true;
+      if (item !== "meat" && item !== "nonveg") parsed.warnings.push(`Left out every non-veg dish, not only ${item}.`);
+    }
+  };
   const endsAllergy = (at: number) => isAllergyWord(tokens[at]) && tokens[at + 1] !== "to";
 
   let i = 0;
   while (i < tokens.length) {
     const token = tokens[i]!;
 
-    // "gluten and dairy free", "peanut allergy"
-    const list = allergenList(i);
-    if (list.found.length > 0 && (tokens[list.end] === "free" || endsAllergy(list.end))) {
-      parsed.exclude.push(...list.found);
-      i = list.end + 1;
+    // "gluten and dairy free"
+    const free = listAt(i, toAvoidable);
+    if (free.found.length > 0 && tokens[free.end] === "free") {
+      avoid(free.found);
+      i = free.end + 1;
+      continue;
+    }
+    // "peanut allergy". Unlike "no fish", a fish allergy says nothing about chicken.
+    const allergy = listAt(i, toAllergens);
+    if (allergy.found.length > 0 && endsAllergy(allergy.end)) {
+      parsed.exclude.push(...allergy.found);
+      i = allergy.end + 1;
       continue;
     }
     if (!STOPWORDS.has(token) && !SEPARATORS.has(token) && !NEGATORS.has(token)) {
@@ -134,9 +159,13 @@ export function parseQuery(query: string): ParsedQuery {
       do {
         i++;
         while (STOPWORDS.has(tokens[i] ?? "")) i++;
-        const negated = allergenList(i);
-        if (negated.found.length > 0) {
-          parsed.exclude.push(...negated.found);
+        const allergens = listAt(i, toAllergens);
+        const negated = listAt(i, toAvoidable);
+        if (isAllergyWord(token) && allergens.found.length > 0) {
+          parsed.exclude.push(...allergens.found);
+          i = allergens.end;
+        } else if (!isAllergyWord(token) && negated.found.length > 0) {
+          avoid(negated.found);
           i = negated.end;
         } else if (tokens[i] !== undefined && !SEPARATORS.has(tokens[i]!)) {
           if (isAllergyWord(token)) throw unknownAllergen(tokens[i]!);
@@ -164,7 +193,8 @@ export function parseQuery(query: string): ParsedQuery {
     const isQuantity = /^\d+$/.test(token) && !parsed.words.includes(singular(tokens[i - 1] ?? ""));
     if (token === "spicy" || token === "hot") parsed.spice_min = 3;
     else if (token === "mild") parsed.spice_max = 1;
-    else if (token === "veg" || token === "vegetarian" || token === "veggie") parsed.veg_type = "veg";
+    else if (["veg", "vegetarian", "veggie"].includes(singular(token))) parsed.veg_type = "veg";
+    else if (token === "nonveg") parsed.veg_type ??= "nonveg"; // "veg" wins, whichever comes first
     else if (token === "jain") parsed.jain_only = true;
     else if (!isQuantity && !STOPWORDS.has(token) && !SEPARATORS.has(token)) parsed.words.push(singular(token));
     i++;

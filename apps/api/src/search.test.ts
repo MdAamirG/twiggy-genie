@@ -125,6 +125,16 @@ describe("filters", () => {
     expect(rows.every((d) => d.price <= 200)).toBe(true);
   });
 
+  test.each(["no meat", "no chicken", "no mutton", "no fish", "no non-veg", "I'm vegetarian", "veg only"])(
+    "%j returns no non-veg dish, whatever the profile says",
+    async (query) => {
+      const rows = rowsOf(await search({ ...NONVEG, city: "Chennai" }, { query, limit: 10 }));
+
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.filter((d) => d.veg_type === "nonveg")).toEqual([]);
+    },
+  );
+
   test.each([
     ["an unknown cuisine", { cuisine: "Martian" }, "VALIDATION_ERROR"],
     ["a wrong type", { max_price: "cheap" }, "VALIDATION_ERROR"],

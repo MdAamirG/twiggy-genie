@@ -53,7 +53,7 @@ export const searchOutput = z.object({
   excluded_summary: z
     .object({ count: z.number(), reasons: z.array(z.object({ reason: z.string(), count: z.number() })) })
     .describe("Matching dishes left out because they aren't safe for this user"),
-  warnings: z.array(z.string()).describe("Parts of the request that couldn't be applied. Tell the user"),
+  warnings: z.array(z.string()).describe("Parts of the request that couldn't be applied exactly. Tell the user"),
   hint: z.string().optional().describe("When nothing was found: why, and what to change"),
 });
 
@@ -111,6 +111,7 @@ export async function searchRestaurants(ctx: Context, input: unknown): Promise<z
   const { min_rating = 0 } = args;
   const filters: Filter[] = [
     { keep: ({ dish }) => !veg_type || dish.veg_type === veg_type },
+    { keep: ({ dish }) => !asked.no_nonveg || dish.veg_type !== "nonveg" },
     { keep: ({ dish }) => !asked.jain_only || dish.jain_friendly },
     { keep: ({ restaurant }) => !named || restaurant.id === named.id, relax: `the restaurant ${named?.name}` },
     { keep: ({ restaurant }) => !cuisine || restaurant.cuisine === cuisine, relax: `the cuisine ${cuisine}` },

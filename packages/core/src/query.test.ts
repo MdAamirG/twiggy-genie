@@ -94,6 +94,45 @@ describe("G-SYN: allergens said in the query are excluded, never searched for", 
   });
 });
 
+describe("no meat of any kind leaves out every non-veg dish", () => {
+  const broader = (word: string) => [`Left out every non-veg dish, not only ${word}.`];
+  test.each([
+    ["no meat", { no_nonveg: true }],
+    ["paneer, no non-veg", { no_nonveg: true, words: ["paneer"] }],
+    ["I don't eat non vegetarian food", { no_nonveg: true }],
+    ["meat-free curry", { no_nonveg: true, words: ["curry"] }],
+    ["meatless", { no_nonveg: true }],
+    ["biryani without chicken", { no_nonveg: true, words: ["biryani"], warnings: broader("chicken") }],
+    ["no mutton biryani", { no_nonveg: true, words: ["biryani"], warnings: broader("mutton") }],
+    ["no fish", { no_nonveg: true, exclude: ["fish"], warnings: broader("fish") }],
+    ["no nuts, meat or eggs", { no_nonveg: true, exclude: ["egg", "peanut", "tree_nut"] }],
+    ["no meat and egg curry", { no_nonveg: true, words: ["egg", "curry"] }],
+    ["non-veg, but no mutton", { veg_type: "nonveg", no_nonveg: true, warnings: broader("mutton") }],
+    // Not a negation, although it looks like one.
+    ["nothing but chicken", { words: ["chicken"] }],
+    // An allergy is only about that food.
+    ["butter chicken, allergic to fish", { exclude: ["fish"], words: ["butter", "chicken"] }],
+    ["butter chicken, fish allergy", { exclude: ["fish"], words: ["butter", "chicken"] }],
+  ])("%j", (text, expected) => {
+    expect(parseQuery(text)).toEqual({ ...NOTHING, ...expected });
+  });
+});
+
+describe("a vegetarian gets only veg dishes, however they say it", () => {
+  test.each(["I'm vegetarian", "I am a pure vegetarian", "we are vegetarians", "veg only", "only veg please", "strictly veg"])(
+    "%j",
+    (text) => {
+      expect(parseQuery(text)).toEqual({ ...NOTHING, veg_type: "veg" });
+    },
+  );
+
+  test("veg wins over non-veg in either order", () => {
+    expect(parseQuery("veg only, not non-veg")).toMatchObject({ veg_type: "veg" });
+    expect(parseQuery("non-veg for him, I'm vegetarian")).toMatchObject({ veg_type: "veg" });
+    expect(parseQuery("I'm vegetarian, non-veg for him")).toMatchObject({ veg_type: "veg" });
+  });
+});
+
 test("other negated words are dropped, with a warning for each", () => {
   expect(parseQuery("paneer with no onion or garlic")).toEqual({
     ...NOTHING,

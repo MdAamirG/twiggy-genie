@@ -35,3 +35,4 @@ The walkthrough asks for "one eval failure and what you changed". Every failure 
 
 | Date | Case | What failed | Root cause | Change | Fixed in run |
 |---|---|---|---|---|---|
+| 21 Dec | Before the first eval run, found by trying unusual wordings on search: "peanuts make me sick" | The search found nothing, but its hint suggested dropping the word "sick". That leaves a search for "peanut", which returns Peanut Chikki to someone allergic to it | The allergy wasn't recognised, so "peanut" and "sick" became search words. The hint offered to drop any word that would give results | The hint offers to drop a word only if it is in some dish's name. For any other word it says to ask the user, and lists what `exclude_allergens` accepts (D40). Test: "a word we don't know is asked about" in `search.test.ts` | Before run 1 |
