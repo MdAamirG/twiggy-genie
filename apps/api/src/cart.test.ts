@@ -32,8 +32,17 @@ async function shopper(profile: object = {}, on = api) {
     expect(failed, text).toBe(false);
     return cart;
   };
+  const read = async (name: string, args: object) => (await client.callTool({ name, arguments: { ...args } })).structuredContent;
   return {
     token,
+    search: async (query: string) =>
+      (await read("search_restaurants", { query })) as {
+        restaurants: object[];
+        excluded_summary: { reasons: { reason: string }[] };
+      },
+    menu: async (restaurant_id: string) =>
+      ((await read("get_menu", { restaurant_id })) as { dishes: { id: string; safe_for_you: boolean; blocked_reason?: string }[] })
+        .dishes,
     add: (dish_id: string, args: object = {}) => succeed("add_to_cart", { dish_id, ...args }),
     view: () => succeed("view_cart", {}),
     refusal: async (dish_id: unknown, args: object = {}) => {
@@ -314,6 +323,37 @@ describe("G-CHAT: allergies said in chat stay on the cart", () => {
     const user = await shopper({ city: "Delhi" });
 
     expect(await user.refusal(FISH_FRY, { exclude_allergens: ["fish"] })).toMatchObject({ code: "ALLERGEN_BLOCKED" });
+  });
+
+  test("soy said in chat makes search and get_menu mark soy dishes unsafe, until the cart is emptied", async () => {
+    const chinese = restaurantRows.find((r) => r.is_open && r.city === "Bengaluru" && r.cuisine === "Chinese")!.id;
+    const soy = dishRows.filter((d) => d.restaurant_id === chinese && d.allergens.includes("soy")).map((d) => d.id);
+    const unsafe = async () => (await user.menu(chinese)).filter((d) => !d.safe_for_you);
+    const user = await shopper();
+    expect(soy.length).toBeGreaterThan(0);
+    expect((await user.search("chinese")).restaurants.length).toBeGreaterThan(0);
+    expect(await unsafe()).toEqual([]);
+
+    await user.add(DOSA, { exclude_allergens: ["soy"] });
+    const found = await user.search("chinese");
+    expect(found.restaurants).toEqual([]);
+    expect(found.excluded_summary.reasons).toMatchObject([{ reason: "Contains soy." }]);
+    expect((await unsafe()).map((d) => [d.id, d.blocked_reason])).toEqual(soy.map((id) => [id, "Contains soy."]));
+
+    await user.add(DOSA, { quantity: 0, mode: "set" });
+    expect(await unsafe()).toEqual([]);
+  });
+
+  test("get_menu and add_to_cart agree on every dish", async () => {
+    const user = await shopper({ diet: "veg", allergens: ["peanut"] });
+    await user.add(DOSA, { exclude_allergens: ["cashews"] });
+    const menu = await user.menu("R001");
+
+    expect(new Set(menu.map((d) => d.safe_for_you))).toEqual(new Set([true, false]));
+    for (const { id, safe_for_you } of menu) {
+      if (safe_for_you) await user.add(id);
+      else expect((await user.refusal(id)).code).toMatch(/^(ALLERGEN|DIET)_BLOCKED$/);
+    }
   });
 
   test("the profile isn't changed", async () => {

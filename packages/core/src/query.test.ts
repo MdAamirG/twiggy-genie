@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { parseQuery } from "./query.ts";
 
-const NOTHING = { words: [], avoid_words: [], cuisines: [], cities: [], exclude: [], warnings: [] };
+const NOTHING = { words: [], avoid_meats: [], cuisines: [], cities: [], exclude: [], warnings: [] };
 
 describe("every wording in the dataset's example orders", () => {
   test.each([
@@ -104,11 +104,13 @@ describe("meat the user rules out", () => {
     ["no meat and egg curry", { no_nonveg: true, words: ["egg", "curry"] }],
     // One kind of meat rules out only that kind.
     ["butter chicken, no fish", { exclude: ["fish"], words: ["butter", "chicken"] }],
-    ["biryani without chicken", { avoid_words: ["chicken"], words: ["biryani"] }],
-    ["no mutton biryani", { avoid_words: ["mutton"], words: ["biryani"] }],
-    ["chicken-free biryani", { avoid_words: ["chicken"], words: ["biryani"] }],
-    ["non-veg, but no mutton", { veg_type: "nonveg", avoid_words: ["mutton"] }],
-    ["no nuts, chicken or fish", { avoid_words: ["chicken"], exclude: ["fish", "peanut", "tree_nut"] }],
+    ["biryani without chicken", { avoid_meats: ["chicken"], words: ["biryani"] }],
+    ["no mutton biryani", { avoid_meats: ["mutton"], words: ["biryani"] }],
+    ["chicken-free biryani", { avoid_meats: ["chicken"], words: ["biryani"] }],
+    ["non-veg, but no mutton", { veg_type: "nonveg", avoid_meats: ["mutton"] }],
+    ["curry, no lamb", { avoid_meats: ["mutton"], words: ["curry"] }],
+    ["no goat or mutton", { avoid_meats: ["mutton"] }],
+    ["no nuts, chicken or fish", { avoid_meats: ["chicken"], exclude: ["fish", "peanut", "tree_nut"] }],
     // Not a negation, although it looks like one.
     ["nothing but chicken", { words: ["chicken"] }],
   ])("%j", (text, expected) => {

@@ -1,7 +1,8 @@
 import { and, asc, auditLog, cartItems, carts, type Db, dishes, eq, restaurants } from "@twiggy/db";
 import { z } from "zod";
 import type { Context } from "./context.ts";
-import { blockedReason, toExclusions } from "./dietary.ts";
+import { blockedReason, type Eater, toExclusions } from "./dietary.ts";
+import { eaterOf } from "./eater.ts";
 import { AppError, parse } from "./errors.ts";
 import { etaMin } from "./eta.ts";
 import { isOrderable } from "./hours.ts";
@@ -66,7 +67,8 @@ export async function addToCart(ctx: Context, input: unknown): Promise<Cart> {
       .values({ user_id: user.id, updated_at: now })
       .onConflictDoUpdate({ target: carts.user_id, set: { updated_at: now } })
       .returning();
-    const { id: cart_id, exclude_allergens } = cart!;
+    const cart_id = cart!.id;
+    const eater = await eaterOf(tx, user, said);
     const before = await linesOf(tx, user);
     const [item] = await tx
       .select({ dish: dishes, restaurant: restaurants })
@@ -74,10 +76,9 @@ export async function addToCart(ctx: Context, input: unknown): Promise<Cart> {
       .innerJoin(restaurants, eq(dishes.restaurant_id, restaurants.id))
       .where(eq(dishes.id, args.dish_id));
 
-    const active = [...new Set([...exclude_allergens, ...said])].sort();
     const current = before[0]?.restaurant;
     const switching = !isRemoval(args) && current !== undefined && current.id !== item?.restaurant.id;
-    const refused = refusal(ctx, args, item, before, active);
+    const refused = refusal(ctx, args, item, before, eater);
 
     if (refused) {
       if (item) {
@@ -105,17 +106,17 @@ export async function addToCart(ctx: Context, input: unknown): Promise<Cart> {
     // Emptying the cart ends its exclusions, except those said just now (D29, D42).
     const after = await linesOf(tx, user);
     const emptied = before.length > 0 && !refused && (switching || after.length === 0);
-    const exclusions = emptied ? said : active;
+    const exclusions = emptied ? said : [...eater.exclusions];
     if (after.length === 0 && exclusions.length === 0) await tx.delete(carts).where(eq(carts.id, cart_id));
     else await tx.update(carts).set({ exclude_allergens: exclusions }).where(eq(carts.id, cart_id));
     if (refused) return refused;
 
-    const view = describeCart(ctx, after, exclusions);
+    const view = describeCart(ctx, after, await eaterOf(tx, user));
     if (switching) {
       const removed = before.map((line) => `${line.quantity} × ${line.dish.name}`).join(", ");
       view.warnings.push(`Removed from the cart: ${removed}, from ${current.name}.`);
     }
-    const ended = active.filter((key) => !exclusions.includes(key));
+    const ended = eater.exclusions.filter((key) => !view.exclusions.includes(key));
     if (ended.length > 0) {
       view.warnings.push(
         `The old cart is gone, and with it these exclusions: ${ended.join(", ")}. If the user still has to avoid them, ` +
@@ -131,11 +132,8 @@ export async function addToCart(ctx: Context, input: unknown): Promise<Cart> {
 
 export async function viewCart(ctx: Context, input: unknown): Promise<Cart> {
   parse(viewCartInput, input);
-  const [[cart], lines] = await Promise.all([
-    ctx.db.select().from(carts).where(eq(carts.user_id, ctx.user.id)),
-    linesOf(ctx.db, ctx.user),
-  ]);
-  return describeCart(ctx, lines, cart?.exclude_allergens ?? []);
+  const [lines, eater] = await Promise.all([linesOf(ctx.db, ctx.user), eaterOf(ctx.db, ctx.user)]);
+  return describeCart(ctx, lines, eater);
 }
 
 /** Refuses a cart that can't be ordered as it is, naming every blocked line at once. */
@@ -156,16 +154,11 @@ const quantityOf = (lines: Line[], dishId: string) => lines.find((line) => line.
 const newQuantity = ({ mode, quantity, dish_id }: Args, lines: Line[]) =>
   mode === "set" ? quantity : quantityOf(lines, dish_id) + quantity;
 
-const withExclusions = (user: User, exclusions: string[]) => ({
-  diet: user.diet,
-  allergens: [...user.allergens, ...exclusions],
-});
-
 const closedReason = (restaurant: Line["restaurant"], ctx: Context) =>
   isOrderable(restaurant, ctx) ? undefined : `${restaurant.name} isn't taking orders now.`;
 
 /** Why the call can't be done, or undefined. Changes nothing itself. */
-function refusal(ctx: Context, args: Args, item: Item | undefined, lines: Line[], exclusions: string[]) {
+function refusal(ctx: Context, args: Args, item: Item | undefined, lines: Line[], eater: Eater) {
   if (!item) return new AppError("DISH_NOT_FOUND", `There is no dish with id ${args.dish_id}.`);
   if (isRemoval(args)) return undefined;
   if (args.quantity < 1) {
@@ -174,7 +167,6 @@ function refusal(ctx: Context, args: Args, item: Item | undefined, lines: Line[]
 
   const { dish, restaurant } = item;
   // Safety comes before the restaurant, so that nobody offers to switch to a dish the user can't have.
-  const eater = withExclusions(ctx.user, exclusions);
   const reason = blockedReason(dish, eater);
   if (reason) {
     const hasAllergen = blockedReason(dish, { ...eater, diet: "nonveg" }) !== undefined;
@@ -213,12 +205,12 @@ const linesOf = (db: Db, user: User): Promise<Line[]> =>
     .orderBy(asc(dishes.id));
 
 /** The cart as every tool shows it. Blocked lines are worked out each time, because hours and allergies change. */
-function describeCart(ctx: Context, rows: Line[], exclusions: string[]): Cart {
+function describeCart(ctx: Context, rows: Line[], eater: Eater): Cart {
   const { user } = ctx;
+  const exclusions = [...eater.exclusions];
   const restaurant = rows[0]?.restaurant;
   if (!restaurant) return { lines: [], total: 0, exclusions, warnings: [] };
 
-  const eater = withExclusions(user, exclusions);
   const lines = rows.map(({ quantity, dish }) => ({
     dish_id: dish.id,
     name: dish.name,

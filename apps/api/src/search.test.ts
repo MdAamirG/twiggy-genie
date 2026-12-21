@@ -137,6 +137,9 @@ describe("filters", () => {
     ["no fish", "Seafood", /fish/i],
     ["no chicken", "Biryani", /chicken/i],
     ["no mutton", "Biryani", /mutton/i],
+    ["no mutton", "North Indian", /mutton|rogan josh/i],
+    ["no lamb", "North Indian", /mutton|rogan josh/i],
+    ["no goat", "Biryani", /mutton|rogan josh/i],
   ])("%j leaves out only that, not other non-veg dishes, and gives no warning", async (query, cuisine, named) => {
     const everywhere = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
     const results = await Promise.all(

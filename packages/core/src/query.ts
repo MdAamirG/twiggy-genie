@@ -20,8 +20,8 @@ export type Cuisine = keyof typeof CUISINE_WORDS;
 export type ParsedQuery = {
   /** Every one of these must be in the dish's name. */
   words: string[];
-  /** None of these may be. */
-  avoid_words: string[];
+  /** Dishes named after these are left out; see `MEAT_NAMES`. */
+  avoid_meats: Meat[];
   cuisines: Cuisine[];
   cities: City[];
   exclude: Allergen[];
@@ -36,12 +36,23 @@ export type ParsedQuery = {
   max_eta_min?: number;
 };
 
-/** "No meat" rules out every non-veg dish; "no chicken" only dishes named after it. Fish is an allergen key (G-FISH). */
-const MEATS = ["meat", "nonveg", "chicken", "mutton"] as const;
-type Avoidable = Allergen | (typeof MEATS)[number];
+/** The dishes that "no chicken" and "no mutton" rule out, by name: the dataset doesn't say which meat a dish has. */
+export const MEAT_NAMES = {
+  chicken: /\bchicken\b/i,
+  mutton: /\b(mutton|lamb|goat|rogan josh)\b/i,
+};
+type Meat = keyof typeof MEAT_NAMES;
+
+/** "Meat" rules out every non-veg dish. Fish is an allergen key (G-FISH). */
+const MEAT_WORDS: Record<Meat | "meat", string[]> = {
+  chicken: ["chicken"],
+  mutton: ["mutton", "lamb", "goat"],
+  meat: ["meat", "nonveg"],
+};
+type Avoidable = Allergen | keyof typeof MEAT_WORDS;
 const toAvoidable = (text: string): Avoidable[] => [
   ...toAllergens(text),
-  ...MEATS.filter((meat) => meat === singular(text)),
+  ...keysFor(MEAT_WORDS, text),
 ];
 
 const NEGATORS = new Set(
@@ -67,7 +78,7 @@ const STOPWORDS = new Set(
 const isAllergyWord = (token: string | undefined) => /^(allerg|intoleran)/.test(token ?? "");
 
 export function parseQuery(query: string): ParsedQuery {
-  const parsed: ParsedQuery = { words: [], avoid_words: [], cuisines: [], cities: [], exclude: [], warnings: [] };
+  const parsed: ParsedQuery = { words: [], avoid_meats: [], cuisines: [], cities: [], exclude: [], warnings: [] };
   let text = query.normalize("NFKC").toLowerCase().replace(/['’]/g, "").replace(/[-_]+/g, " ");
   text = text.replace(/\b(any|every)thing but\b/g, "no").replace(/\bnothing but\b/g, " ");
   text = text.replace(/\b(egg|meat)less\b/g, "$1 free");
@@ -122,8 +133,8 @@ export function parseQuery(query: string): ParsedQuery {
 
   const avoid = (items: Avoidable[]) => {
     for (const item of items) {
-      if (item === "meat" || item === "nonveg") parsed.no_nonveg = true;
-      else if (item === "chicken" || item === "mutton") parsed.avoid_words.push(item);
+      if (item === "meat") parsed.no_nonveg = true;
+      else if (item === "chicken" || item === "mutton") parsed.avoid_meats.push(item);
       else parsed.exclude.push(item);
     }
   };
@@ -199,5 +210,6 @@ export function parseQuery(query: string): ParsedQuery {
   }
 
   parsed.exclude = [...new Set(parsed.exclude)].sort();
+  parsed.avoid_meats = [...new Set(parsed.avoid_meats)];
   return parsed;
 }

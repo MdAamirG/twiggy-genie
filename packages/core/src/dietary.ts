@@ -3,6 +3,8 @@ import { unknownValue } from "./errors.ts";
 import { keysFor } from "./words.ts";
 
 type Diet = typeof users.$inferSelect.diet;
+/** Who a dish is judged for. Comes from `eaterOf`; a plain profile isn't enough, because it lacks the exclusions. */
+export type Eater = { diet: Diet; allergens: readonly string[]; exclusions: readonly string[] };
 type Dish = Pick<typeof dishes.$inferSelect, "name" | "veg_type" | "jain_friendly" | "allergens">;
 
 // "Vegan" is left out on purpose: no diet here excludes dairy, so accepting it would be unsafe.
@@ -63,12 +65,12 @@ const FITS: Record<Diet, (dish: Dish) => boolean> = {
   nonveg: () => true,
 };
 
-/** Every reason this user can't have the dish, or undefined when it is safe. */
-export function blockedReason(dish: Dish, user: { diet: Diet; allergens: readonly string[] }): string | undefined {
-  const conflicts = allergensOf(dish).filter((allergen) => user.allergens.includes(allergen));
+/** Every reason this eater can't have the dish, or undefined when it is safe. */
+export function blockedReason(dish: Dish, eater: Eater): string | undefined {
+  const conflicts = allergensOf(dish).filter((allergen) => [...eater.allergens, ...eater.exclusions].includes(allergen));
   const reasons = [
     conflicts.length > 0 && `Contains ${conflicts.join(", ").replaceAll("_", " ")}.`,
-    !FITS[user.diet](dish) && `Doesn't fit a ${user.diet} diet.`,
+    !FITS[eater.diet](dish) && `Doesn't fit a ${eater.diet} diet.`,
   ].filter(Boolean);
   return reasons.length > 0 ? reasons.join(" ") : undefined;
 }

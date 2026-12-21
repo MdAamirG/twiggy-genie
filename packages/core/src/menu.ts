@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Context } from "./context.ts";
 import { allergensOf, blockedReason } from "./dietary.ts";
 import { AppError, parse } from "./errors.ts";
+import { eaterOf } from "./eater.ts";
 import { etaMin } from "./eta.ts";
 import { publicRestaurant, restaurantOutput } from "./restaurant.ts";
 
@@ -36,12 +37,15 @@ export async function getMenu({ db, user }: Context, input: unknown): Promise<z.
   const [restaurant] = await db.select().from(restaurants).where(eq(restaurants.id, restaurant_id));
   if (!restaurant) throw new AppError("RESTAURANT_NOT_FOUND", `There is no restaurant with id ${restaurant_id}.`);
 
-  const rows = await db.select().from(dishes).where(eq(dishes.restaurant_id, restaurant_id)).orderBy(asc(dishes.id));
+  const [eater, rows] = await Promise.all([
+    eaterOf(db, user),
+    db.select().from(dishes).where(eq(dishes.restaurant_id, restaurant_id)).orderBy(asc(dishes.id)),
+  ]);
 
   return getMenuOutput.parse({
     restaurant: publicRestaurant(restaurant),
     dishes: rows.map((row) => {
-      const blocked_reason = blockedReason(row, user);
+      const blocked_reason = blockedReason(row, eater);
       return {
         ...row,
         allergens: allergensOf(row),

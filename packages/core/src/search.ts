@@ -2,10 +2,11 @@ import { dishes, eq, restaurants } from "@twiggy/db";
 import { z } from "zod";
 import type { Context } from "./context.ts";
 import { ALLERGEN_WORDS, allergensOf, blockedReason, toExclusions } from "./dietary.ts";
+import { eaterOf } from "./eater.ts";
 import { parse, unknownValue } from "./errors.ts";
 import { etaMin } from "./eta.ts";
 import { isOrderable, isWithinHours } from "./hours.ts";
-import { CUISINE_WORDS, parseQuery } from "./query.ts";
+import { CUISINE_WORDS, MEAT_NAMES, parseQuery } from "./query.ts";
 import { publicRestaurant, restaurantOutput } from "./restaurant.ts";
 import { keysFor, singular } from "./words.ts";
 
@@ -90,10 +91,7 @@ export async function searchRestaurants(ctx: Context, input: unknown): Promise<z
     return found;
   });
   const asked = parseQuery(query);
-  const eater = {
-    diet: user.diet,
-    allergens: [...user.allergens, ...asked.exclude, ...toExclusions(args.exclude_allergens ?? [])],
-  };
+  const eater = await eaterOf(db, user, [...asked.exclude, ...toExclusions(args.exclude_allergens ?? [])]);
 
   const candidates: Candidate[] = inCity
     .filter(({ restaurant }) => isOrderable(restaurant, ctx))
@@ -108,7 +106,7 @@ export async function searchRestaurants(ctx: Context, input: unknown): Promise<z
   const filters: Filter[] = [
     { keep: ({ dish }) => !veg_type || dish.veg_type === veg_type },
     { keep: ({ dish }) => !asked.no_nonveg || dish.veg_type !== "nonveg" },
-    { keep: ({ dish }) => !asked.avoid_words.some((word) => wordsIn(dish.name).includes(word)) },
+    { keep: ({ dish }) => !asked.avoid_meats.some((meat) => MEAT_NAMES[meat].test(dish.name)) },
     { keep: ({ dish }) => !asked.jain_only || dish.jain_friendly },
     { keep: ({ restaurant }) => !named || restaurant.id === named.id, relax: `the restaurant ${named?.name}` },
     { keep: ({ restaurant }) => !cuisine || restaurant.cuisine === cuisine, relax: `the cuisine ${cuisine}` },

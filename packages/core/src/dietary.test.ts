@@ -55,9 +55,9 @@ test("a dish that breaks both the diet and an allergy gives every reason, allerg
     jain_friendly: false,
     allergens: ["peanut", "soy"],
   };
-  const user = { diet: "veg", allergens: ["soy", "peanut", "egg"] } as const;
+  const eater = { diet: "veg", allergens: ["soy", "egg"], exclusions: ["peanut"] } as const;
 
-  expect(blockedReason(dish, user)).toBe("Contains peanut, soy. Doesn't fit a veg diet.");
+  expect(blockedReason(dish, eater)).toBe("Contains peanut, soy. Doesn't fit a veg diet.");
 });
 
 test("G-FISH: an untagged Fish Fry, exactly as the dataset gives it, is blocked for a fish allergy", () => {
@@ -65,5 +65,5 @@ test("G-FISH: an untagged Fish Fry, exactly as the dataset gives it, is blocked 
   const dish = { ...row, veg_type: "nonveg" as const };
 
   expect(dish.allergens).toEqual([]);
-  expect(blockedReason(dish, { diet: "nonveg", allergens: ["fish"] })).toBe("Contains fish.");
+  expect(blockedReason(dish, { diet: "nonveg", allergens: ["fish"], exclusions: [] })).toBe("Contains fish.");
 });

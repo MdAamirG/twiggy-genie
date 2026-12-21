@@ -287,9 +287,10 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   like "no onion", are dropped with a warning.
 - **"Non-veg"** means a non-veg dish ("non-veg biryani"), except after "I am", where it describes the person.
 - **"No meat" and "no non-veg"** leave out every non-veg dish; egg dishes stay. **"No fish"** is the fish allergen, found by
-  dish name (D10). **"No chicken" and "no mutton"** leave out dishes with that word in their name. So "butter chicken, no fish"
-  finds butter chicken. The first version left out all non-veg for each of these, which was wrong for that request.
-- **Known gap:** "no mutton" keeps Rogan Josh, which is usually made with mutton, because its name doesn't say so.
+  dish name (D10). **"No chicken"** leaves out dishes with that word in their name. **"No mutton", "no lamb" and "no goat"** mean
+  the same thing: they leave out names with mutton, lamb, goat or rogan josh. So "butter chicken, no fish" finds butter chicken. The first version left out all non-veg for each of these, which was wrong for that request.
+- **Rogan Josh is listed by hand** because its name doesn't say which meat it has, and neither does the dataset. A dish added
+  later with such a name must be added to the list.
 - **"I'm vegetarian" and "veg only"** return only veg dishes, whatever the profile says, and win over "non-veg" in the same query.
 - **"Not spicy" and "less spicy"** mean spice 2 or less. **"Vegan"** is never dropped, so it finds nothing.
 - **"Biryani" is matched as a dish**, although it is also a cuisine. The `cuisine` filter still accepts it.
@@ -320,6 +321,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   an assistant can pass them again.
 - **`replace_cart` is no way around an allergy:** the new dish is checked against the old exclusions as well as the new ones.
 - **`blocked_reason` is worked out on every read**, not stored, because hours, menus and allergies change.
-- **Known gap:** `search_restaurants` and `get_menu` don't read the cart's exclusions. They can still offer such a dish, and
-  `add_to_cart` then refuses it.
+- **Every tool asks one function, `eaterOf`, what the user must avoid:** the profile, the cart's exclusions and anything said in
+  this call. So `search_restaurants`, `get_menu` and the cart always agree on what is safe. The safety check doesn't compile
+  without the exclusions, so a new tool can't forget them. An allergy said only in a search still isn't stored.
 - **Left for issue 11:** placing an order must end the exclusions, and `preview_order` returns `CART_BLOCKED`.

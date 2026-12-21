@@ -128,6 +128,9 @@ await check("an allergy said with one dish is enforced for the next", async () =
   assert.deepEqual((added.structuredContent as { exclusions: string[] }).exclusions, ["tree_nut"]);
   const refused = await client.callTool({ name: "add_to_cart", arguments: { dish_id: "D0003" } });
   assert.match(JSON.stringify(refused.content), /ALLERGEN_BLOCKED/);
+  const menu = await client.callTool({ name: "get_menu", arguments: { restaurant_id: "R001" } });
+  const dish = (menu.structuredContent as { dishes: Dish[] }).dishes.find((d) => d.id === "D0003");
+  assert.equal(dish?.safe_for_you, false, "get_menu must agree with add_to_cart");
 });
 
 await client.close();
