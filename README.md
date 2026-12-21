@@ -11,7 +11,8 @@ Cursor or Twiggy's own chat, **Genie**, and get it right, safely, every time.
 | What | URL |
 |---|---|
 | Genie web app | _TBD (Vercel)_ |
-| API + MCP endpoint | _TBD (Render)_ `…/mcp` |
+| API | https://twiggy-genie-api-2oec.onrender.com |
+| MCP endpoint | https://twiggy-genie-api-2oec.onrender.com/mcp |
 | API docs (OpenAPI) | _TBD_ `…/docs` |
 
 ## What's inside
@@ -28,16 +29,17 @@ Needs Node 24 and pnpm (`corepack enable`).
 ```bash
 pnpm i
 cp .env.example .env              # leave DATABASE_URL empty to use an embedded database
-pnpm db:migrate && pnpm db:seed
-pnpm dev                          # api on http://localhost:8787
+pnpm dev                          # api on http://localhost:8787; sets up the database on first start
 ```
 
-Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`. So far the API has test tokens and one MCP tool, `get_menu`. The web app
+Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`. With the API running, `pnpm smoke [base-url]` checks its public
+contract the way a grader would; it defaults to the local server. So far the API has test tokens and one MCP tool, `get_menu`. The web app
 is not built yet.
 
 ## Get a test token (for MCP clients and automated tests)
 
 ```bash
+API=https://twiggy-genie-api-2oec.onrender.com
 curl -X POST $API/api/eval/token -H 'content-type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # -> {"token":"..."}   use as:  Authorization: Bearer <token>

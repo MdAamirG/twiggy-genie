@@ -42,6 +42,7 @@ pnpm db:migrate     # apply migrations
 pnpm db:seed        # load data/*.json; safe to repeat
 pnpm db:generate    # write a migration after changing the schema
 pnpm test           # all tests
+pnpm smoke [url]    # contract check against a running API; default is local
 pnpm lint
 pnpm typecheck
 ```

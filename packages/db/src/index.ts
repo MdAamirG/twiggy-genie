@@ -17,15 +17,31 @@ export type Db = PgDatabase<PgQueryResultHKT>;
 const root = join(import.meta.dirname, "../../..");
 const migrations = { migrationsFolder: join(import.meta.dirname, "../drizzle") };
 
-/** `DATABASE_URL`, or an embedded database in `.pglite/` when it is empty. */
-export const databaseUrl = () => process.env.DATABASE_URL || join(root, ".pglite");
+/** Opens the database from the environment, or an embedded one in `.pglite/` when `DATABASE_URL` is empty. */
+export const openConfiguredDb = () =>
+  openDb(process.env.DATABASE_URL || join(root, ".pglite"), process.env.DATABASE_URL_UNPOOLED || undefined);
 
-/** Opens Postgres for a `postgres://` URL; otherwise an embedded database at that path, or `memory://`. */
-export async function openDb(url: string): Promise<{ db: Db; migrate(): Promise<void>; close(): Promise<void> }> {
+/**
+ * Opens Postgres for a `postgres://` URL; otherwise an embedded database at that path, or `memory://`.
+ * Migrations go to `migrationUrl`, because they need a direct connection rather than a pooled one.
+ */
+export async function openDb(
+  url: string,
+  migrationUrl = url,
+): Promise<{ db: Db; migrate: () => Promise<void>; close: () => Promise<void> }> {
   if (/^postgres(ql)?:/.test(url)) {
     const pool = new Pool({ connectionString: url });
-    const db = drizzlePg(pool);
-    return { db, migrate: () => migratePg(db, migrations), close: () => pool.end() };
+    // Neon drops idle connections when it sleeps. Without a listener that would crash the process.
+    pool.on("error", (error) => console.error("Idle database connection lost:", error.message));
+    const migrate = async () => {
+      const direct = new Pool({ connectionString: migrationUrl, max: 1 });
+      try {
+        await migratePg(drizzlePg(direct), migrations);
+      } finally {
+        await direct.end();
+      }
+    };
+    return { db: drizzlePg(pool), migrate, close: () => pool.end() };
   }
   const client = await PGlite.create(url);
   const db = drizzlePglite(client);

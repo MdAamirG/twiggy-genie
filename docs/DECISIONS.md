@@ -36,7 +36,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Context:** zero budget.
 - **Decision:** Render free web service kept warm by UptimeRobot pinging `/health` every 5 minutes; web on Vercel.
   Vercel rewrites `/api/*` and `/mcp` to Render so the single live link serves everything.
-- **Risk:** a cold start during the grader's tests. Mitigation: the ping, a fast boot, and `/health` touching the DB.
+- **Risk:** a cold start during the grader's tests. Mitigation: the ping and a fast boot. `/health` doesn't touch the DB (D37).
   To verify on day 2: Vercel rewrite streams MCP responses correctly; otherwise document the Render URL for `/mcp`.
 
 ### D7 · LLM: Gemini Flash (own Google Cloud project), OpenRouter as fallback ✅
@@ -246,3 +246,13 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Migrations and seed on boot** go inside the server's startup code, not in the start command.
 - **Database URLs:** `DATABASE_URL` is pooled, for the app. `DATABASE_URL_UNPOOLED` is direct, for migrations.
 - **Trade-off:** every push to `main` goes live, so `main` must always work.
+
+### D37 · The health check doesn't touch the database (revises D6) ✅ 21 Dec
+- **Context:** D6 had `/health` touch the database, to keep it warm. Neon's free plan allows 100 CU-hours a month, which is
+  400 hours at the smallest size (0.25 CU). Neon sleeps after 5 idle minutes, and UptimeRobot calls `/health` every 5.
+- **Options:** query the database on every check, or only answer from the process.
+- **Decision:** `/health` only answers from the process.
+- **Why:** a query every 5 minutes would keep Neon awake all month, about 180 CU-hours. The allowance would run out after
+  about 17 days, and the link must work until 31 January.
+- **Trade-off:** `/health` stays green if only the database is down; `pnpm smoke` catches that. The first query after a quiet
+  spell also waits for Neon to wake, which its docs put at a few hundred milliseconds.

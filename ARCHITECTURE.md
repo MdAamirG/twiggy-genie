@@ -199,7 +199,7 @@ with overnight ranges like 18:00–02:00 handled.
 | Piece | Where | Notes |
 |---|---|---|
 | Web | Vercel Hobby | Rewrites `/api/*` and `/mcp` to the API |
-| API | Render free web service | Kept warm by UptimeRobot hitting `/health` (which also touches the DB) |
+| API | Render free web service | Kept warm by UptimeRobot hitting `/health`, which doesn't touch the DB (D37). Migrates and seeds on boot |
 | DB | Neon free | Not Render Postgres (free instances expire after 30 days) |
 
 ## 8. Trade-offs

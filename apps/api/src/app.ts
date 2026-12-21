@@ -18,6 +18,7 @@ export function createApp({ db, now }: { db: Db; now: () => Date }) {
     return c.json(error.toJSON(), STATUS[error.code]);
   });
 
+  // Must not touch the database: it is polled every 5 minutes, which would stop Neon from ever sleeping (D37).
   app.get("/health", (c) => c.json({ status: "ok" }));
 
   app.post("/api/eval/token", async (c) => {

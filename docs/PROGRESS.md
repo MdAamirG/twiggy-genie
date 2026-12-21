@@ -52,3 +52,5 @@ live link.
 - Issues 2 and 3: scaffold and CI; database, seed, test tokens, `/mcp` with `get_menu`. SDK v2 passed the client check.
 - Issue 4: Neon, Render, Vercel and UptimeRobot accounts are set up, and the API is live on Render (D36). Its database has no
   tables until issue 5.
+- Issue 5, first part: the server migrates and seeds on boot, and `pnpm smoke` checks the public contract, in CI too. Still
+  open: the Vercel project, and the smoke test through it.
