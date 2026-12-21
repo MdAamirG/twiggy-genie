@@ -1,0 +1,24 @@
+# deps & builds
+node_modules/
+.next/
+dist/
+build/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# env & secrets
+.env
+.env.*
+!.env.example
+
+# local data
+*.db
+.pglite/
+evals/runs/*.tmp.json
+
+# os / editors
+.DS_Store
+.vscode/
+.idea/
+__MACOSX/

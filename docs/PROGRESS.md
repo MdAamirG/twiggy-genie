@@ -1,0 +1,49 @@
+# Progress
+
+Deadline: **Sun 27 Dec, 11:59 PM IST**. Target: submit Sun afternoon. Order of work: mandatory items bulletproof
+and deployed first, then good-to-haves, then bonuses, then OAuth and polish. Points come from what works on the
+live link.
+
+## Plan
+
+### Day 1 · Mon 21 Dec: foundations
+- [x] Design, dataset review, decisions (this repo's docs)
+- [ ] Monorepo scaffold (pnpm, TS strict, Vitest, lint), CI running tests
+- [ ] `packages/db`: schema, migrations, seed from `data/*.json` (sanitise descriptions, derived allergens, hours)
+- [ ] `packages/core`: guardrails + allergen synonyms + diet + opening hours + ETA, with tests first
+
+### Day 2 · Tue 22 Dec: commerce + MCP, deployed
+- [ ] core: search, menu, cart, preview/confirm, orders, simulator (tests for every GUARDRAILS row)
+- [ ] `apps/api`: auth (signup/login/profile), REST, `POST /api/eval/token`, `/mcp` with the 8 tools, OpenAPI docs
+- [ ] Verified in MCP Inspector and Claude Desktop
+- [ ] Deployed: Neon + Render + UptimeRobot; Vercel placeholder with rewrites; check `/mcp` through the rewrite
+
+### Day 3 · Wed 23 Dec: Genie
+- [ ] Agent loop (AI SDK + MCP client on own `/mcp`), ask-vs-act policy, consent gate on `place_order`
+- [ ] Streaming chat UI with tool-call cards + live cart panel (G1)
+- [ ] Multi-turn edits: make it two, swap for less spicy, change restaurant
+- [ ] Conversation persistence
+
+### Day 4 · Thu 24 Dec: the product
+- [ ] Home (location, search, cuisine chips, filters, restaurant cards with ETA), menu page, cart, checkout
+- [ ] Orders page with live timeline; SSE tracking pushed into chat (G3)
+- [ ] Profile (diet, allergens, budget, address + map pin), auth pages
+- [ ] "Your usual from …?" (G2); safety log page (audit)
+
+### Day 5 · Fri 25 Dec: evals + bonuses
+- [ ] Eval runner, all 40 + multi-turn, results in README, failures logged and fixed (M6)
+- [ ] Hinglish; voice in/out
+
+### Day 6 · Sat 26 Dec: bonuses + connector
+- [ ] Group orders via shared link
+- [ ] Time-of-day + weather suggestions
+- [ ] OAuth 2.1 so Twiggy can be added by URL in Claude / ChatGPT
+
+### Day 7 · Sun 27 Dec: harden + submit
+- [ ] Full eval run on prod, incognito check, README/ARCHITECTURE final, secrets scan, submit
+
+## Daily log
+
+### 21 Dec
+- Reviewed brief and dataset; found 8 injections, 9 closed + 12 late-night restaurants, several impossible intents,
+  the non-existent "Spice House 7". Locked stack and design (D1–D17). Repo initialised with docs and dataset.

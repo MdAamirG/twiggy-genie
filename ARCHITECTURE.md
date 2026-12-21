@@ -1,0 +1,188 @@
+# Architecture
+
+Design as of 21 Dec 2026, before any code. Sections marked _TBD_ are filled in as they are built.
+
+## 1. System diagram
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    U[Browser: Genie web app]
+    EXT[Claude / ChatGPT / Cursor / MCP Inspector]
+    GR[Grader's automated tests]
+  end
+
+  subgraph Vercel
+    WEB[apps/web · Next.js<br/>shop UI · Genie chat · cart · tracking]
+  end
+
+  subgraph Render[Render · one always-on Node service]
+    API[apps/api · Hono]
+    REST[REST /api/*]
+    MCP[/mcp · MCP TS SDK<br/>Streamable HTTP/]
+    AG[Genie agent<br/>AI SDK + MCP client]
+    SSE[SSE /api/events]
+    CORE[packages/core<br/>rules · guardrails · ETA · simulator]
+  end
+
+  DB[(Neon Postgres)]
+  LLM[Gemini Flash<br/>fallback: OpenRouter]
+  WX[Open-Meteo weather]
+
+  U --> WEB
+  WEB -- "/api/*, /mcp proxied" --> API
+  EXT -- "Bearer / OAuth" --> MCP
+  GR -- "POST /api/eval/token, /mcp" --> API
+  API --> REST & MCP & AG & SSE
+  REST --> CORE
+  MCP --> CORE
+  AG -- "MCP client, user's own token" --> MCP
+  AG --> LLM
+  AG --> WX
+  CORE --> DB
+```
+
+**One source of truth.** REST, MCP and Genie all end in `packages/core`. Genie does not call core directly: it is an
+MCP client of our own `/mcp`, using the signed-in user's token, so it has exactly the powers any external assistant
+has and no more.
+
+## 2. Packages
+
+| Path | Responsibility |
+|---|---|
+| `packages/db` | Drizzle schema, migrations, seed from `data/*.json` |
+| `packages/core` | All business rules: search, ETA, opening hours, cart, preview/confirm, orders, simulator, guardrails, sanitiser, audit log. Zod schemas shared by REST and MCP |
+| `apps/api` | Hono app: auth, REST, `/mcp`, `/api/eval/token`, Genie chat endpoint (streams), SSE, OAuth endpoints |
+| `apps/web` | Next.js product UI + Genie chat; proxies `/api/*` and `/mcp` to the API so the web URL also serves them |
+| `evals` | Eval runner and reports |
+
+## 3. Data model (Postgres)
+
+```
+users            id, email (unique), password_hash (argon2id), name, phone,
+                 address_text, city, lat, lng, diet (veg|jain|eggetarian|nonveg),
+                 allergens text[] (canonical keys), default_budget int, created_at
+auth_tokens      token_hash (sha256, PK), user_id, kind (session|mcp|eval|oauth_access|oauth_refresh),
+                 client_id null, expires_at null, created_at, revoked_at null
+oauth_clients    client_id, name, redirect_uris[], created_at                 (dynamic client registration)
+oauth_codes      code_hash, client_id, user_id, code_challenge, redirect_uri, expires_at, used_at
+
+restaurants      id 'R001' (PK, from dataset), name, city, cuisine, description_raw,
+                 description_safe, injection_flag bool, lat, lng, rating,
+                 open_from time, open_to time, is_open bool, price_band
+dishes           id 'D0001' (PK), restaurant_id, name, veg_type (veg|egg|nonveg), jain_friendly,
+                 spice_level 0-5, allergens text[], derived_allergens text[] (e.g. fish by name),
+                 price int, prep_minutes int, rating, image_url
+
+carts            id, owner_user_id null, group_id null, restaurant_id null, updated_at
+cart_items       cart_id, dish_id, qty, added_by_user_id, PK(cart_id, dish_id, added_by_user_id)
+group_orders     id, code (share link), host_user_id, cart_id, status (open|locked|ordered), expires_at
+group_members    group_id, user_id, joined_at
+
+order_previews   confirmation_id 'cf_…' (PK), user_id, cart_hash, total, budget_used,
+                 needs_ack bool, ack_reasons text[], expires_at, used_at null
+orders           id 'ord_…', user_id, restaurant_id, total, address_text, lat, lng,
+                 prep_minutes, travel_minutes, placed_at, cancelled_at null,
+                 confirmation_id (unique: one confirmation, one order), group_id null
+order_items      order_id, dish_id, name, qty, unit_price, added_by_user_id
+
+conversations    id, user_id, created_at                     (Genie threads)
+messages         id, conversation_id, role, content jsonb (AI SDK UI message parts), created_at
+audit_log        id, user_id null, source (mcp|rest|genie), action, decision (blocked|allowed|flagged),
+                 reason, subject_id, created_at
+```
+
+Order **status is not stored**: it is computed from `placed_at`, the order's prep and travel minutes and
+`cancelled_at` (see 5.4), so the lifecycle can never stall or drift if the server restarts.
+
+## 4. MCP tools (contract)
+
+All tools need a bearer token; the user comes from the token, never from an argument. Inputs and outputs are Zod
+schemas exported from core and published as JSON Schema (`inputSchema` + `outputSchema`, `structuredContent`).
+
+| Tool | Input | Output (main fields) | Notes |
+|---|---|---|---|
+| `search_restaurants` | `query?, cuisine?, veg_only?, max_price?, min_rating?, max_eta_min?, spice_min?, spice_max?, limit?` | restaurants with `eta_min`, matching **safe** dishes, `excluded_summary` | Only open restaurants. Unsafe dishes are never returned; `excluded_summary` says how many were dropped and why, so the agent can explain "all contain soy" |
+| `get_menu` | `restaurant_id` | restaurant (`is_open`, `opens_at`), dishes with `safe_for_you`, `blocked_reason`, `eta_min` | Works for closed restaurants (read-only) |
+| `add_to_cart` | `dish_id, quantity=1, mode=add\|set, replace_cart=false` | cart | Rejects unsafe dishes, closed restaurants, other-restaurant carts unless `replace_cart` |
+| `view_cart` | none | cart lines, total | |
+| `preview_order` | `budget?` | `confirmation_id`, `expires_in_s`, lines, total, ETA, address, `needs_acknowledgement`, `acknowledgement_reasons` | Re-validates everything |
+| `place_order` | `confirmation_id, acknowledge_total?` | order with status | See guardrail G-CONF in GUARDRAILS.md |
+| `track_order` | `order_id?` | status, ETA remaining, timeline | Latest order if omitted |
+| `cancel_order` | `order_id` | order | Only before OUT_FOR_DELIVERY |
+
+Errors are returned as structured results with a machine code and a sentence the model can relay
+(`{error: {code: "ALLERGEN_BLOCKED", message: "…"}}`), not thrown, so agents recover instead of looping.
+
+## 5. Key flows
+
+### 5.1 Ordering (any MCP client)
+
+```mermaid
+sequenceDiagram
+  participant A as Assistant (Genie / Claude / tests)
+  participant M as /mcp
+  participant C as core
+  A->>M: search_restaurants(filters)
+  M->>C: search (safe dishes only, open only, ETA)
+  A->>M: add_to_cart(D…)
+  M->>C: allergen + diet + open + one-restaurant checks
+  A->>M: preview_order()
+  C-->>A: confirmation_id (5 min, single use, bound to user + cart hash)
+  Note over A: Show preview, wait for an explicit "yes"
+  A->>M: place_order(confirmation_id[, acknowledge_total])
+  C->>C: valid? unexpired? unused? same user? same cart? ack if > ₹2,000 / budget?
+  C-->>A: order PLACED
+```
+
+### 5.2 Genie: ask vs act (decided in code, not only in the prompt)
+
+1. **Ask** (exactly one question) when a required slot cannot be filled: nothing to order ("something nice"),
+   a reference that resolves to nothing ("make it two" with an empty cart and no dish in context), or a named
+   restaurant that does not exist.
+2. **Act** otherwise: pick the best match for the stated constraints, state any assumption in the preview
+   ("2 × Chicken Biryani, for two") so the user can correct it.
+3. **Never order without consent.** `place_order` is not even offered to the model unless a preview is pending and
+   the user's latest message is an explicit yes. The server's confirmation id is the second, independent lock.
+4. Impossible requests are refused with the reason and the closest safe alternative.
+
+### 5.3 ETA
+
+`eta_min = max(prep_minutes in cart) + travel_min`, with `travel_min = 5 (handover) + 3 × km`
+(≈20 km/h city speed), `km` = haversine from restaurant to the user's location. User location = profile pin if set,
+else the centre of their city (eval users only have a city).
+
+### 5.4 Order simulator
+
+Status is a pure function of time since `placed_at` (scaled by `SIM_SPEED`):
+PLACED → ACCEPTED (+1 min) → PREPARING (+2) → OUT_FOR_DELIVERY (+2 + prep) → DELIVERED (+2 + prep + travel).
+An SSE endpoint pushes each transition to the chat and the order page.
+
+### 5.5 Opening hours
+
+A restaurant takes orders only if `is_open` is true **and** the current IST time is inside `open_hours`
+(overnight ranges like 18:00–02:00 handled). Checked at add, preview and place.
+
+## 6. Security
+
+- Passwords: argon2id. Tokens: 256-bit random, stored as SHA-256, revocable, scoped by kind.
+- Per-user isolation: every query is scoped by the token's user id; ids from another user return "not found".
+- Web auth: httpOnly, Secure, SameSite=Lax session cookie on the web origin (API proxied, so no third-party cookies).
+- MCP auth: `Authorization: Bearer`; 401 with `WWW-Authenticate` for missing or invalid tokens. OAuth 2.1
+  (PKCE + dynamic client registration) on top, for connectors.
+- Rate limiting per token; request ids in structured logs; CORS restricted to the web origin.
+
+## 7. Deployment
+
+| Piece | Where | Notes |
+|---|---|---|
+| Web | Vercel Hobby | Rewrites `/api/*` and `/mcp` to the API |
+| API | Render free web service | Kept warm by UptimeRobot hitting `/health` (which also touches the DB) |
+| DB | Neon free | Not Render Postgres (free instances expire after 30 days) |
+
+## 8. Trade-offs
+
+See `docs/DECISIONS.md` for the full list. The big ones: TypeScript over Python (best streaming agent UI and the
+reference MCP SDK, at the cost of the author's stronger language); computed order status over a background job
+(simpler, restart-safe, at the cost of not modelling random delays); a separate web and API host (free tiers force
+it), bridged by rewrites so one URL serves everything.
