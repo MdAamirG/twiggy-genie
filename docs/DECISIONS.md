@@ -286,11 +286,11 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   Elsewhere, as in "allergic to peanuts and kiwi", the word stays a search word, so nothing is found. Other negated words,
   like "no onion", are dropped with a warning.
 - **"Non-veg"** means a non-veg dish ("non-veg biryani"), except after "I am", where it describes the person.
-- **"No meat", "no chicken", "no mutton", "no fish" and "no non-veg"** all leave out every non-veg dish; egg dishes stay. For
-  chicken, mutton and fish that is more than was asked, so a warning says so. An allergy is different: "allergic to fish" leaves
-  out only fish.
+- **"No meat" and "no non-veg"** leave out every non-veg dish; egg dishes stay. **"No fish"** is the fish allergen, found by
+  dish name (D10). **"No chicken" and "no mutton"** leave out dishes with that word in their name. So "butter chicken, no fish"
+  finds butter chicken. The first version left out all non-veg for each of these, which was wrong for that request.
+- **Known gap:** "no mutton" keeps Rogan Josh, which is usually made with mutton, because its name doesn't say so.
 - **"I'm vegetarian" and "veg only"** return only veg dishes, whatever the profile says, and win over "non-veg" in the same query.
-- These only ever narrow the results. The cost is that "butter chicken, no fish" finds nothing, and the warning tells why.
 - **"Not spicy" and "less spicy"** mean spice 2 or less. **"Vegan"** is never dropped, so it finds nothing.
 - **"Biryani" is matched as a dish**, although it is also a cuisine. The `cuisine` filter still accepts it.
 - **Hints never suggest relaxing a diet or an allergy.** They offer to drop a word only if it is in some dish's name in the

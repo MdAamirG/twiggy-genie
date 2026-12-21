@@ -125,7 +125,31 @@ describe("filters", () => {
     expect(rows.every((d) => d.price <= 200)).toBe(true);
   });
 
-  test.each(["no meat", "no chicken", "no mutton", "no fish", "no non-veg", "I'm vegetarian", "veg only"])(
+  test("butter chicken, no fish: finds butter chicken", async () => {
+    const found = await search({ ...NONVEG, city: "Delhi" }, { query: "butter chicken, no fish" });
+
+    expect(dishesOf(found).length).toBeGreaterThan(0);
+    expect(dishesOf(found).every((d) => d.name.startsWith("Butter Chicken"))).toBe(true);
+    expect(found.warnings).toEqual([]);
+  });
+
+  test.each([
+    ["no fish", "Seafood", /fish/i],
+    ["no chicken", "Biryani", /chicken/i],
+    ["no mutton", "Biryani", /mutton/i],
+  ])("%j leaves out only that, not other non-veg dishes, and gives no warning", async (query, cuisine, named) => {
+    const everywhere = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
+    const results = await Promise.all(
+      everywhere.map((city) => search({ ...NONVEG, city }, { query, cuisine, limit: 10 })),
+    );
+    const rows = results.flatMap(rowsOf);
+
+    expect(rows.some((d) => d.veg_type === "nonveg")).toBe(true);
+    expect(rows.filter((d) => named.test(d.name))).toEqual([]);
+    expect(results.flatMap((r) => r.warnings)).toEqual([]);
+  });
+
+  test.each(["no meat", "no non-veg", "I'm vegetarian", "veg only"])(
     "%j returns no non-veg dish, whatever the profile says",
     async (query) => {
       const rows = rowsOf(await search({ ...NONVEG, city: "Chennai" }, { query, limit: 10 }));

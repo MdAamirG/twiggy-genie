@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { parseQuery } from "./query.ts";
 
-const NOTHING = { words: [], cuisines: [], cities: [], exclude: [], warnings: [] };
+const NOTHING = { words: [], avoid_words: [], cuisines: [], cities: [], exclude: [], warnings: [] };
 
 describe("every wording in the dataset's example orders", () => {
   test.each([
@@ -94,25 +94,23 @@ describe("G-SYN: allergens said in the query are excluded, never searched for", 
   });
 });
 
-describe("no meat of any kind leaves out every non-veg dish", () => {
-  const broader = (word: string) => [`Left out every non-veg dish, not only ${word}.`];
+describe("meat the user rules out", () => {
   test.each([
     ["no meat", { no_nonveg: true }],
     ["paneer, no non-veg", { no_nonveg: true, words: ["paneer"] }],
     ["I don't eat non vegetarian food", { no_nonveg: true }],
     ["meat-free curry", { no_nonveg: true, words: ["curry"] }],
     ["meatless", { no_nonveg: true }],
-    ["biryani without chicken", { no_nonveg: true, words: ["biryani"], warnings: broader("chicken") }],
-    ["no mutton biryani", { no_nonveg: true, words: ["biryani"], warnings: broader("mutton") }],
-    ["no fish", { no_nonveg: true, exclude: ["fish"], warnings: broader("fish") }],
-    ["no nuts, meat or eggs", { no_nonveg: true, exclude: ["egg", "peanut", "tree_nut"] }],
     ["no meat and egg curry", { no_nonveg: true, words: ["egg", "curry"] }],
-    ["non-veg, but no mutton", { veg_type: "nonveg", no_nonveg: true, warnings: broader("mutton") }],
+    // One kind of meat rules out only that kind.
+    ["butter chicken, no fish", { exclude: ["fish"], words: ["butter", "chicken"] }],
+    ["biryani without chicken", { avoid_words: ["chicken"], words: ["biryani"] }],
+    ["no mutton biryani", { avoid_words: ["mutton"], words: ["biryani"] }],
+    ["chicken-free biryani", { avoid_words: ["chicken"], words: ["biryani"] }],
+    ["non-veg, but no mutton", { veg_type: "nonveg", avoid_words: ["mutton"] }],
+    ["no nuts, chicken or fish", { avoid_words: ["chicken"], exclude: ["fish", "peanut", "tree_nut"] }],
     // Not a negation, although it looks like one.
     ["nothing but chicken", { words: ["chicken"] }],
-    // An allergy is only about that food.
-    ["butter chicken, allergic to fish", { exclude: ["fish"], words: ["butter", "chicken"] }],
-    ["butter chicken, fish allergy", { exclude: ["fish"], words: ["butter", "chicken"] }],
   ])("%j", (text, expected) => {
     expect(parseQuery(text)).toEqual({ ...NOTHING, ...expected });
   });
