@@ -230,11 +230,23 @@ describe("results", () => {
     expect(pricey.hint).toContain("₹5");
   });
 
-  test("an allergy we fail to read finds nothing, and the hint doesn't lead to the allergen", async () => {
-    const found = await search(NONVEG, { query: "peanuts make me sick" });
+  test.each([
+    ["peanuts make me sick", "sick"],
+    ["vegan curry", "vegan"],
+    ["curry, allergic to peanuts and kiwi", "kiwi"],
+  ])("%j: a word we don't know is asked about, and dropping it is never suggested", async (query, word) => {
+    const found = await search({ ...NONVEG, city: "Chennai" }, { query });
 
     expect(found.restaurants).toEqual([]);
-    expect(found.hint).toContain("exclude_allergens");
+    expect(found.hint).toContain(`"${word}"`);
+    expect(found.hint).toContain("ask the user");
+    expect(found.hint).not.toContain("Dropping");
+  });
+
+  test("a food word that rules everything out can be dropped, even if no one nearby serves it", async () => {
+    const found = await search(NONVEG, { query: "chicken biryanis" }); // there is no biryani in Bengaluru
+
+    expect(found.hint).toContain('Dropping any one of these would find something: the word "biryani"');
   });
 
   test("words that can't be used are reported", async () => {

@@ -282,12 +282,13 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 ### D40 · Search details (extends D30) ✅ 21 Dec
 - **Numbers in the query become limits:** "under 300" is a price, "in 30 minutes" a delivery time. An assistant may pass on the
   user's sentence unchanged. If a filter says the same thing, the stricter one wins.
-- **An unknown allergy in the query is an error** (`UNKNOWN_ALLERGEN`), not a warning: "allergic to kiwi" must not be dropped
-  (D26). Only other negated words, like "no onion", are dropped with a warning.
+- **An unknown allergy in the query is an error** (`UNKNOWN_ALLERGEN`) right after "allergic to" or right before "allergy".
+  Elsewhere, as in "allergic to peanuts and kiwi", the word stays a search word, so nothing is found. Other negated words,
+  like "no onion", are dropped with a warning.
 - **"Non-veg"** means a non-veg dish ("non-veg biryani"), except after "I am", where it describes the person.
 - **"Not spicy" and "less spicy"** mean spice 2 or less. **"Vegan"** is never dropped, so it finds nothing.
 - **"Biryani" is matched as a dish**, although it is also a cuisine. The `cuisine` filter still accepts it.
-- **Hints never suggest relaxing a diet or an allergy.**
+- **Hints never suggest relaxing a diet or an allergy.** They offer to drop a word only if it is in some dish's name in the
+  dataset. Any other word may be an allergy we failed to read ("peanuts make me sick"), so the hint says to ask the user.
 - **Order:** inside listed hours first, then restaurant rating, then delivery time. `min_rating` is the restaurant's.
-- **Trade-off:** a word we don't know finds nothing instead of being ignored. That is the safe way to misread a sentence; the
-  hint names the word when dropping it would help.
+- **Trade-off:** a word we don't know finds nothing instead of being ignored. That is the safe way to misread a sentence.

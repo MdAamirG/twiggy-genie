@@ -1,7 +1,7 @@
 import { dishes, eq, restaurants } from "@twiggy/db";
 import { z } from "zod";
 import type { Context } from "./context.ts";
-import { allergensOf, blockedReason, toAllergens, unknownAllergen } from "./dietary.ts";
+import { ALLERGEN_WORDS, allergensOf, blockedReason, toAllergens, unknownAllergen } from "./dietary.ts";
 import { parse, unknownValue } from "./errors.ts";
 import { etaMin } from "./eta.ts";
 import { isWithinHours } from "./hours.ts";
@@ -139,7 +139,7 @@ export async function searchRestaurants(ctx: Context, input: unknown): Promise<z
     else safe.push(candidate);
   }
 
-  function hint(): string | undefined {
+  async function hint(): Promise<string | undefined> {
     if (safe.length > 0) return undefined;
     if (named && named.city !== user.city) {
       return `${named.name} is in ${named.city}. Search only covers the user's city, ${user.city}.`;
@@ -148,16 +148,23 @@ export async function searchRestaurants(ctx: Context, input: unknown): Promise<z
     if (excluded.size > 0) {
       return "Dishes match, but none is safe for this user, so don't offer them. Say why, and suggest something else.";
     }
+    // A word that is in no dish name anywhere may be an allergy or diet we failed to read ("vegan", "make me sick").
+    const names = await db.selectDistinct({ name: dishes.name }).from(dishes);
+    const foodWords = new Set(names.flatMap(({ name }) => wordsIn(name)));
+    const unknown = asked.words.filter((word) => !foodWords.has(word));
+    if (unknown.length > 0) {
+      return (
+        `No dish anywhere has ${unknown.map((word) => `"${word}"`).join(", ")} in its name. Don't just leave it out: ` +
+        `ask the user what they meant. Only these can be avoided, with exclude_allergens: ${Object.keys(ALLERGEN_WORDS).join(", ")}.`
+      );
+    }
     const relaxable = filters.filter(
       (filter) =>
         filter.relax &&
         candidates.some((c) => filters.every((f) => f === filter || f.keep(c)) && !blockedReason(c.dish, eater)),
     );
-    // The word may be part of an allergy we failed to read, as in "peanuts make me sick".
-    const caution = " If the user meant something to avoid, pass it in exclude_allergens instead.";
     return relaxable.length > 0
-      ? `Nothing matches everything. Dropping any one of these would find something: ${relaxable.map((f) => f.relax).join("; ")}.` +
-          (asked.words.length > 0 ? caution : "")
+      ? `Nothing matches everything. Dropping any one of these would find something: ${relaxable.map((f) => f.relax).join("; ")}.`
       : `Nothing matches. Try a dish name or a cuisine: ${Object.keys(CUISINE_WORDS).join(", ")}.`;
   }
 
@@ -172,7 +179,7 @@ export async function searchRestaurants(ctx: Context, input: unknown): Promise<z
       ...asked.warnings,
       ...otherCities.map((city) => `Search only covers the user's city, ${user.city}, not ${city}.`),
     ],
-    hint: hint(),
+    hint: await hint(),
   });
 }
 

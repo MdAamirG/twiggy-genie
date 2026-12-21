@@ -1,4 +1,4 @@
-export const singular = (word: string) => word.replace(/(?<!s)s$/, "");
+export const singular = (word: string) => word.replace(/ies$/, "y").replace(/(?<!s)s$/, "");
 
 /**
  * Returns the keys whose word list contains `text`, ignoring case, hyphens, underscores and a plural "s".

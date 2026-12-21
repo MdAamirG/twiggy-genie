@@ -33,7 +33,7 @@ describe("attribute words", () => {
     ["I'm non-vegetarian, paneer tikka please", { words: ["paneer", "tikka"] }], // about the person, not the dish
     ["veg biryani", { veg_type: "veg", words: ["biryani"] }],
     ["hot noodles", { spice_min: 3, words: ["noodle"] }],
-    ["mild curry", { spice_max: 1, words: ["curry"] }],
+    ["mild curries", { spice_max: 1, words: ["curry"] }],
     ["not too spicy", { spice_max: 2 }],
     ["less spicy biryani", { spice_max: 2, words: ["biryani"] }],
     ["sweets", { cuisines: ["Desserts"] }],
