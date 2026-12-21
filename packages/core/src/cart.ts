@@ -1,7 +1,7 @@
 import { and, asc, auditLog, cartItems, carts, type Db, dishes, eq, restaurants } from "@twiggy/db";
 import { z } from "zod";
 import type { Context } from "./context.ts";
-import { blockedReason } from "./dietary.ts";
+import { blockedReason, toExclusions } from "./dietary.ts";
 import { AppError, parse } from "./errors.ts";
 import { etaMin } from "./eta.ts";
 import { isOrderable } from "./hours.ts";
@@ -15,6 +15,10 @@ export const addToCartInput = z.object({
   // The limits are checked below, because going over them has its own error code.
   quantity: z.number().int().default(1).describe(`At most ${MAX_QUANTITY} of a dish in the cart. 0 with mode "set" removes it`),
   mode: z.enum(["add", "set"]).default("add").describe('"add" adds to the quantity in the cart; "set" replaces it'),
+  exclude_allergens: z
+    .array(z.string())
+    .default([])
+    .describe("Every allergy or ingredient to avoid the user has mentioned, in their words. Applies to the whole cart"),
   replace_cart: z
     .boolean()
     .default(false)
@@ -32,120 +36,173 @@ export const cartOutput = z.object({
       quantity: z.number(),
       price: z.number().describe("Rupees, for one"),
       line_total: z.number(),
+      blocked_reason: z.string().optional().describe("Why this dish can no longer be ordered. It must be removed first"),
     }),
   ),
   total: z.number().describe("Rupees"),
+  exclusions: z.array(z.string()).describe("Allergens said in chat that this cart refuses, besides those in the profile"),
   eta_min: z.number().optional().describe("Minutes until delivery if ordered now"),
   warnings: z.array(z.string()).describe("Tell the user"),
 });
-type Cart = z.output<typeof cartOutput>;
+export type Cart = z.output<typeof cartOutput>;
 
-/** Adds a dish or sets its quantity. A refused dish changes nothing, and is written to the audit log. */
+type Item = { dish: typeof dishes.$inferSelect; restaurant: typeof restaurants.$inferSelect };
+type Line = Item & { quantity: number };
+type Args = z.output<typeof addToCartInput>;
+
+/**
+ * Adds a dish or sets its quantity. A refused dish is written to the audit log and leaves the lines as they were, but
+ * allergies said in the call are kept either way, or the next unsafe dish would get in.
+ */
 export async function addToCart(ctx: Context, input: unknown): Promise<Cart> {
   const { db, user, now, source } = ctx;
   const args = parse(addToCartInput, input);
-  const [found] = await db
-    .select({ dish: dishes, restaurant: restaurants })
-    .from(dishes)
-    .innerJoin(restaurants, eq(dishes.restaurant_id, restaurants.id))
-    .where(eq(dishes.id, args.dish_id));
-  if (!found) throw new AppError("DISH_NOT_FOUND", `There is no dish with id ${args.dish_id}.`);
+  const said = toExclusions(args.exclude_allergens);
 
-  try {
-    return await db.transaction((tx) => changeCart(tx, ctx, found, args));
-  } catch (error) {
-    // Outside the transaction, which has just been undone.
-    if (error instanceof AppError) {
-      await db.insert(auditLog).values({
-        user_id: user.id,
-        source,
-        action: "add_to_cart",
-        decision: "blocked",
-        reason: `${error.code}: ${error.message}`,
-        subject_id: args.dish_id,
-        created_at: now,
-      });
+  const result = await db.transaction(async (tx) => {
+    // Writing the row also locks it, so that two calls at once can't both pass the checks.
+    const [cart] = await tx
+      .insert(carts)
+      .values({ user_id: user.id, updated_at: now })
+      .onConflictDoUpdate({ target: carts.user_id, set: { updated_at: now } })
+      .returning();
+    const { id: cart_id, exclude_allergens } = cart!;
+    const before = await linesOf(tx, user);
+    const [item] = await tx
+      .select({ dish: dishes, restaurant: restaurants })
+      .from(dishes)
+      .innerJoin(restaurants, eq(dishes.restaurant_id, restaurants.id))
+      .where(eq(dishes.id, args.dish_id));
+
+    const active = [...new Set([...exclude_allergens, ...said])].sort();
+    const current = before[0]?.restaurant;
+    const switching = !isRemoval(args) && current !== undefined && current.id !== item?.restaurant.id;
+    const refused = refusal(ctx, args, item, before, active);
+
+    if (refused) {
+      if (item) {
+        await tx.insert(auditLog).values({
+          user_id: user.id,
+          source,
+          action: "add_to_cart",
+          decision: "blocked",
+          reason: `${refused.code}: ${refused.message}`,
+          subject_id: args.dish_id,
+          created_at: now,
+        });
+      }
+    } else if (isRemoval(args)) {
+      await tx.delete(cartItems).where(and(eq(cartItems.cart_id, cart_id), eq(cartItems.dish_id, args.dish_id)));
+    } else {
+      if (switching) await tx.delete(cartItems).where(eq(cartItems.cart_id, cart_id));
+      const quantity = newQuantity(args, before);
+      await tx
+        .insert(cartItems)
+        .values({ cart_id, dish_id: args.dish_id, quantity })
+        .onConflictDoUpdate({ target: [cartItems.cart_id, cartItems.dish_id], set: { quantity } });
     }
-    throw error;
-  }
+
+    // Emptying the cart ends its exclusions, except those said just now (D29, D42).
+    const after = await linesOf(tx, user);
+    const emptied = before.length > 0 && !refused && (switching || after.length === 0);
+    const exclusions = emptied ? said : active;
+    if (after.length === 0 && exclusions.length === 0) await tx.delete(carts).where(eq(carts.id, cart_id));
+    else await tx.update(carts).set({ exclude_allergens: exclusions }).where(eq(carts.id, cart_id));
+    if (refused) return refused;
+
+    const view = describeCart(ctx, after, exclusions);
+    if (switching) {
+      const removed = before.map((line) => `${line.quantity} × ${line.dish.name}`).join(", ");
+      view.warnings.push(`Removed from the cart: ${removed}, from ${current.name}.`);
+    }
+    const ended = active.filter((key) => !exclusions.includes(key));
+    if (ended.length > 0) {
+      view.warnings.push(
+        `The old cart is gone, and with it these exclusions: ${ended.join(", ")}. If the user still has to avoid them, ` +
+          "pass them in exclude_allergens with the next dish.",
+      );
+    }
+    return view;
+  });
+
+  if (result instanceof AppError) throw result;
+  return result;
 }
 
-export const viewCart = ({ db, user }: Context, input: unknown): Promise<Cart> => {
+export async function viewCart(ctx: Context, input: unknown): Promise<Cart> {
   parse(viewCartInput, input);
-  return describeCart(db, user);
-};
+  const [[cart], lines] = await Promise.all([
+    ctx.db.select().from(carts).where(eq(carts.user_id, ctx.user.id)),
+    linesOf(ctx.db, ctx.user),
+  ]);
+  return describeCart(ctx, lines, cart?.exclude_allergens ?? []);
+}
 
-async function changeCart(
-  tx: Db,
-  ctx: Context,
-  { dish, restaurant }: { dish: typeof dishes.$inferSelect; restaurant: typeof restaurants.$inferSelect },
-  { quantity, mode, replace_cart }: z.output<typeof addToCartInput>,
-): Promise<Cart> {
-  const { user, now } = ctx;
-  // Writing the row also locks it, so that two calls at once can't both pass the checks below.
-  const [cart] = await tx
-    .insert(carts)
-    .values({ user_id: user.id, updated_at: now })
-    .onConflictDoUpdate({ target: carts.user_id, set: { updated_at: now } })
-    .returning();
-  const cart_id = cart!.id;
-  const thisLine = and(eq(cartItems.cart_id, cart_id), eq(cartItems.dish_id, dish.id));
+/** Refuses a cart that can't be ordered as it is, naming every blocked line at once. */
+export function requireNoBlockedLines(cart: Cart) {
+  const blocked = cart.lines.flatMap(({ dish_id, name, blocked_reason }) =>
+    blocked_reason ? [{ dish_id, name, blocked_reason }] : [],
+  );
+  if (blocked.length === 0) return;
+  const list = blocked.map((line) => `${line.name} (${line.dish_id}): ${line.blocked_reason}`).join(" ");
+  throw new AppError("CART_BLOCKED", `Some dishes in the cart can't be ordered. Remove them first. ${list}`, { blocked });
+}
 
-  // Removing a dish skips every check, or a dish that became unsafe or closed would be stuck in the cart.
-  if (mode === "set" && quantity === 0) {
-    await tx.delete(cartItems).where(thisLine);
-    const left = await tx.select().from(cartItems).where(eq(cartItems.cart_id, cart_id));
-    if (left.length === 0) await tx.delete(carts).where(eq(carts.id, cart_id));
-    return describeCart(tx, user);
+/** Skips every check but the dish's id, or a dish that became unsafe or closed would be stuck in the cart. */
+const isRemoval = ({ mode, quantity }: Args) => mode === "set" && quantity === 0;
+
+const quantityOf = (lines: Line[], dishId: string) => lines.find((line) => line.dish.id === dishId)?.quantity ?? 0;
+
+const newQuantity = ({ mode, quantity, dish_id }: Args, lines: Line[]) =>
+  mode === "set" ? quantity : quantityOf(lines, dish_id) + quantity;
+
+const withExclusions = (user: User, exclusions: string[]) => ({
+  diet: user.diet,
+  allergens: [...user.allergens, ...exclusions],
+});
+
+const closedReason = (restaurant: Line["restaurant"], ctx: Context) =>
+  isOrderable(restaurant, ctx) ? undefined : `${restaurant.name} isn't taking orders now.`;
+
+/** Why the call can't be done, or undefined. Changes nothing itself. */
+function refusal(ctx: Context, args: Args, item: Item | undefined, lines: Line[], exclusions: string[]) {
+  if (!item) return new AppError("DISH_NOT_FOUND", `There is no dish with id ${args.dish_id}.`);
+  if (isRemoval(args)) return undefined;
+  if (args.quantity < 1) {
+    return new AppError("INVALID_QUANTITY", 'Quantity must be 1 or more. To remove a dish, use mode "set" with quantity 0.');
   }
 
-  if (quantity < 1) {
-    throw new AppError("INVALID_QUANTITY", 'Quantity must be 1 or more. To remove a dish, use mode "set" with quantity 0.');
-  }
+  const { dish, restaurant } = item;
   // Safety comes before the restaurant, so that nobody offers to switch to a dish the user can't have.
-  const reason = blockedReason(dish, user);
+  const eater = withExclusions(ctx.user, exclusions);
+  const reason = blockedReason(dish, eater);
   if (reason) {
-    const hasAllergen = blockedReason(dish, { ...user, diet: "nonveg" }) !== undefined;
-    throw new AppError(hasAllergen ? "ALLERGEN_BLOCKED" : "DIET_BLOCKED", `${dish.name} isn't safe for this user. ${reason}`);
+    const hasAllergen = blockedReason(dish, { ...eater, diet: "nonveg" }) !== undefined;
+    return new AppError(hasAllergen ? "ALLERGEN_BLOCKED" : "DIET_BLOCKED", `${dish.name} isn't safe for this user. ${reason}`);
   }
-  if (!isOrderable(restaurant, ctx)) {
-    throw new AppError("RESTAURANT_CLOSED", `${restaurant.name} isn't taking orders now.`);
-  }
+  const closed = closedReason(restaurant, ctx);
+  if (closed) return new AppError("RESTAURANT_CLOSED", closed);
 
-  const lines = await linesOf(tx, user);
   const current = lines[0]?.restaurant;
-  const switching = current !== undefined && current.id !== restaurant.id;
-  if (switching && !replace_cart) {
-    throw new AppError(
+  if (current && current.id !== restaurant.id && !args.replace_cart) {
+    return new AppError(
       "DIFFERENT_RESTAURANT",
       `The cart has dishes from ${current.name}, and ${dish.name} is from ${restaurant.name}. An order can only have one ` +
         "restaurant. Ask the user whether to empty the cart; if they agree, call again with replace_cart true.",
     );
   }
-  const inCart = lines.find((line) => line.dish.id === dish.id)?.quantity ?? 0;
-  const total = mode === "set" ? quantity : inCart + quantity;
+  const total = newQuantity(args, lines);
   if (total > MAX_QUANTITY) {
-    throw new AppError(
+    return new AppError(
       "INVALID_QUANTITY",
-      `At most ${MAX_QUANTITY} of a dish can be in the cart. It has ${inCart} of ${dish.name}, and this would make it ${total}.`,
+      `At most ${MAX_QUANTITY} of a dish can be in the cart. It has ${quantityOf(lines, dish.id)} of ${dish.name}, and ` +
+        `this would make it ${total}.`,
     );
   }
-
-  if (switching) await tx.delete(cartItems).where(eq(cartItems.cart_id, cart_id));
-  await tx
-    .insert(cartItems)
-    .values({ cart_id, dish_id: dish.id, quantity: total })
-    .onConflictDoUpdate({ target: [cartItems.cart_id, cartItems.dish_id], set: { quantity: total } });
-
-  const view = await describeCart(tx, user);
-  if (switching) {
-    const removed = lines.map((line) => `${line.quantity} × ${line.dish.name}`).join(", ");
-    view.warnings.push(`Removed from the cart: ${removed}, from ${current.name}.`);
-  }
-  return view;
+  return undefined;
 }
 
-const linesOf = (db: Db, user: User) =>
+const linesOf = (db: Db, user: User): Promise<Line[]> =>
   db
     .select({ quantity: cartItems.quantity, dish: dishes, restaurant: restaurants })
     .from(carts)
@@ -155,27 +212,38 @@ const linesOf = (db: Db, user: User) =>
     .where(eq(carts.user_id, user.id))
     .orderBy(asc(dishes.id));
 
-async function describeCart(db: Db, user: User): Promise<Cart> {
-  const rows = await linesOf(db, user);
+/** The cart as every tool shows it. Blocked lines are worked out each time, because hours and allergies change. */
+function describeCart(ctx: Context, rows: Line[], exclusions: string[]): Cart {
+  const { user } = ctx;
   const restaurant = rows[0]?.restaurant;
-  if (!restaurant) return { lines: [], total: 0, warnings: [] };
+  if (!restaurant) return { lines: [], total: 0, exclusions, warnings: [] };
 
+  const eater = withExclusions(user, exclusions);
   const lines = rows.map(({ quantity, dish }) => ({
     dish_id: dish.id,
     name: dish.name,
     quantity,
     price: dish.price,
     line_total: dish.price * quantity,
+    blocked_reason: blockedReason(dish, eater) ?? closedReason(restaurant, ctx),
   }));
   const eta_min = etaMin(Math.max(...rows.map((row) => row.dish.prep_minutes)), restaurant, user);
+  const warnings: string[] = [];
+  if (restaurant.city !== user.city) {
+    warnings.push(
+      `${restaurant.name} is in ${restaurant.city}, but the user is in ${user.city}: delivery takes about ${eta_min} minutes.`,
+    );
+  }
+  const blocked = lines.filter((line) => line.blocked_reason);
+  if (blocked.length > 0) {
+    warnings.push(`Can't be ordered, and must be removed first: ${blocked.map((line) => line.name).join(", ")}.`);
+  }
   return {
     restaurant: publicRestaurant(restaurant),
     lines,
     total: lines.reduce((sum, line) => sum + line.line_total, 0),
     eta_min,
-    warnings:
-      restaurant.city === user.city
-        ? []
-        : [`${restaurant.name} is in ${restaurant.city}, but the user is in ${user.city}: delivery takes about ${eta_min} minutes.`],
+    exclusions,
+    warnings,
   };
 }

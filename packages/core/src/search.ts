@@ -1,7 +1,7 @@
 import { dishes, eq, restaurants } from "@twiggy/db";
 import { z } from "zod";
 import type { Context } from "./context.ts";
-import { ALLERGEN_WORDS, allergensOf, blockedReason, toAllergens, unknownAllergen } from "./dietary.ts";
+import { ALLERGEN_WORDS, allergensOf, blockedReason, toExclusions } from "./dietary.ts";
 import { parse, unknownValue } from "./errors.ts";
 import { etaMin } from "./eta.ts";
 import { isOrderable, isWithinHours } from "./hours.ts";
@@ -90,12 +90,10 @@ export async function searchRestaurants(ctx: Context, input: unknown): Promise<z
     return found;
   });
   const asked = parseQuery(query);
-  const eater = { diet: user.diet, allergens: [...user.allergens, ...asked.exclude] };
-  for (const word of args.exclude_allergens ?? []) {
-    const keys = toAllergens(word);
-    if (keys.length === 0) throw unknownAllergen(word);
-    eater.allergens.push(...keys);
-  }
+  const eater = {
+    diet: user.diet,
+    allergens: [...user.allergens, ...asked.exclude, ...toExclusions(args.exclude_allergens ?? [])],
+  };
 
   const candidates: Candidate[] = inCity
     .filter(({ restaurant }) => isOrderable(restaurant, ctx))

@@ -121,5 +121,14 @@ await check("a dish with the user's allergen can't be added", async () => {
   assert.match(JSON.stringify(result.content), /ALLERGEN_BLOCKED/);
 });
 
+await check("an allergy said with one dish is enforced for the next", async () => {
+  const args = { dish_id: "D0001", mode: "set", quantity: 1, exclude_allergens: ["cashews"] };
+  const added = await client.callTool({ name: "add_to_cart", arguments: args });
+  assert.ok(!added.isError, JSON.stringify(added.content));
+  assert.deepEqual((added.structuredContent as { exclusions: string[] }).exclusions, ["tree_nut"]);
+  const refused = await client.callTool({ name: "add_to_cart", arguments: { dish_id: "D0003" } });
+  assert.match(JSON.stringify(refused.content), /ALLERGEN_BLOCKED/);
+});
+
 await client.close();
 console.log("All checks passed");

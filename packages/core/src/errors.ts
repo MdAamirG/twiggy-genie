@@ -12,7 +12,8 @@ export type ErrorCode =
   | "ALLERGEN_BLOCKED"
   | "RESTAURANT_CLOSED"
   | "DIFFERENT_RESTAURANT"
-  | "INVALID_QUANTITY";
+  | "INVALID_QUANTITY"
+  | "CART_BLOCKED";
 
 /** A failure the caller should see. `message` is written for a model or a user to read. */
 export class AppError extends Error {

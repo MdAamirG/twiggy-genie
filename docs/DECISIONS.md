@@ -305,8 +305,21 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Setting 0 skips every check** except that the dish id exists. If the dish isn't in the cart, nothing changes.
 - **`replace_cart` only clears another restaurant's dishes.** With a dish from the same restaurant it does nothing, so an
   assistant that always sends it can't wipe the cart. The result lists what was removed.
-- **An empty cart has no row.** Removing the last dish deletes it, so any restaurant can come next.
+- **An emptied cart accepts any restaurant.** The cart's restaurant is that of its lines, never stored.
 - **Two calls at once:** each change locks the user's cart row for its whole transaction, so together they can't pass the limit
-  of 20 or mix restaurants. The tests can't prove this: their embedded database runs one transaction at a time.
-- **Audit:** every refusal of an existing dish is logged, after the refused change is undone. Unknown ids and malformed
+  of 20 or mix restaurants. The tests can't prove this, because their embedded database runs one transaction at a time. Checked
+  on the live database instead: 30 adds at once left exactly 20, and adds from two restaurants at once never mixed.
+- **Audit:** every refusal of an existing dish is logged. Unknown ids and malformed
   arguments aren't.
+
+### D42 · Chat allergies on the cart (extends D29) ✅ 21 Dec
+- **An allergy is kept even when its call is refused**, and even if the cart is empty. Otherwise "I'm allergic to peanuts" with a
+  peanut dish would be refused and forgotten, and the next peanut dish would get in. This is the one thing a refused call changes.
+- **An unknown word refuses the whole call**, removals included: nothing is added, removed or remembered.
+- **When the cart is emptied**, its exclusions end, except those said in that same call. The result names the ones that ended, so
+  an assistant can pass them again.
+- **`replace_cart` is no way around an allergy:** the new dish is checked against the old exclusions as well as the new ones.
+- **`blocked_reason` is worked out on every read**, not stored, because hours, menus and allergies change.
+- **Known gap:** `search_restaurants` and `get_menu` don't read the cart's exclusions. They can still offer such a dish, and
+  `add_to_cart` then refuses it.
+- **Left for issue 11:** placing an order must end the exclusions, and `preview_order` returns `CART_BLOCKED`.

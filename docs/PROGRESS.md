@@ -58,3 +58,4 @@ live link.
 - Issue 7: descriptions are served, with the 8 injected ones replaced. The seed is skipped on boot when nothing changed.
 - Issue 8: `search_restaurants`. All 40 example orders were run through it as written.
 - Issue 9: the cart, with `add_to_cart` and `view_cart`.
+- Issue 10: allergies said in chat stay on the cart, and lines that can't be ordered any more say why.

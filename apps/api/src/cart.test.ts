@@ -1,5 +1,5 @@
 import { issueToken, userForToken } from "@twiggy/core";
-import { auditLog, carts } from "@twiggy/db";
+import { auditLog, carts, users } from "@twiggy/db";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import dishRows from "../../../data/dishes.json" with { type: "json" };
 import restaurantRows from "../../../data/restaurants.json" with { type: "json" };
@@ -11,9 +11,10 @@ afterAll(() => Promise.all([api.stop(), strict.stop()]));
 
 type Cart = {
   restaurant?: { id: string; description: string };
-  lines: { dish_id: string; name: string; quantity: number; price: number; line_total: number }[];
+  lines: { dish_id: string; name: string; quantity: number; price: number; line_total: number; blocked_reason?: string }[];
   total: number;
   eta_min?: number;
+  exclusions: string[];
   warnings: string[];
 };
 
@@ -50,6 +51,7 @@ const DOSA = "D0001";
 const CHICKEN = "D0002";
 const IDLI = "D0005";
 const PEANUT_RICE = "D0010";
+const UPMA = "D0003"; // gluten and tree nuts
 const OTHER = firstDish((d) => d.restaurant_id === "R007");
 const CLOSED = firstDish((d) => d.restaurant_id === "R013" && d.veg_type === "veg" && !d.allergens.includes("peanut"));
 const FISH_FRY = firstDish((d) => d.name === "Fish Fry");
@@ -61,7 +63,7 @@ beforeEach(() => {
 
 describe("adding and viewing", () => {
   test("a new user's cart is empty", async () => {
-    expect(await (await shopper()).view()).toEqual({ lines: [], total: 0, warnings: [] });
+    expect(await (await shopper()).view()).toEqual({ lines: [], total: 0, exclusions: [], warnings: [] });
   });
 
   test("lines, total and delivery time, the same from both tools", async () => {
@@ -166,7 +168,7 @@ describe("G-QTY: quantities", () => {
     await user.add(IDLI);
 
     expect(quantities(await user.add(DOSA, { quantity: 0, mode: "set" }))).toEqual([[IDLI, 1]]);
-    expect(await user.add(IDLI, { quantity: 0, mode: "set" })).toEqual({ lines: [], total: 0, warnings: [] });
+    expect(await user.add(IDLI, { quantity: 0, mode: "set" })).toEqual({ lines: [], total: 0, exclusions: [], warnings: [] });
     expect(quantities(await user.add(OTHER))).toEqual([[OTHER, 1]]);
   });
 
@@ -259,6 +261,129 @@ describe("G-ONE: one restaurant per cart", () => {
       [IDLI, 1],
     ]);
   });
+});
+
+describe("G-CHAT: allergies said in chat stay on the cart", () => {
+  test("a dish with one is refused, and so is every later one, without saying it again", async () => {
+    const user = await shopper();
+    await user.add(DOSA, { exclude_allergens: ["groundnuts"] });
+
+    expect((await user.view()).exclusions).toEqual(["peanut"]);
+    expect(await user.refusal(PEANUT_RICE)).toMatchObject({ code: "ALLERGEN_BLOCKED" });
+  });
+
+  test("it is kept even if the dish it came with is refused, or the cart is empty", async () => {
+    const user = await shopper();
+    expect(await user.refusal(PEANUT_RICE, { exclude_allergens: ["peanut"] })).toMatchObject({ code: "ALLERGEN_BLOCKED" });
+
+    expect(await user.view()).toEqual({ lines: [], total: 0, exclusions: ["peanut"], warnings: [] });
+    expect(await user.refusal(PEANUT_RICE)).toMatchObject({ code: "ALLERGEN_BLOCKED" });
+
+    await user.refusal("D9999", { exclude_allergens: ["soy"] });
+    expect((await user.view()).exclusions).toEqual(["peanut", "soy"]);
+  });
+
+  test("allergies from several calls add up, and an empty list lifts none", async () => {
+    const user = await shopper();
+    await user.add(DOSA, { exclude_allergens: ["soy", "nuts"] });
+    const cart = await user.add(DOSA, { exclude_allergens: ["Milk", "peanut"] });
+
+    expect(cart.exclusions).toEqual(["dairy", "peanut", "soy", "tree_nut"]);
+    expect((await user.add(DOSA, { exclude_allergens: [] })).exclusions).toEqual(cart.exclusions);
+  });
+
+  test("dishes already in the cart are blocked too, stay visible, and can be removed", async () => {
+    const user = await shopper();
+    await user.add(PEANUT_RICE);
+    const cart = await user.add(DOSA, { exclude_allergens: ["peanut"] });
+
+    expect(cart.lines.map((l) => [l.dish_id, l.blocked_reason])).toEqual([
+      [DOSA, undefined],
+      [PEANUT_RICE, "Contains peanut."],
+    ]);
+    expect(cart.warnings).toEqual([expect.stringContaining("Lemon Rice")]);
+    expect(await user.view()).toEqual(cart);
+    expect(await user.refusal(PEANUT_RICE)).toMatchObject({ code: "ALLERGEN_BLOCKED" });
+
+    const after = await user.add(PEANUT_RICE, { quantity: 0, mode: "set" });
+    expect(quantities(after)).toEqual([[DOSA, 1]]);
+    expect(after).toMatchObject({ exclusions: ["peanut"], warnings: [] });
+  });
+
+  test("fish, which the dataset doesn't tag", async () => {
+    const user = await shopper({ city: "Delhi" });
+
+    expect(await user.refusal(FISH_FRY, { exclude_allergens: ["fish"] })).toMatchObject({ code: "ALLERGEN_BLOCKED" });
+  });
+
+  test("the profile isn't changed", async () => {
+    const user = await shopper({ allergens: ["soy"] });
+    await user.add(DOSA, { exclude_allergens: ["peanut"] });
+    const { id } = (await userForToken(api.db, user.token))!;
+    const profile = (await api.db.select().from(users)).find((row) => row.id === id);
+
+    expect(profile?.allergens).toEqual(["soy"]);
+  });
+
+  test.each([{}, { mode: "set", quantity: 0 }])("an unknown word is an error and changes nothing: %j", async (args) => {
+    const user = await shopper();
+    await user.add(DOSA);
+
+    expect(await user.refusal(DOSA, { ...args, exclude_allergens: ["peanut", "kiwi"] })).toMatchObject({
+      code: "UNKNOWN_ALLERGEN",
+    });
+    expect(await user.view()).toMatchObject({ lines: [{ dish_id: DOSA, quantity: 1 }], exclusions: [] });
+  });
+
+  test("removing the last dish ends them, with a warning, except any said in that call", async () => {
+    const user = await shopper();
+    await user.add(DOSA, { exclude_allergens: ["peanut"] });
+    await user.add(IDLI);
+    expect((await user.add(IDLI, { quantity: 0, mode: "set" })).exclusions).toEqual(["peanut"]);
+    const emptied = await user.add(DOSA, { quantity: 0, mode: "set", exclude_allergens: ["soy"] });
+
+    expect(emptied).toMatchObject({ lines: [], exclusions: ["soy"] });
+    expect(emptied.warnings).toEqual([expect.stringContaining("peanut")]);
+    expect(quantities(await user.add(PEANUT_RICE))).toEqual([[PEANUT_RICE, 1]]);
+  });
+
+  test("switching restaurants ends them, except any said in that call", async () => {
+    const user = await shopper();
+    await user.add(DOSA, { exclude_allergens: ["peanut"] });
+    const cart = await user.add(OTHER, { replace_cart: true, exclude_allergens: ["soy"] });
+
+    expect(cart.exclusions).toEqual(["soy"]);
+    expect(cart.warnings).toContainEqual(expect.stringContaining("peanut"));
+  });
+
+  test("the dish switched to must still respect them, so replace_cart is no way around an allergy", async () => {
+    const user = await shopper();
+    await user.add(DOSA, { exclude_allergens: ["dairy"] });
+
+    expect(await user.refusal(OTHER, { replace_cart: true })).toMatchObject({ code: "ALLERGEN_BLOCKED" });
+    expect(await user.view()).toMatchObject({ lines: [{ dish_id: DOSA }], exclusions: ["dairy"] });
+  });
+
+  test("allergies sent together are all kept", async () => {
+    const user = await shopper();
+    await Promise.all(["soy", "egg", "peanut"].map((word) => user.add(DOSA, { exclude_allergens: [word] })));
+
+    expect((await user.view()).exclusions).toEqual(["egg", "peanut", "soy"]);
+  });
+});
+
+test("G-STALE: a line whose restaurant stops taking orders stays, with the reason, and can be removed", async () => {
+  strict.clock.now = at("12:00");
+  const user = await shopper({}, strict);
+  await user.add(DOSA);
+  await user.add(UPMA, { exclude_allergens: ["soy"] });
+  strict.clock.now = at("23:30");
+
+  expect((await user.view()).lines.map((l) => l.blocked_reason)).toEqual([
+    "Chaat Hub 1 isn't taking orders now.",
+    "Chaat Hub 1 isn't taking orders now.",
+  ]);
+  expect(quantities(await user.add(DOSA, { quantity: 0, mode: "set" }))).toEqual([[UPMA, 1]]);
 });
 
 test.each([

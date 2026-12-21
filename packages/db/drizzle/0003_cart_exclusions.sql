@@ -1,0 +1,1 @@
+ALTER TABLE "carts" ADD COLUMN "exclude_allergens" text[] DEFAULT '{}' NOT NULL;

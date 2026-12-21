@@ -67,7 +67,8 @@ function buildServer(ctx: Context) {
     {
       description:
         "Add a dish to the user's cart, change its quantity or remove it, and get the cart back. Dishes that aren't safe " +
-        "for the user are refused: don't retry, offer a safe one. Never set replace_cart unless the user agreed to empty " +
+        "for the user are refused: don't retry, offer a safe one. Pass every allergy the user mentions in " +
+        "exclude_allergens; it protects the whole cart until the cart is emptied. Never set replace_cart unless the user agreed to empty " +
         'the cart. "Make it two" means mode "set" with quantity 2.',
       inputSchema: publishOnly(addToCartInput),
       outputSchema: cartOutput,
@@ -78,7 +79,8 @@ function buildServer(ctx: Context) {
   server.registerTool(
     "view_cart",
     {
-      description: "See the user's cart: dishes, quantities, total and delivery time.",
+      description: "See the user's cart: dishes, quantities, total, delivery time and the allergies it excludes. A line with a " +
+        "blocked_reason can't be ordered: tell the user, and remove it if they agree.",
       inputSchema: publishOnly(viewCartInput),
       outputSchema: cartOutput,
       annotations: { readOnlyHint: true },

@@ -84,13 +84,15 @@ export const dishes = pgTable(
   (t) => [index().on(t.restaurant_id)],
 );
 
-/** One per user, and only while it has lines: removing the last dish deletes it. */
+/** One per user. Deleted once it has neither lines nor exclusions. */
 export const carts = pgTable("carts", {
   id: uuid().primaryKey().defaultRandom(),
   user_id: uuid()
     .notNull()
     .unique()
     .references(() => users.id, { onDelete: "cascade" }),
+  /** Allergies said in chat, as canonical keys (D29). */
+  exclude_allergens: text().array().notNull().default([]),
   updated_at: timestamp({ withTimezone: true }).notNull(),
 });
 

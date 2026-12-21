@@ -42,6 +42,16 @@ export const toAllergens = (text: string): Allergen[] => keysFor(ALLERGEN_WORDS,
 export const unknownAllergen = (word: string) =>
   unknownValue("allergen", word, ALLERGEN_WORDS, "UNKNOWN_ALLERGEN");
 
+/** The sorted keys for allergies said in chat. One unknown word refuses them all. */
+export function toExclusions(words: readonly string[]): Allergen[] {
+  const keys = words.flatMap((word) => {
+    const found = toAllergens(word);
+    if (found.length === 0) throw unknownAllergen(word);
+    return found;
+  });
+  return [...new Set(keys)].sort();
+}
+
 /** The dataset has no fish key and leaves fish dishes untagged, so fish is read from the name (G-FISH). */
 export const allergensOf = (dish: Pick<Dish, "name" | "allergens">) =>
   /\bfish\b/i.test(dish.name) ? [...dish.allergens, "fish"] : dish.allergens;

@@ -75,8 +75,8 @@ dishes           id 'D0001' (PK), restaurant_id, name, veg_type (veg|egg|nonveg)
                  spice_level 0-5, allergens text[] (dataset keys; core adds fish by name, D38),
                  price int, prep_minutes int, rating, image_url
 
-carts            id, user_id (unique), updated_at             (deleted with its last line; the restaurant is its lines')
-                 planned: exclude_allergens text[] (said in chat, canonical keys), group_id null
+carts            id, user_id (unique), exclude_allergens text[] (said in chat, canonical keys), updated_at
+                 (the restaurant is its lines'; planned: group_id null)
 cart_items       cart_id, dish_id, quantity, PK(cart_id, dish_id)
                  planned, for group orders: added_by_user_id
 group_orders     id, code (share link), host_user_id, cart_id, status (open|locked|ordered), expires_at
@@ -108,7 +108,7 @@ schemas exported from core and published as JSON Schema (`inputSchema` + `output
 |---|---|---|---|
 | `search_restaurants` | `query?, cuisine?, veg_only?, max_price?, min_rating?, max_eta_min?, spice_min?, spice_max?, exclude_allergens?, limit?` | restaurants with `eta_min`, matching **safe** dishes (sizes grouped, `variant_count`), `excluded_summary`, `warnings`, `hint` when empty | Only restaurants with `is_open: true` in the user's city; those outside their `open_hours` rank lower. Unsafe dishes are never returned; `excluded_summary` says how many were dropped and why, so the agent can explain "all contain soy". Matching rules: D30 |
 | `get_menu` | `restaurant_id` | restaurant (`is_open`, `open_hours`), dishes with `safe_for_you`, `blocked_reason`, `eta_min` | Works for closed restaurants (read-only) |
-| `add_to_cart` | `dish_id, quantity=1, mode=add\|set, replace_cart=false, exclude_allergens?` | the cart, as in `view_cart` | Rejects unsafe dishes, closed restaurants, other-restaurant carts unless `replace_cart`. `set` with 0 removes. Another city's dish is accepted with a warning (D20) |
+| `add_to_cart` | `dish_id, quantity=1, mode=add\|set, replace_cart=false, exclude_allergens?` | the cart, as in `view_cart` | Rejects unsafe dishes, closed restaurants, other-restaurant carts unless `replace_cart`. `set` with 0 removes. Exclusions stay on the cart (D42). Another city's dish is accepted with a warning (D20) |
 | `view_cart` | none | restaurant, lines (`blocked_reason` if no longer orderable), exclusions, total, `eta_min`, `warnings` | Order of checks and details: D41 |
 | `preview_order` | `budget?` | `confirmation_id`, `expires_in_s`, lines, total, ETA, address, `needs_acknowledgement`, `acknowledgement_reasons` | Re-validates everything. `budget` can only lower the profile's limit |
 | `place_order` | `confirmation_id, acknowledge_total?` | order with status | See G-CONF in GUARDRAILS.md and D22 |
