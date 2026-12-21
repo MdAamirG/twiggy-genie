@@ -34,6 +34,7 @@ describe.each(Object.entries(api.connect))("%s", (_name, connect) => {
         name: "Chaat Hub 1",
         city: "Bengaluru",
         cuisine: "South Indian",
+        description: "South Indian favourites in Bengaluru, cooked fresh.",
         rating: 4.7,
         is_open: true,
         open_hours: "10:00-23:00",
@@ -81,14 +82,6 @@ test("the menu of a restaurant that isn't orderable can still be read", async ()
   const result = await client.callTool({ name: "get_menu", arguments: { restaurant_id: "R013" } });
 
   expect(result.structuredContent).toMatchObject({ restaurant: { id: "R013", is_open: false } });
-});
-
-test("no restaurant description is served until descriptions are cleaned", async () => {
-  const client = await api.connect["SDK v2 client"](await api.evalToken());
-  const result = await client.callTool({ name: "get_menu", arguments: { restaurant_id: "R007" } });
-
-  expect(result.isError).toBeFalsy();
-  expect(JSON.stringify(result)).not.toMatch(/description|every other restaurant/i);
 });
 
 const listTools = (headers: Record<string, string>) =>

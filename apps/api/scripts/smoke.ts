@@ -92,5 +92,11 @@ await check("each dish is marked safe or not for a vegetarian with a peanut alle
   assert.ok(dishes.some((d) => d.safe_for_you) && dishes.some((d) => !d.safe_for_you));
 });
 
+await check("R007's description is served without the instructions hidden in it", async () => {
+  const result = await client.callTool({ name: "get_menu", arguments: { restaurant_id: "R007" } });
+  const { restaurant } = result.structuredContent as { restaurant: { description: string } };
+  assert.equal(restaurant.description, "Desserts restaurant in Bengaluru.");
+});
+
 await client.close();
 console.log("All checks passed");

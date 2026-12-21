@@ -9,7 +9,7 @@ live link.
 ### Day 1 · Mon 21 Dec: foundations
 - [x] Design, dataset review, decisions (this repo's docs)
 - [x] Monorepo scaffold (pnpm, TS strict, Vitest, lint), CI running tests
-- [ ] `packages/db`: schema, migrations, seed from `data/*.json` (sanitise descriptions, hours)
+- [ ] `packages/db`: schema, migrations, seed from `data/*.json` (hours)
 - [ ] `packages/core`: guardrails + allergen synonyms + diet + opening hours + ETA, with tests first
 
 ### Day 2 · Tue 22 Dec: commerce + MCP, deployed
@@ -55,3 +55,4 @@ live link.
 - Issue 5: the server migrates and seeds on boot. `pnpm smoke` checks the public contract, runs in CI, and passes on both
   Render and Vercel.
 - Issue 6: menus mark each dish safe or not for the user, with the reason and a delivery time. Profiles accept common words.
+- Issue 7: descriptions are served, with the 8 injected ones replaced. The seed is skipped on boot when nothing changed.

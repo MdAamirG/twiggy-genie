@@ -1,11 +1,15 @@
 import { serve } from "@hono/node-server";
+import { recordInjections } from "@twiggy/core";
 import { openConfiguredDb, seed } from "@twiggy/db";
 import { createApp } from "./app.ts";
 
+const started = performance.now();
 const { db, migrate } = await openConfiguredDb();
-// If either fails, the process exits here instead of serving a half-ready database.
+// If any of these fails, the process exits here instead of serving a half-ready database.
 await migrate();
-await seed(db);
+const loaded = await seed(db);
+await recordInjections(db, new Date());
+console.log(`Database ready in ${Math.round(performance.now() - started)} ms, dataset ${loaded ? "loaded" : "unchanged"}`);
 
 const app = createApp({ db, now: () => new Date() });
 

@@ -80,8 +80,8 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Decision:** see GUARDRAILS.md (G-CONF). The model can't fake consent because the server checks it.
 
 ### D13 · Injection defence is structural, not just a filter ✅
-- **Decision:** (1) sanitise descriptions once at seed time (raw kept, safe version served, flagged in the audit
-  log); (2) no tool accepts an address; (3) open/closed comes from data; (4) ordering needs a confirmation id.
+- **Decision:** (1) sanitise descriptions (raw kept, safe version served, flagged in the audit log; when they are read,
+  not at seed: D39); (2) no tool accepts an address; (3) open/closed comes from data; (4) ordering needs a confirmation id.
   Even an injection that slips past the sanitiser can't change the address, hide restaurants or skip consent.
 
 ### D14 · Web app: Next.js + Tailwind + shadcn/ui, own brand ✅
@@ -268,3 +268,13 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Words match whole, never in part.** Otherwise "non-veg" would be read as "veg", and "nutmeg" as "nut".
 - **`safe_for_you` covers diet and allergens only.** A closed restaurant shows as `is_open: false`, separately.
 - **ETA is rounded up,** so it never promises too early.
+
+### D39 · Descriptions are cleaned when read; the seed is skipped when nothing changed (revises D13) ✅ 21 Dec
+- **Context:** D13 cleaned descriptions once, at seed. With the seed now skipped on most boots, a changed rule would not have
+  re-run, and the old "clean" text would still be served.
+- **Decision:** core cleans on every read, in `publicRestaurant`, the only way a restaurant reaches an output. The raw
+  column comes back from the database as a sealed `Untrusted` value: using it as text or JSON throws.
+- **Audit:** each replaced description is logged at startup, once per restaurant and reason.
+- **Seed:** a hash of the data files, `seed.ts` and `schema.ts` is saved in the same transaction as the rows, and the seed is
+  skipped while it matches. The code is included so that a mapping change or a new column also re-seeds.
+- **Trade-off:** a few regular expressions per restaurant on each read. Rows edited by hand stay edited until the hash changes.

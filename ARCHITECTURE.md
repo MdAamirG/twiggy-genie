@@ -68,8 +68,8 @@ auth_tokens      token_hash (sha256, PK), user_id, kind (session|mcp|eval|oauth_
 oauth_clients    client_id, name, redirect_uris[], created_at                 (dynamic client registration)
 oauth_codes      code_hash, client_id, user_id, code_challenge, redirect_uri, expires_at, used_at
 
-restaurants      id 'R001' (PK, from dataset), name, city, cuisine, description_raw,
-                 description_safe, injection_flag bool, lat, lng, rating,
+restaurants      id 'R001' (PK, from dataset), name, city, cuisine, description_raw (sealed;
+                 cleaned on read, D39), lat, lng, rating,
                  open_hours text ('10:00-23:00'), is_open bool, price_band
 dishes           id 'D0001' (PK), restaurant_id, name, veg_type (veg|egg|nonveg), jain_friendly,
                  spice_level 0-5, allergens text[] (dataset keys; core adds fish by name, D38),
@@ -90,7 +90,8 @@ order_items      order_id, dish_id, name, qty, unit_price, added_by_user_id
 
 conversations    id, user_id, created_at                     (Genie threads)
 messages         id, conversation_id, role, content jsonb (AI SDK UI message parts), created_at
-audit_log        id, user_id null, source (mcp|rest|genie), action, decision (blocked|allowed|flagged),
+metadata         key (PK), value                              (hash of the last dataset loaded)
+audit_log        id, user_id null, source (seed|mcp|rest|genie), action, decision (blocked|allowed|flagged),
                  reason, subject_id, created_at
 ```
 
@@ -199,7 +200,7 @@ with overnight ranges like 18:00–02:00 handled.
 | Piece | Where | Notes |
 |---|---|---|
 | Web | Vercel Hobby | Rewrites `/api/*` and `/mcp` to the API |
-| API | Render free web service | Kept warm by UptimeRobot hitting `/health`, which doesn't touch the DB (D37). Migrates and seeds on boot |
+| API | Render free web service | Kept warm by UptimeRobot hitting `/health`, which doesn't touch the DB (D37). Migrates on boot, and seeds if the dataset changed |
 | DB | Neon free | Not Render Postgres (free instances expire after 30 days) |
 
 ## 8. Trade-offs

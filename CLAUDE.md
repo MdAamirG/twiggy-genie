@@ -39,7 +39,7 @@ pnpm i              # install
 pnpm dev            # api on :8787, restarts on change
 pnpm start          # api as production runs it
 pnpm db:migrate     # apply migrations
-pnpm db:seed        # load data/*.json; safe to repeat
+pnpm db:seed        # load data/*.json; skipped if unchanged
 pnpm db:generate    # write a migration after changing the schema
 pnpm test           # all tests
 pnpm smoke [url]    # contract check against a running API; default is local

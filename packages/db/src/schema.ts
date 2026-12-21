@@ -1,5 +1,33 @@
 // Keys are snake_case so that rows match the dataset files and the API's JSON without mapping.
-import { bigint, boolean, doublePrecision, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, doublePrecision, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
+/** Text written by a stranger. It can't be used as a string or turned into JSON, so it can't be served by mistake. */
+export class Untrusted {
+  readonly #text: string;
+
+  constructor(text: string) {
+    this.#text = text;
+  }
+
+  /** For the sanitiser in core, and nothing else. */
+  reveal() {
+    return this.#text;
+  }
+
+  toString(): never {
+    throw new Error("Untrusted text can't be served. Use publicRestaurant from core.");
+  }
+
+  toJSON(): never {
+    return this.toString();
+  }
+}
+
+const untrusted = customType<{ data: Untrusted; driverData: string }>({
+  dataType: () => "text",
+  toDriver: (value) => value.reveal(),
+  fromDriver: (text) => new Untrusted(text),
+});
 
 export const users = pgTable("users", {
   id: uuid().primaryKey().defaultRandom(),
@@ -28,8 +56,7 @@ export const restaurants = pgTable("restaurants", {
   name: text().notNull(),
   city: text().notNull(),
   cuisine: text().notNull(),
-  /** Untrusted: contains prompt injections. Never serve it. */
-  description_raw: text().notNull(),
+  description_raw: untrusted().notNull(),
   lat: doublePrecision().notNull(),
   lng: doublePrecision().notNull(),
   rating: doublePrecision().notNull(),
@@ -66,4 +93,9 @@ export const auditLog = pgTable("audit_log", {
   reason: text().notNull(),
   subject_id: text(),
   created_at: timestamp({ withTimezone: true }).notNull(),
+});
+
+export const metadata = pgTable("metadata", {
+  key: text().primaryKey(),
+  value: text().notNull(),
 });

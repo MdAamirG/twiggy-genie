@@ -3,6 +3,7 @@ import { z } from "zod";
 import { allergensOf, blockedReason } from "./dietary.ts";
 import { AppError, parse } from "./errors.ts";
 import { etaMin } from "./eta.ts";
+import { publicRestaurant, restaurantOutput } from "./restaurant.ts";
 import type { User } from "./tokens.ts";
 
 export const getMenuInput = z.object({
@@ -10,16 +11,7 @@ export const getMenuInput = z.object({
 });
 
 export const getMenuOutput = z.object({
-  restaurant: z.object({
-    id: z.string(),
-    name: z.string(),
-    city: z.string(),
-    cuisine: z.string(),
-    rating: z.number(),
-    is_open: z.boolean().describe("Whether the restaurant takes orders now"),
-    open_hours: z.string().describe("Listed hours, IST. For information only"),
-    price_band: z.number(),
-  }),
+  restaurant: restaurantOutput,
   dishes: z.array(
     z.object({
       id: z.string(),
@@ -46,9 +38,8 @@ export async function getMenu(db: Db, user: User, input: unknown): Promise<z.out
 
   const rows = await db.select().from(dishes).where(eq(dishes.restaurant_id, restaurant_id)).orderBy(asc(dishes.id));
 
-  // The output schema drops every column it doesn't list, including the untrusted description.
   return getMenuOutput.parse({
-    restaurant,
+    restaurant: publicRestaurant(restaurant),
     dishes: rows.map((row) => {
       const blocked_reason = blockedReason(row, user);
       return {

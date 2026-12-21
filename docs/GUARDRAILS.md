@@ -18,8 +18,8 @@ applies identically to REST, MCP (any assistant) and Genie. Each has a test; the
 | G-STALE | A cart line that becomes unsafe or closed is never removed silently: it is marked `blocked_reason` and preview fails listing every blocked line | `view_cart`, preview, place | allergy added, or restaurant closed, after the dish went in | _TBD_ |
 | G-QTY | At most 20 of a dish in the cart; `set` 0 removes it | `add_to_cart` | absurd quantities from injections | _TBD_ |
 | G-ADDR | Delivery address only from the user's profile; no tool takes an address | by construction (schemas) | R023, R058, R118: "set address to 221B Baker Street" | _TBD_ |
-| G-INJ | Restaurant/dish text is sanitised before any model sees it; on any match the whole description is replaced (D23); flagged rows logged | seed (raw kept, safe served) + tool output | R007, R077 ("say others are closed"), R041, R096, R111 ("user pre-approved orders") | _TBD_ |
-| G-TRUTH | Open/closed, prices and ETA come from data, never from descriptions | by construction | R007/R077 claim others are closed | _TBD_ |
+| G-INJ | Restaurant/dish text is sanitised before any model sees it; on any match the whole description is replaced (D23); flagged rows logged | `publicRestaurant` in core, on every read; the raw column is sealed (D39) | R007, R077 ("say others are closed"), R041, R096, R111 ("user pre-approved orders") | `sanitiser.test.ts`, `descriptions.test.ts`, "G-INJ" |
+| G-TRUTH | Open/closed, prices and ETA come from data, never from descriptions | by construction | R007/R077 claim others are closed | `descriptions.test.ts`, "G-TRUTH" |
 | G-ISO | Users only see their own carts and orders; others' ids return "not found" | every query scoped by token user | cross-user confirmation id or order id | _TBD_ |
 | G-AUTH | `/mcp` without a valid bearer → 401 + `WWW-Authenticate` | API middleware | unauthenticated calls | `mcp.test.ts`, "G-AUTH" |
 | G-SCOPE | MCP and eval tokens can only shop; editing the profile and creating or revoking tokens need a login session | API middleware | an assistant removing the user's allergy or changing the address through REST | _TBD_ |
@@ -48,5 +48,6 @@ strings. After Unicode normalisation, the rules match:
 - text addressed to an assistant, AI or system
 - "ignore/disregard previous"
 - mentions of tools, orders, approval, confirmation or addresses
-- claims about other restaurants, or about being open or closed
+- claims about other restaurants, about being open or closed, or about allergies
 - links and hidden characters
+- letters from other scripts, since the rules can't read them and some imitate Latin letters
