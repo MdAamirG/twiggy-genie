@@ -6,6 +6,9 @@ import {
   WebStandardStreamableHTTPServerTransport,
 } from "@modelcontextprotocol/server";
 import {
+  addToCart,
+  addToCartInput,
+  cartOutput,
   type Context,
   getMenu,
   getMenuInput,
@@ -14,6 +17,8 @@ import {
   searchOutput,
   searchRestaurants,
   toAppError,
+  viewCart,
+  viewCartInput,
 } from "@twiggy/core";
 
 /** Handles one `/mcp` request. Stateless, and always answers in plain JSON (D25). */
@@ -55,6 +60,30 @@ function buildServer(ctx: Context) {
       annotations: { readOnlyHint: true },
     },
     (args) => respond(() => searchRestaurants(ctx, args)),
+  );
+
+  server.registerTool(
+    "add_to_cart",
+    {
+      description:
+        "Add a dish to the user's cart, change its quantity or remove it, and get the cart back. Dishes that aren't safe " +
+        "for the user are refused: don't retry, offer a safe one. Never set replace_cart unless the user agreed to empty " +
+        'the cart. "Make it two" means mode "set" with quantity 2.',
+      inputSchema: publishOnly(addToCartInput),
+      outputSchema: cartOutput,
+    },
+    (args) => respond(() => addToCart(ctx, args)),
+  );
+
+  server.registerTool(
+    "view_cart",
+    {
+      description: "See the user's cart: dishes, quantities, total and delivery time.",
+      inputSchema: publishOnly(viewCartInput),
+      outputSchema: cartOutput,
+      annotations: { readOnlyHint: true },
+    },
+    (args) => respond(() => viewCart(ctx, args)),
   );
 
   return server;

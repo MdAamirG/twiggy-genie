@@ -10,3 +10,4 @@ every line shipped is understood.
 | 21 Dec | Claude Code | Built issues 2 and 3, tests first: scaffold, CI, database, seed, test tokens, `/mcp` with `get_menu` | _To be filled in by me after review_ |
 | 21 Dec | Claude Code | Built issues 5 and 6: setup on boot, smoke test and live links; dish safety, delivery times and profile words | _To be filled in by me after review_ |
 | 21 Dec | Claude Code | Built issues 7 and 8: description sanitiser, seed skip, search | _To be filled in by me after review_ |
+| 21 Dec | Claude Code | Built issue 9: the cart | _To be filled in by me after review_ |

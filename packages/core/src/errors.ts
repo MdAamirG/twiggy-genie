@@ -1,7 +1,18 @@
 import { z } from "zod";
 
 /** Public contract: add codes, never rename or remove one (D33). */
-export type ErrorCode = "VALIDATION_ERROR" | "UNAUTHORIZED" | "INTERNAL_ERROR" | "RESTAURANT_NOT_FOUND" | "UNKNOWN_ALLERGEN";
+export type ErrorCode =
+  | "VALIDATION_ERROR"
+  | "UNAUTHORIZED"
+  | "INTERNAL_ERROR"
+  | "RESTAURANT_NOT_FOUND"
+  | "UNKNOWN_ALLERGEN"
+  | "DISH_NOT_FOUND"
+  | "DIET_BLOCKED"
+  | "ALLERGEN_BLOCKED"
+  | "RESTAURANT_CLOSED"
+  | "DIFFERENT_RESTAURANT"
+  | "INVALID_QUANTITY";
 
 /** A failure the caller should see. `message` is written for a model or a user to read. */
 export class AppError extends Error {

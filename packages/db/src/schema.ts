@@ -1,5 +1,5 @@
 // Keys are snake_case so that rows match the dataset files and the API's JSON without mapping.
-import { bigint, boolean, customType, doublePrecision, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, doublePrecision, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 /** Text written by a stranger. It can't be used as a string or turned into JSON, so it can't be served by mistake. */
 export class Untrusted {
@@ -82,6 +82,30 @@ export const dishes = pgTable(
     rating: doublePrecision().notNull(),
   },
   (t) => [index().on(t.restaurant_id)],
+);
+
+/** One per user, and only while it has lines: removing the last dish deletes it. */
+export const carts = pgTable("carts", {
+  id: uuid().primaryKey().defaultRandom(),
+  user_id: uuid()
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: "cascade" }),
+  updated_at: timestamp({ withTimezone: true }).notNull(),
+});
+
+export const cartItems = pgTable(
+  "cart_items",
+  {
+    cart_id: uuid()
+      .notNull()
+      .references(() => carts.id, { onDelete: "cascade" }),
+    dish_id: text()
+      .notNull()
+      .references(() => dishes.id),
+    quantity: integer().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.cart_id, t.dish_id] })],
 );
 
 export const auditLog = pgTable("audit_log", {

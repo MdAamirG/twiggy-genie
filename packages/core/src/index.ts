@@ -1,3 +1,4 @@
+export { addToCart, addToCartInput, cartOutput, viewCart, viewCartInput } from "./cart.ts";
 export type { Context } from "./context.ts";
 export { AppError, type ErrorCode, toAppError } from "./errors.ts";
 export { getMenu, getMenuInput, getMenuOutput } from "./menu.ts";

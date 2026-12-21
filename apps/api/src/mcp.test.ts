@@ -15,7 +15,7 @@ describe.each(Object.entries(api.connect))("%s", (_name, connect) => {
     const client = await connect(await api.evalToken());
     const { tools } = await client.listTools();
 
-    expect(tools.map((t) => t.name)).toEqual(["get_menu", "search_restaurants"]);
+    expect(tools.map((t) => t.name)).toEqual(["get_menu", "search_restaurants", "add_to_cart", "view_cart"]);
     expect(tools[0]?.inputSchema).toMatchObject({
       properties: { restaurant_id: { type: "string" } },
       required: ["restaurant_id"],
@@ -111,7 +111,9 @@ test("a single request with no handshake is answered in plain JSON", async () =>
   expect(res.status).toBe(200);
   expect(res.headers.get("content-type")).toContain("application/json");
   expect(res.headers.get("mcp-session-id")).toBeNull();
-  expect(await res.json()).toMatchObject({ result: { tools: [{ name: "get_menu" }, { name: "search_restaurants" }] } });
+  expect(await res.json()).toMatchObject({
+    result: { tools: ["get_menu", "search_restaurants", "add_to_cart", "view_cart"].map((name) => ({ name })) },
+  });
 });
 
 describe("G-AUTH: /mcp needs a valid bearer token", () => {

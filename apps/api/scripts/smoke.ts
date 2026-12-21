@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
 /** Every tool published so far. Names are fixed: add to this list, never edit it. */
-const TOOLS = ["get_menu", "search_restaurants"];
+const TOOLS = ["get_menu", "search_restaurants", "add_to_cart", "view_cart"];
 
 const base = process.argv[2] ?? "http://localhost:8787";
 const url = (path: string) => new URL(path, base);
@@ -104,6 +104,21 @@ await check("search finds the two dishes that fit the dataset's first example or
   assert.ok(!result.isError, JSON.stringify(result.content));
   const { restaurants } = result.structuredContent as { restaurants: { dishes: { id: string }[] }[] };
   assert.deepEqual(restaurants.flatMap((r) => r.dishes.map((d) => d.id)).sort(), ["D2114", "D2707"]);
+});
+
+await check("add_to_cart puts two of D0001 in the cart, and view_cart shows them", async () => {
+  const added = await client.callTool({ name: "add_to_cart", arguments: { dish_id: "D0001", quantity: 2 } });
+  assert.ok(!added.isError, JSON.stringify(added.content));
+  const viewed = await client.callTool({ name: "view_cart", arguments: {} });
+  const cart = viewed.structuredContent as { lines: { dish_id: string; quantity: number }[]; total: number };
+  assert.deepEqual(cart.lines.map((l) => [l.dish_id, l.quantity]), [["D0001", 2]]);
+  assert.equal(cart.total, 686);
+});
+
+await check("a dish with the user's allergen can't be added", async () => {
+  const result = await client.callTool({ name: "add_to_cart", arguments: { dish_id: "D0010" } });
+  assert.ok(result.isError);
+  assert.match(JSON.stringify(result.content), /ALLERGEN_BLOCKED/);
 });
 
 await client.close();
