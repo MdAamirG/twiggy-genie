@@ -50,3 +50,5 @@ live link.
   the non-existent "Spice House 7". Locked stack and design (D1–D17). Repo initialised with docs and dataset.
 - Milestone 1 design review: revised D8 (`is_open` alone decides orderability) and added D18–D33. Review closed.
 - Issues 2 and 3: scaffold and CI; database, seed, test tokens, `/mcp` with `get_menu`. SDK v2 passed the client check.
+- Issue 4: Neon, Render, Vercel and UptimeRobot accounts are set up, and the API is live on Render (D36). Its database has no
+  tables until issue 5.

@@ -232,3 +232,17 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Held back:** TypeScript 6.0, because typescript-eslint doesn't support 7 yet; Hono 4, because the MCP SDK's Hono
   adapter doesn't support 5 yet.
 - **Trade-off:** no enums, namespaces or parameter properties (`tsc` rejects them), and imports carry `.ts`.
+
+### D35 · Models: Gemini 3.6 Flash for Genie, 3.5 Flash-Lite for evals (settles D7) ✅ 21 Dec
+- **Options:** Gemini 3.8 Flash or 3.6 Flash for Genie.
+- **Decision:** `LLM_MODEL=gemini-3.6-flash` and `LLM_EVAL_MODEL=gemini-3.5-flash-lite`, set in Render.
+- **Why:** 3.6 Flash over 3.8 because of rate limits.
+- **Trade-off:** Genie doesn't use the newest Flash. The model is an environment variable, so changing it needs no code.
+
+### D36 · How Render builds and starts the API (details of D6) ✅ 21 Dec
+- **Service:** https://twiggy-genie-api-2oec.onrender.com, deployed automatically from `main`. Neon is in Singapore.
+- **Build:** `corepack pnpm install --frozen-lockfile`
+- **Start:** `node apps/api/src/server.ts`. No pnpm at runtime, so the start entry must stay a plain `node` command.
+- **Migrations and seed on boot** go inside the server's startup code, not in the start command.
+- **Database URLs:** `DATABASE_URL` is pooled, for the app. `DATABASE_URL_UNPOOLED` is direct, for migrations.
+- **Trade-off:** every push to `main` goes live, so `main` must always work.
