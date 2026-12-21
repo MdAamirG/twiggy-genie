@@ -258,3 +258,12 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   about 17 days, and the link must work until 31 January.
 - **Trade-off:** `/health` stays green if only the database is down; `pnpm smoke` catches that. The first query after a quiet
   spell also waits for Neon to wake, which its docs put at a few hundred milliseconds.
+
+### D38 · Details of what is safe and when it arrives (extends D10, D26) ✅ 21 Dec
+- **Fish is found when dishes are read, not at seed.** The rule stays in core with the others, and needs no extra column or
+  migration. Menus list `fish` among a dish's allergens, so an assistant can see why it is blocked.
+- **"Vegan" is refused, not read as "veg".** Veg dishes include dairy, so accepting it would be unsafe. The error lists the
+  accepted diets.
+- **Words match whole, never in part.** Otherwise "non-veg" would be read as "veg", and "nutmeg" as "nut".
+- **`safe_for_you` covers diet and allergens only.** A closed restaurant shows as `is_open: false`, separately.
+- **ETA is rounded up,** so it never promises too early.

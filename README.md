@@ -45,6 +45,9 @@ curl -X POST $API/api/eval/token -H 'content-type: application/json' \
 # -> {"token":"..."}   use as:  Authorization: Bearer <token>
 ```
 
+Every field is optional: the defaults are `nonveg`, no allergens, Bengaluru and no budget limit. Common words work too, such
+as "Vegetarian", "nuts" or "Bangalore". An unknown word returns 400 with the accepted list.
+
 A test token stops working after 7 days without use. Request a new one at any time.
 
 Connect with MCP Inspector: `npx @modelcontextprotocol/inspector`, transport *Streamable HTTP*, URL `$API/mcp`,

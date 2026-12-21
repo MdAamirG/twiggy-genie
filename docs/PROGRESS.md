@@ -54,3 +54,4 @@ live link.
   tables until issue 5.
 - Issue 5: the server migrates and seeds on boot. `pnpm smoke` checks the public contract, runs in CI, and passes on both
   Render and Vercel.
+- Issue 6: menus mark each dish safe or not for the user, with the reason and a delivery time. Profiles accept common words.

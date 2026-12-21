@@ -1,3 +1,4 @@
+import { userForToken } from "@twiggy/core";
 import { authTokens, users } from "@twiggy/db";
 import { afterAll, expect, test } from "vitest";
 import { startApi } from "./testing.ts";
@@ -34,6 +35,37 @@ test("the user has the given profile, a placeholder address, and is marked as a 
   });
 });
 
+test.each([
+  ["common words in any case", { diet: "Vegetarian", allergens: ["Nuts", "Peanuts", "MILK"], city: "bangalore" }, {
+    diet: "veg",
+    allergens: ["dairy", "peanut", "tree_nut"],
+    city: "Bengaluru",
+    address_text: "Test address, Bengaluru",
+  }],
+  ["missing fields", {}, { diet: "nonveg", allergens: [], city: "Bengaluru", default_budget: null }],
+  ["null fields", { diet: null, allergens: null, city: null, budget: null }, { diet: "nonveg", city: "Bengaluru" }],
+  ["an empty body", "", { diet: "nonveg", allergens: [], city: "Bengaluru", default_budget: null }],
+])("accepts %s", async (_name, body, expected) => {
+  const res = await api.post("/api/eval/token", body);
+  expect(res.status).toBe(200);
+
+  const { token } = (await res.json()) as { token: string };
+  expect(await userForToken(api.db, token)).toMatchObject(expected);
+});
+
+test.each([
+  ["diet", { diet: "vegan" }, ["veg", "jain", "eggetarian", "nonveg"]],
+  ["allergens", { allergens: ["peanut", "moon dust"] }, ["dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish", "fish"]],
+  ["city", { city: "Atlantis" }, ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"]],
+])("an unknown value for %s is refused with the accepted list", async (_field, body, accepted) => {
+  const res = await api.post("/api/eval/token", body);
+
+  expect(res.status).toBe(400);
+  const { error } = (await res.json()) as { error: { code: string; message: string } };
+  expect(error).toMatchObject({ code: "VALIDATION_ERROR", details: { accepted } });
+  for (const value of accepted) expect(error.message).toContain(value);
+});
+
 test("stores only a hash of the token", async () => {
   const token = await api.evalToken();
 
@@ -42,10 +74,7 @@ test("stores only a hash of the token", async () => {
 
 test.each([
   ["not JSON", "{"],
-  ["an empty body", ""],
-  ["an unknown diet", { ...profile, diet: "carnivore" }],
-  ["an unknown allergen", { ...profile, allergens: ["peanut", "moon dust"] }],
-  ["an unknown city", { ...profile, city: "Atlantis" }],
+  ["allergens that aren't a list", { ...profile, allergens: "peanut" }],
   ["a negative budget", { ...profile, budget: -5 }],
 ])("rejects %s", async (_name, body) => {
   const res = await api.post("/api/eval/token", body);

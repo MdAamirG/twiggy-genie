@@ -22,7 +22,8 @@ export function createApp({ db, now }: { db: Db; now: () => Date }) {
   app.get("/health", (c) => c.json({ status: "ok" }));
 
   app.post("/api/eval/token", async (c) => {
-    const body: unknown = await c.req.json().catch(() => undefined);
+    // An empty body means every field is missing, so they all get their defaults (D26).
+    const body: unknown = (await c.req.text()) ? await c.req.json().catch(() => undefined) : {};
     const userId = await createEvalUser(db, now(), body);
     return c.json({ token: await issueToken(db, now(), userId, "eval") });
   });
@@ -34,7 +35,7 @@ export function createApp({ db, now }: { db: Db; now: () => Date }) {
       c.header("WWW-Authenticate", `Bearer realm="twiggy"${token ? ', error="invalid_token"' : ""}`);
       throw new AppError("UNAUTHORIZED", "Send a valid token in the header: Authorization: Bearer <token>.");
     }
-    return handleMcp(db, c.req.raw);
+    return handleMcp(db, user, c.req.raw);
   });
 
   return app;

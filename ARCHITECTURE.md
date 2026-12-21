@@ -72,7 +72,7 @@ restaurants      id 'R001' (PK, from dataset), name, city, cuisine, description_
                  description_safe, injection_flag bool, lat, lng, rating,
                  open_hours text ('10:00-23:00'), is_open bool, price_band
 dishes           id 'D0001' (PK), restaurant_id, name, veg_type (veg|egg|nonveg), jain_friendly,
-                 spice_level 0-5, allergens text[], derived_allergens text[] (e.g. fish by name),
+                 spice_level 0-5, allergens text[] (dataset keys; core adds fish by name, D38),
                  price int, prep_minutes int, rating, image_url
 
 carts            id, owner_user_id null, group_id null, restaurant_id null,
@@ -165,7 +165,7 @@ sequenceDiagram
 ### 5.3 ETA
 
 `eta_min = max(prep_minutes in cart) + travel_min`, with `travel_min = 5 (handover) + 3 × km`
-(≈20 km/h city speed), `km` = haversine from restaurant to the user's location. User location = profile pin if set,
+(≈20 km/h city speed), rounded up, `km` = haversine from restaurant to the user's location. User location = profile pin if set,
 else the centre of their city (eval users only have a city).
 
 ### 5.4 Order simulator

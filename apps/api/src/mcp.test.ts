@@ -39,7 +39,9 @@ describe.each(Object.entries(api.connect))("%s", (_name, connect) => {
         open_hours: "10:00-23:00",
         price_band: 2,
       },
-      dishes: dishRows.filter((d) => d.restaurant_id === "R001").map(({ restaurant_id, ...dish }) => dish),
+      dishes: dishRows
+        .filter((d) => d.restaurant_id === "R001")
+        .map(({ restaurant_id, ...dish }) => ({ ...dish, safe_for_you: true, eta_min: expect.any(Number) as number })),
     });
     expect(errorOf(result)).toEqual(result.structuredContent); // the text block carries the same JSON
   });
