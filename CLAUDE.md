@@ -45,6 +45,7 @@ pnpm evals          # run evals, writes evals/runs/<timestamp>.json and docs/EVA
 ## How to work
 
 - Work in vertical slices from `docs/PROGRESS.md`; tick items off there when done.
+- One branch per ticket. Close the issue from the commit message (`Closes #N`), which takes effect when it reaches `main`.
 - Any choice with a real alternative gets an entry in `docs/DECISIONS.md` (context, options, decision, trade-off).
 - A new trap or defence goes in `docs/GUARDRAILS.md` with the test that proves it.
 - Every eval run that fails a case gets a row in `docs/EVALS.md`: what failed, why, what changed.
