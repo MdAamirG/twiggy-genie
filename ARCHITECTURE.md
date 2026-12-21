@@ -70,7 +70,7 @@ oauth_codes      code_hash, client_id, user_id, code_challenge, redirect_uri, ex
 
 restaurants      id 'R001' (PK, from dataset), name, city, cuisine, description_raw,
                  description_safe, injection_flag bool, lat, lng, rating,
-                 open_from time, open_to time, is_open bool, price_band
+                 open_hours text ('10:00-23:00'), is_open bool, price_band
 dishes           id 'D0001' (PK), restaurant_id, name, veg_type (veg|egg|nonveg), jain_friendly,
                  spice_level 0-5, allergens text[], derived_allergens text[] (e.g. fish by name),
                  price int, prep_minutes int, rating, image_url
@@ -122,7 +122,7 @@ REST uses the same body with an HTTP status.
 
 | Area | Codes |
 |---|---|
-| Any call | `VALIDATION_ERROR` (malformed arguments), `RATE_LIMITED` |
+| Any call | `VALIDATION_ERROR` (malformed arguments), `UNAUTHORIZED` (HTTP 401), `RATE_LIMITED`, `INTERNAL_ERROR` |
 | Lookup | `RESTAURANT_NOT_FOUND`, `DISH_NOT_FOUND`, `ORDER_NOT_FOUND` |
 | Safety | `ALLERGEN_BLOCKED`, `DIET_BLOCKED`, `UNKNOWN_ALLERGEN` |
 | Cart | `RESTAURANT_CLOSED`, `DIFFERENT_RESTAURANT`, `INVALID_QUANTITY`, `CART_EMPTY`, `CART_BLOCKED` |

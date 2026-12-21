@@ -38,12 +38,15 @@ Read before working: `ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/GUARDRAILS.md
 pnpm i              # install
 pnpm dev            # api on :8787, restarts on change
 pnpm start          # api as production runs it
+pnpm db:migrate     # apply migrations
+pnpm db:seed        # load data/*.json; safe to repeat
+pnpm db:generate    # write a migration after changing the schema
 pnpm test           # all tests
 pnpm lint
 pnpm typecheck
 ```
 
-Planned, not built yet: `pnpm db:migrate`, `pnpm db:seed`, `pnpm evals`, and the web app on :3000 in `pnpm dev`. Move each
+Planned, not built yet: `pnpm evals`, and the web app on :3000 in `pnpm dev`. Move each
 one up when it works.
 
 ## How to work

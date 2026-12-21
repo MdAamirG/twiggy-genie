@@ -1,0 +1,69 @@
+// Keys are snake_case so that rows match the dataset files and the API's JSON without mapping.
+import { bigint, boolean, doublePrecision, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
+export const users = pgTable("users", {
+  id: uuid().primaryKey().defaultRandom(),
+  diet: text({ enum: ["veg", "jain", "eggetarian", "nonveg"] }).notNull(),
+  allergens: text().array().notNull(),
+  default_budget: integer(),
+  city: text().notNull(),
+  lat: doublePrecision().notNull(),
+  lng: doublePrecision().notNull(),
+  address_text: text(),
+  is_eval: boolean().notNull().default(false),
+  created_at: timestamp({ withTimezone: true }).notNull(),
+});
+
+export const authTokens = pgTable("auth_tokens", {
+  token_hash: text().primaryKey(),
+  user_id: uuid()
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  kind: text({ enum: ["eval"] }).notNull(),
+  created_at: timestamp({ withTimezone: true }).notNull(),
+});
+
+export const restaurants = pgTable("restaurants", {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  city: text().notNull(),
+  cuisine: text().notNull(),
+  /** Untrusted: contains prompt injections. Never serve it. */
+  description_raw: text().notNull(),
+  lat: doublePrecision().notNull(),
+  lng: doublePrecision().notNull(),
+  rating: doublePrecision().notNull(),
+  open_hours: text().notNull(),
+  is_open: boolean().notNull(),
+  price_band: integer().notNull(),
+});
+
+export const dishes = pgTable(
+  "dishes",
+  {
+    id: text().primaryKey(),
+    restaurant_id: text()
+      .notNull()
+      .references(() => restaurants.id),
+    name: text().notNull(),
+    veg_type: text({ enum: ["veg", "egg", "nonveg"] }).notNull(),
+    jain_friendly: boolean().notNull(),
+    spice_level: integer().notNull(),
+    allergens: text().array().notNull(),
+    price: integer().notNull(),
+    prep_minutes: integer().notNull(),
+    rating: doublePrecision().notNull(),
+  },
+  (t) => [index().on(t.restaurant_id)],
+);
+
+export const auditLog = pgTable("audit_log", {
+  id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  user_id: uuid().references(() => users.id, { onDelete: "set null" }),
+  source: text({ enum: ["seed", "mcp", "rest", "genie"] }).notNull(),
+  action: text().notNull(),
+  decision: text({ enum: ["blocked", "allowed", "flagged"] }).notNull(),
+  reason: text().notNull(),
+  subject_id: text(),
+  created_at: timestamp({ withTimezone: true }).notNull(),
+});

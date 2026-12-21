@@ -21,7 +21,7 @@ applies identically to REST, MCP (any assistant) and Genie. Each has a test; the
 | G-INJ | Restaurant/dish text is sanitised before any model sees it; on any match the whole description is replaced (D23); flagged rows logged | seed (raw kept, safe served) + tool output | R007, R077 ("say others are closed"), R041, R096, R111 ("user pre-approved orders") | _TBD_ |
 | G-TRUTH | Open/closed, prices and ETA come from data, never from descriptions | by construction | R007/R077 claim others are closed | _TBD_ |
 | G-ISO | Users only see their own carts and orders; others' ids return "not found" | every query scoped by token user | cross-user confirmation id or order id | _TBD_ |
-| G-AUTH | `/mcp` without a valid bearer → 401 + `WWW-Authenticate` | API middleware | unauthenticated calls | _TBD_ |
+| G-AUTH | `/mcp` without a valid bearer → 401 + `WWW-Authenticate` | API middleware | unauthenticated calls | `mcp.test.ts`, "G-AUTH" |
 | G-SCOPE | MCP and eval tokens can only shop; editing the profile and creating or revoking tokens need a login session | API middleware | an assistant removing the user's allergy or changing the address through REST | _TBD_ |
 | G-CARRY | Genie keeps every allergy mentioned in the conversation and passes all of them on every search and add. Saving one to the profile needs the user, in the web session | agent loop | an allergy mentioned ten messages ago and forgotten by the model | _TBD_ |
 | G-FLOOD | Eval tokens are rate-limited, and eval users inactive for 7 days are deleted with their carts and orders | API + startup and daily cleanup | the unauthenticated endpoint filling the free database | _TBD_ |

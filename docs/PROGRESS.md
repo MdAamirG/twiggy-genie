@@ -13,7 +13,7 @@ live link.
 - [ ] `packages/core`: guardrails + allergen synonyms + diet + opening hours + ETA, with tests first
 
 ### Day 2 · Tue 22 Dec: commerce + MCP, deployed
-- [ ] First hour: MCP SDK v2 serves both a v1 and a v2 client; if anything fails, fall back to v1 (D32)
+- [x] First hour: MCP SDK v2 serves both a v1 and a v2 client; if anything fails, fall back to v1 (D32)
 - [ ] core: search, menu, cart, preview/confirm, orders, simulator (tests for every GUARDRAILS row)
 - [ ] `apps/api`: auth (signup/login/profile), REST, `POST /api/eval/token`, `/mcp` with the 8 tools, OpenAPI docs
 - [ ] Verified in MCP Inspector and Claude Desktop
@@ -49,3 +49,4 @@ live link.
 - Reviewed brief and dataset; found 8 injections, 9 closed + 12 late-night restaurants, several impossible intents,
   the non-existent "Spice House 7". Locked stack and design (D1–D17). Repo initialised with docs and dataset.
 - Milestone 1 design review: revised D8 (`is_open` alone decides orderability) and added D18–D33. Review closed.
+- Issues 2 and 3: scaffold and CI; database, seed, test tokens, `/mcp` with `get_menu`. SDK v2 passed the client check.

@@ -213,6 +213,10 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Context:** v2 (2.6.0) is the stable line for the 2026-07-28 spec. Its docs say it also serves 2025-era clients
   statelessly by default. v1 (1.32.3) is still patched.
 - **Decision:** v2, tested with a v1 and a v2 client in the first hour of day 2. If anything fails, use v1.
+- **Result (21 Dec): v2 stays.** The v1 client, the v2 client, and the v2 client on the 2026-07-28 protocol all pass, and
+  every MCP test runs against all three.
+- **One adjustment:** by default v2 answers 2025-era clients with an event stream. We route those requests to the SDK's
+  JSON transport, so every response is plain JSON as D25 requires. The SDK's Hono adapter turned out not to be needed.
 
 ### D33 · Error codes are an append-only contract ✅ 21 Dec
 - **Decision:** codes are listed in ARCHITECTURE section 4. New ones may be added; none is ever renamed or removed.

@@ -9,6 +9,9 @@
   "scripts": {
     "dev": "pnpm --filter @twiggy/api dev",
     "start": "pnpm --filter @twiggy/api start",
+    "db:generate": "pnpm --filter @twiggy/db exec drizzle-kit generate",
+    "db:migrate": "node --env-file-if-exists=.env packages/db/src/cli.ts migrate",
+    "db:seed": "node --env-file-if-exists=.env packages/db/src/cli.ts seed",
     "test": "vitest run",
     "lint": "eslint .",
     "typecheck": "tsc"

@@ -27,11 +27,13 @@ Needs Node 24 and pnpm (`corepack enable`).
 
 ```bash
 pnpm i
-pnpm dev                    # api on http://localhost:8787
-curl localhost:8787/health  # {"status":"ok"}
+cp .env.example .env              # leave DATABASE_URL empty to use an embedded database
+pnpm db:migrate && pnpm db:seed
+pnpm dev                          # api on http://localhost:8787
 ```
 
-Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`. The database, seed data and web app are not built yet.
+Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`. So far the API has test tokens and one MCP tool, `get_menu`. The web app
+is not built yet.
 
 ## Get a test token (for MCP clients and automated tests)
 

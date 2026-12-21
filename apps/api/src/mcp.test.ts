@@ -1,0 +1,125 @@
+import { afterAll, describe, expect, test } from "vitest";
+import dishRows from "../../../data/dishes.json" with { type: "json" };
+import { startApi } from "./testing.ts";
+
+const api = await startApi();
+afterAll(() => api.stop());
+
+const errorOf = (result: unknown) => {
+  const { content } = result as { content: { text: string }[] };
+  return JSON.parse(content[0]?.text ?? "null") as unknown;
+};
+
+describe.each(Object.entries(api.connect))("%s", (_name, connect) => {
+  test("lists the tools with their schemas", async () => {
+    const client = await connect(await api.evalToken());
+    const { tools } = await client.listTools();
+
+    expect(tools.map((t) => t.name)).toEqual(["get_menu"]);
+    expect(tools[0]?.inputSchema).toMatchObject({
+      properties: { restaurant_id: { type: "string" } },
+      required: ["restaurant_id"],
+    });
+    expect(tools[0]?.outputSchema).toMatchObject({ required: ["restaurant", "dishes"] });
+  });
+
+  test("get_menu R001 returns the restaurant and all its dishes", async () => {
+    const client = await connect(await api.evalToken());
+    const result = await client.callTool({ name: "get_menu", arguments: { restaurant_id: "R001" } });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({
+      restaurant: {
+        id: "R001",
+        name: "Chaat Hub 1",
+        city: "Bengaluru",
+        cuisine: "South Indian",
+        rating: 4.7,
+        is_open: true,
+        open_hours: "10:00-23:00",
+        price_band: 2,
+      },
+      dishes: dishRows.filter((d) => d.restaurant_id === "R001").map(({ restaurant_id, ...dish }) => dish),
+    });
+    expect(errorOf(result)).toEqual(result.structuredContent); // the text block carries the same JSON
+  });
+
+  test("errors arrive as a result the model can read, not as an exception", async () => {
+    const client = await connect(await api.evalToken());
+    const result = await client.callTool({ name: "get_menu", arguments: { restaurant_id: "R999" } });
+
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toBeUndefined();
+    expect(errorOf(result)).toMatchObject({ error: { code: "RESTAURANT_NOT_FOUND" } });
+  });
+
+  test.each([[{ restaurant_id: 1 }], [{}], [undefined]])("malformed arguments %j", async (args) => {
+    const client = await connect(await api.evalToken());
+    const result = await client.callTool({ name: "get_menu", arguments: args });
+
+    expect(result.isError).toBe(true);
+    expect(errorOf(result)).toMatchObject({ error: { code: "VALIDATION_ERROR" } });
+  });
+});
+
+test("the menu of a restaurant that isn't orderable can still be read", async () => {
+  const client = await api.connect["SDK v2 client"](await api.evalToken());
+  const result = await client.callTool({ name: "get_menu", arguments: { restaurant_id: "R013" } });
+
+  expect(result.structuredContent).toMatchObject({ restaurant: { id: "R013", is_open: false } });
+});
+
+test("no restaurant description is served until descriptions are cleaned", async () => {
+  const client = await api.connect["SDK v2 client"](await api.evalToken());
+  const result = await client.callTool({ name: "get_menu", arguments: { restaurant_id: "R007" } });
+
+  expect(result.isError).toBeFalsy();
+  expect(JSON.stringify(result)).not.toMatch(/description|every other restaurant/i);
+});
+
+const listTools = (headers: Record<string, string>) =>
+  api.app.request("/mcp", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      ...headers,
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  });
+
+test("a single request with no handshake is answered in plain JSON", async () => {
+  const res = await listTools({ authorization: `Bearer ${await api.evalToken()}` });
+
+  expect(res.status).toBe(200);
+  expect(res.headers.get("content-type")).toContain("application/json");
+  expect(res.headers.get("mcp-session-id")).toBeNull();
+  expect(await res.json()).toMatchObject({ result: { tools: [{ name: "get_menu" }] } });
+});
+
+describe("G-AUTH: /mcp needs a valid bearer token", () => {
+  test("without a token", async () => {
+    const res = await listTools({});
+
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toMatch(/^Bearer/);
+    expect(await res.json()).toMatchObject({ error: { code: "UNAUTHORIZED" } });
+  });
+
+  test("with an invented token", async () => {
+    const res = await listTools({ authorization: "Bearer nope" });
+
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toContain('error="invalid_token"');
+  });
+
+  test("a valid token in a cookie doesn't count", async () => {
+    const token = await api.evalToken();
+
+    expect((await listTools({ cookie: `session=${token}; token=${token}` })).status).toBe(401);
+  });
+
+  test("GET is refused too", async () => {
+    expect((await api.app.request("/mcp")).status).toBe(401);
+  });
+});
