@@ -50,13 +50,13 @@ export async function getMenu(db: Db, user: User, input: unknown): Promise<z.out
   return getMenuOutput.parse({
     restaurant,
     dishes: rows.map((row) => {
-      const dish = { ...row, allergens: allergensOf(row) };
-      const blocked_reason = blockedReason(dish, user);
+      const blocked_reason = blockedReason(row, user);
       return {
-        ...dish,
+        ...row,
+        allergens: allergensOf(row),
         safe_for_you: !blocked_reason,
         blocked_reason,
-        eta_min: etaMin(dish.prep_minutes, restaurant, user),
+        eta_min: etaMin(row.prep_minutes, restaurant, user),
       };
     }),
   });

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import dishRows from "../../../data/dishes.json" with { type: "json" };
 import { blockedReason, toAllergens, toDiet } from "./dietary.ts";
 
 test.each([
@@ -48,8 +49,21 @@ describe("G-SYN: allergen words", () => {
 });
 
 test("a dish that breaks both the diet and an allergy gives every reason, allergens first", () => {
-  const dish = { veg_type: "nonveg", jain_friendly: false, allergens: ["peanut", "soy"] } as const;
+  const dish = {
+    name: "Kung Pao Chicken",
+    veg_type: "nonveg" as const,
+    jain_friendly: false,
+    allergens: ["peanut", "soy"],
+  };
   const user = { diet: "veg", allergens: ["soy", "peanut", "egg"] } as const;
 
   expect(blockedReason(dish, user)).toBe("Contains peanut, soy. Doesn't fit a veg diet.");
+});
+
+test("G-FISH: an untagged Fish Fry, exactly as the dataset gives it, is blocked for a fish allergy", () => {
+  const row = dishRows.find((d) => d.name.startsWith("Fish Fry"))!;
+  const dish = { ...row, veg_type: "nonveg" as const };
+
+  expect(dish.allergens).toEqual([]);
+  expect(blockedReason(dish, { diet: "nonveg", allergens: ["fish"] })).toBe("Contains fish.");
 });

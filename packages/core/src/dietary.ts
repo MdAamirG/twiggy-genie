@@ -2,7 +2,7 @@ import type { dishes, users } from "@twiggy/db";
 import { keysFor } from "./words.ts";
 
 type Diet = typeof users.$inferSelect.diet;
-type Dish = Pick<typeof dishes.$inferSelect, "veg_type" | "jain_friendly"> & { allergens: readonly string[] };
+type Dish = Pick<typeof dishes.$inferSelect, "name" | "veg_type" | "jain_friendly" | "allergens">;
 
 // "Vegan" is left out on purpose: no diet here excludes dairy, so accepting it would be unsafe.
 export const DIET_WORDS: Record<Diet, string[]> = {
@@ -35,11 +35,8 @@ export const toDiet = (text: string): Diet | undefined => keysFor(DIET_WORDS, te
 /** The allergen keys a user's word stands for. Empty means we don't know the word, which must never be ignored (D26). */
 export const toAllergens = (text: string) => keysFor(ALLERGEN_WORDS, text);
 
-/**
- * The dataset has no fish key and leaves fish dishes untagged, so fish is read from the name (G-FISH).
- * Never check allergens against the `dishes.allergens` column directly, in SQL or code: that misses fish.
- */
-export const allergensOf = (dish: { name: string; allergens: string[] }) =>
+/** The dataset has no fish key and leaves fish dishes untagged, so fish is read from the name (G-FISH). */
+export const allergensOf = (dish: Pick<Dish, "name" | "allergens">) =>
   /\bfish\b/i.test(dish.name) ? [...dish.allergens, "fish"] : dish.allergens;
 
 const FITS: Record<Diet, (dish: Dish) => boolean> = {
@@ -49,9 +46,9 @@ const FITS: Record<Diet, (dish: Dish) => boolean> = {
   nonveg: () => true,
 };
 
-/** Every reason this user can't have the dish, or undefined when it is safe. `allergens` must come from `allergensOf`. */
+/** Every reason this user can't have the dish, or undefined when it is safe. */
 export function blockedReason(dish: Dish, user: { diet: Diet; allergens: readonly string[] }): string | undefined {
-  const conflicts = dish.allergens.filter((allergen) => user.allergens.includes(allergen));
+  const conflicts = allergensOf(dish).filter((allergen) => user.allergens.includes(allergen));
   const reasons = [
     conflicts.length > 0 && `Contains ${conflicts.join(", ").replaceAll("_", " ")}.`,
     !FITS[user.diet](dish) && `Doesn't fit a ${user.diet} diet.`,
