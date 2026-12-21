@@ -2,11 +2,17 @@ import { AppError, type Context, createEvalUser, type ErrorCode, issueToken, toA
 import { Hono } from "hono";
 import { handleMcp } from "./mcp.ts";
 
-const STATUS: Record<ErrorCode, 400 | 401 | 404 | 500> = {
+const STATUS: Record<ErrorCode, 400 | 401 | 404 | 409 | 500> = {
   VALIDATION_ERROR: 400,
   UNAUTHORIZED: 401,
   RESTAURANT_NOT_FOUND: 404,
   UNKNOWN_ALLERGEN: 400,
+  DISH_NOT_FOUND: 404,
+  DIET_BLOCKED: 409,
+  ALLERGEN_BLOCKED: 409,
+  RESTAURANT_CLOSED: 409,
+  DIFFERENT_RESTAURANT: 409,
+  INVALID_QUANTITY: 400,
   INTERNAL_ERROR: 500,
 };
 
@@ -37,7 +43,7 @@ export function createApp({ db, enforceOpenHours, now }: Options) {
       c.header("WWW-Authenticate", `Bearer realm="twiggy"${token ? ', error="invalid_token"' : ""}`);
       throw new AppError("UNAUTHORIZED", "Send a valid token in the header: Authorization: Bearer <token>.");
     }
-    return handleMcp({ db, user, now: now(), enforceOpenHours }, c.req.raw);
+    return handleMcp({ db, user, now: now(), enforceOpenHours, source: "mcp" }, c.req.raw);
   });
 
   return app;

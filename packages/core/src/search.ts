@@ -4,7 +4,7 @@ import type { Context } from "./context.ts";
 import { ALLERGEN_WORDS, allergensOf, blockedReason, toAllergens, unknownAllergen } from "./dietary.ts";
 import { parse, unknownValue } from "./errors.ts";
 import { etaMin } from "./eta.ts";
-import { isWithinHours } from "./hours.ts";
+import { isOrderable, isWithinHours } from "./hours.ts";
 import { CUISINE_WORDS, parseQuery } from "./query.ts";
 import { publicRestaurant, restaurantOutput } from "./restaurant.ts";
 import { keysFor, singular } from "./words.ts";
@@ -67,7 +67,7 @@ type Filter = { keep: (candidate: Candidate) => boolean; relax?: string };
 
 /** Safe dishes from orderable restaurants in the user's city. How a query is read: D30. */
 export async function searchRestaurants(ctx: Context, input: unknown): Promise<z.output<typeof searchOutput>> {
-  const { db, user, now, enforceOpenHours } = ctx;
+  const { db, user, now } = ctx;
   const args = parse(searchInput, input);
   const cuisine = args.cuisine === undefined ? undefined : keysFor(CUISINE_WORDS, args.cuisine)[0];
   if (args.cuisine !== undefined && !cuisine) throw unknownValue("cuisine", args.cuisine, CUISINE_WORDS);
@@ -97,10 +97,8 @@ export async function searchRestaurants(ctx: Context, input: unknown): Promise<z
     eater.allergens.push(...keys);
   }
 
-  const isOrderable = (restaurant: Candidate["restaurant"]) =>
-    restaurant.is_open && (!enforceOpenHours || isWithinHours(restaurant.open_hours, now));
   const candidates: Candidate[] = inCity
-    .filter(({ restaurant }) => isOrderable(restaurant))
+    .filter(({ restaurant }) => isOrderable(restaurant, ctx))
     .map((row) => ({ ...row, eta_min: etaMin(row.dish.prep_minutes, row.restaurant, user) }));
 
   const veg_type = args.veg_only ? "veg" : asked.veg_type;
@@ -144,7 +142,7 @@ export async function searchRestaurants(ctx: Context, input: unknown): Promise<z
     if (named && named.city !== user.city) {
       return `${named.name} is in ${named.city}. Search only covers the user's city, ${user.city}.`;
     }
-    if (named && !isOrderable(named)) return `${named.name} isn't taking orders now.`;
+    if (named && !isOrderable(named, ctx)) return `${named.name} isn't taking orders now.`;
     if (excluded.size > 0) {
       return "Dishes match, but none is safe for this user, so don't offer them. Say why, and suggest something else.";
     }

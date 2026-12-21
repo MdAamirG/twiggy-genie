@@ -1,4 +1,4 @@
-import type { Db } from "@twiggy/db";
+import type { auditLog, Db } from "@twiggy/db";
 import type { User } from "./tokens.ts";
 
 /** Who is asking, when, and under which settings. Every tool gets one. */
@@ -8,4 +8,6 @@ export type Context = {
   now: Date;
   /** Also require the current time to be inside `open_hours` (D8). Off by default. */
   enforceOpenHours: boolean;
+  /** Where the call came from, for the audit log. */
+  source: typeof auditLog.$inferSelect.source;
 };

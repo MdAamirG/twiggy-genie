@@ -15,6 +15,13 @@
       "when": 1797870075040,
       "tag": "0001_seed_hash",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797872316165,
+      "tag": "0002_carts",
+      "breakpoints": true
     }
   ]
 }
