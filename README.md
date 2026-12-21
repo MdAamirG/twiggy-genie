@@ -23,12 +23,15 @@ Cursor or Twiggy's own chat, **Genie**, and get it right, safely, every time.
 
 ## Quick start (local)
 
+Needs Node 24 and pnpm (`corepack enable`).
+
 ```bash
 pnpm i
-cp .env.example .env        # add a Gemini key; leave DATABASE_URL empty to use embedded PGlite
-pnpm db:migrate && pnpm db:seed
-pnpm dev                    # web http://localhost:3000, api http://localhost:8787
+pnpm dev                    # api on http://localhost:8787
+curl localhost:8787/health  # {"status":"ok"}
 ```
+
+Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`. The database, seed data and web app are not built yet.
 
 ## Get a test token (for MCP clients and automated tests)
 

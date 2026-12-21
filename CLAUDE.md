@@ -23,7 +23,8 @@ Read before working: `ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/GUARDRAILS.md
 
 ## Stack (see DECISIONS.md for why)
 
-- pnpm workspaces, TypeScript (strict) everywhere, Node 20+.
+- pnpm workspaces, TypeScript (strict) everywhere, Node 24. Node runs the `.ts` files directly; there is no build step
+  (D34), so imports need the `.ts` extension.
 - `apps/web`: Next.js (App Router), Tailwind, shadcn/ui, Vercel AI SDK UI. Deployed on Vercel.
 - `apps/api`: Hono on Node, official MCP TypeScript SDK, Vercel AI SDK (Genie agent). Deployed on Render.
 - `packages/core`: domain logic + guardrails + Zod schemas. Pure functions where possible; DB access via `packages/db`.
@@ -31,16 +32,19 @@ Read before working: `ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/GUARDRAILS.md
 - `evals/`: end-to-end eval runner (all 40 dataset intents + our multi-turn scripts).
 - Tests: Vitest. Guardrail and confirmation tests are written first (TDD).
 
-## Commands (fill in as they are created)
+## Commands
 
 ```
 pnpm i              # install
-pnpm dev            # web :3000 + api :8787
-pnpm db:migrate     # apply migrations
-pnpm db:seed        # load data/*.json
-pnpm test           # unit + integration
-pnpm evals          # run evals, writes evals/runs/<timestamp>.json and docs/EVALS.md table
+pnpm dev            # api on :8787, restarts on change
+pnpm start          # api as production runs it
+pnpm test           # all tests
+pnpm lint
+pnpm typecheck
 ```
+
+Planned, not built yet: `pnpm db:migrate`, `pnpm db:seed`, `pnpm evals`, and the web app on :3000 in `pnpm dev`. Move each
+one up when it works.
 
 ## How to work
 

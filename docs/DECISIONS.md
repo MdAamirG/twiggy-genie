@@ -219,3 +219,12 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - Another user's confirmation or order id gives the same error as one that doesn't exist.
 - Arguments are validated in core, so every failure uses our error format. Left to itself, the SDK rejects bad arguments
   first, with its own text and no code. The published `inputSchema` stays accurate.
+
+### D34 · Node 24 runs TypeScript directly; versions held back where tools disagree ✅ 21 Dec
+- **Context:** the API and the packages it imports are TypeScript. Vitest 5 and ESLint 10 have dropped Node 20.
+- **Options:** compile with `tsc`; run through `tsx`; or let Node 24 strip the types itself.
+- **Decision:** Node 24 everywhere (`.node-version`), running `.ts` files directly in development and production. No
+  build step, no `dist`, no extra tool. `tsc` only checks types.
+- **Held back:** TypeScript 6.0, because typescript-eslint doesn't support 7 yet; Hono 4, because the MCP SDK's Hono
+  adapter doesn't support 5 yet.
+- **Trade-off:** no enums, namespaces or parameter properties (`tsc` rejects them), and imports carry `.ts`.
