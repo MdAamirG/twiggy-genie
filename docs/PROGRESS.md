@@ -17,7 +17,7 @@ live link.
 - [ ] core: search, menu, cart, preview/confirm, orders, simulator (tests for every GUARDRAILS row)
 - [ ] `apps/api`: auth (signup/login/profile), REST, `POST /api/eval/token`, `/mcp` with the 8 tools, OpenAPI docs
 - [ ] Verified in MCP Inspector and Claude Desktop
-- [ ] Deployed: Neon + Render + UptimeRobot; Vercel placeholder with rewrites; check `/mcp` through the rewrite
+- [x] Deployed: Neon + Render + UptimeRobot; Vercel placeholder with rewrites; check `/mcp` through the rewrite
 
 ### Day 3 · Wed 23 Dec: Genie
 - [ ] Agent loop (AI SDK + MCP client on own `/mcp`), ask-vs-act policy, consent gate on `place_order`
@@ -52,5 +52,5 @@ live link.
 - Issues 2 and 3: scaffold and CI; database, seed, test tokens, `/mcp` with `get_menu`. SDK v2 passed the client check.
 - Issue 4: Neon, Render, Vercel and UptimeRobot accounts are set up, and the API is live on Render (D36). Its database has no
   tables until issue 5.
-- Issue 5, first part: the server migrates and seeds on boot, and `pnpm smoke` checks the public contract, in CI too. Still
-  open: the Vercel project, and the smoke test through it.
+- Issue 5: the server migrates and seeds on boot. `pnpm smoke` checks the public contract, runs in CI, and passes on both
+  Render and Vercel.

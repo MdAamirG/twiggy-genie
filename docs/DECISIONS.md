@@ -37,7 +37,9 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Decision:** Render free web service kept warm by UptimeRobot pinging `/health` every 5 minutes; web on Vercel.
   Vercel rewrites `/api/*` and `/mcp` to Render so the single live link serves everything.
 - **Risk:** a cold start during the grader's tests. Mitigation: the ping and a fast boot. `/health` doesn't touch the DB (D37).
-  To verify on day 2: Vercel rewrite streams MCP responses correctly; otherwise document the Render URL for `/mcp`.
+- **Result (21 Dec):** the smoke test passes through the Vercel rewrite, `/mcp` included, at
+  https://twiggy-genie-web-beta.vercel.app. MCP answers are plain JSON (D25), so this doesn't show that streaming works;
+  check that when Genie's chat is built.
 
 ### D7 · LLM: Gemini Flash (own Google Cloud project), OpenRouter as fallback ✅
 - **Context:** the author's existing Gemini key is used by another project.

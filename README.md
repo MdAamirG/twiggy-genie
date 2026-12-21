@@ -10,9 +10,9 @@ Cursor or Twiggy's own chat, **Genie**, and get it right, safely, every time.
 
 | What | URL |
 |---|---|
-| Genie web app | _TBD (Vercel)_ |
-| API | https://twiggy-genie-api-2oec.onrender.com |
-| MCP endpoint | https://twiggy-genie-api-2oec.onrender.com/mcp |
+| Genie web app | https://twiggy-genie-web-beta.vercel.app (placeholder page for now) |
+| MCP endpoint | https://twiggy-genie-web-beta.vercel.app/mcp |
+| API directly, without Vercel | https://twiggy-genie-api-2oec.onrender.com (also serves `/mcp`) |
 | API docs (OpenAPI) | _TBD_ `…/docs` |
 
 ## What's inside
@@ -39,7 +39,7 @@ is not built yet.
 ## Get a test token (for MCP clients and automated tests)
 
 ```bash
-API=https://twiggy-genie-api-2oec.onrender.com
+API=https://twiggy-genie-web-beta.vercel.app
 curl -X POST $API/api/eval/token -H 'content-type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # -> {"token":"..."}   use as:  Authorization: Bearer <token>
