@@ -294,7 +294,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Trade-off:** a word we don't know finds nothing instead of being ignored. That is the safe way to misread a sentence.
 
 ### D41 · Cart details (extends D21) ✅ 21 Dec
-- **Order of checks:** the dish exists, safety, the restaurant takes orders, same restaurant, at most 20. Safety comes before the
+- **Order of checks:** the dish exists, quantity is at least 1, safety, the restaurant takes orders, same restaurant, at most 20. Safety comes before the
   restaurant, so an assistant never asks a user to switch to a dish they can't have. If a dish breaks both the diet and an
   allergy, the code is `ALLERGEN_BLOCKED` and the message gives both reasons.
 - **Setting 0 skips every check** except that the dish id exists. If the dish isn't in the cart, nothing changes.
@@ -302,6 +302,6 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   assistant that always sends it can't wipe the cart. The result lists what was removed.
 - **An empty cart has no row.** Removing the last dish deletes it, so any restaurant can come next.
 - **Two calls at once:** each change locks the user's cart row for its whole transaction, so together they can't pass the limit
-  of 20 or mix restaurants.
+  of 20 or mix restaurants. The tests can't prove this: their embedded database runs one transaction at a time.
 - **Audit:** every refusal of an existing dish is logged, after the refused change is undone. Unknown ids and malformed
   arguments aren't.

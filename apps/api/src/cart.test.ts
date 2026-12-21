@@ -1,5 +1,5 @@
 import { issueToken, userForToken } from "@twiggy/core";
-import { auditLog } from "@twiggy/db";
+import { auditLog, carts } from "@twiggy/db";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import dishRows from "../../../data/dishes.json" with { type: "json" };
 import restaurantRows from "../../../data/restaurants.json" with { type: "json" };
@@ -280,6 +280,20 @@ test("G-ISO: a cart is shared by all of a user's tokens and invisible to anyone 
   expect((await stranger.view()).lines).toEqual([]);
 });
 
+test("an empty cart leaves nothing behind, after removing the last dish or a refused add", async () => {
+  const user = await shopper({ diet: "veg" });
+  const { id } = (await userForToken(api.db, user.token))!;
+  const rows = async () => (await api.db.select().from(carts)).filter((row) => row.user_id === id).length;
+
+  await user.refusal(CHICKEN);
+  expect(await rows()).toBe(0);
+  await user.add(DOSA);
+  expect(await rows()).toBe(1);
+  await user.add(DOSA, { quantity: 0, mode: "set" });
+  expect(await rows()).toBe(0);
+});
+
+// The test database runs one transaction at a time, so this doesn't prove the row lock (D41).
 test("adds sent together are all counted", async () => {
   const user = await shopper();
   await Promise.all(Array.from({ length: 5 }, () => user.add(DOSA)));
