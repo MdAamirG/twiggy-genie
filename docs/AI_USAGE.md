@@ -9,3 +9,4 @@ every line shipped is understood.
 | 21 Dec | Claude Code | Questioned the open details of Milestone 1 (tool errors, cart, confirmation, sanitiser, auth); checked them against the dataset and the MCP SDK source; wrote D18–D33 | Accepted the recommendations; revised D8 so `is_open` alone decides orderability; sent `exclude_allergens` through the synonym table; added eval-user cleanup, Genie's allergy carry-over, attribute-word search and the append-only error codes |
 | 21 Dec | Claude Code | Built issues 2 and 3, tests first: scaffold, CI, database, seed, test tokens, `/mcp` with `get_menu` | _To be filled in by me after review_ |
 | 21 Dec | Claude Code | Built issues 5 and 6: setup on boot, smoke test and live links; dish safety, delivery times and profile words | _To be filled in by me after review_ |
+| 21 Dec | Claude Code | Built issues 7 and 8: description sanitiser, seed skip, search | _To be filled in by me after review_ |

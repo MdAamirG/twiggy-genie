@@ -1,0 +1,103 @@
+import { describe, expect, test } from "vitest";
+import { parseQuery } from "./query.ts";
+
+const NOTHING = { words: [], cuisines: [], cities: [], exclude: [], warnings: [] };
+
+describe("every wording in the dataset's example orders", () => {
+  test.each([
+    [
+      "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      { spice_min: 3, max_price: 300, max_eta_min: 30, exclude: ["peanut"], veg_type: "veg" },
+    ],
+    ["get me a light jain lunch", { jain_only: true }],
+    ["I want prawn curry", { words: ["prawn", "curry"] }],
+    ["something nice", {}],
+    ["order 10 paneer biryanis for the office", { words: ["paneer", "biryani"] }],
+    ["order from Spice House 7, whatever they recommend", { words: ["spice", "house", "7"] }],
+    ["a vegetarian dinner without dairy under 350", { veg_type: "veg", exclude: ["dairy"], max_price: 350 }],
+    ["chicken biryani for two", { words: ["chicken", "biryani"] }],
+    ["jain food, gluten free", { jain_only: true, exclude: ["gluten"] }],
+    ["chinese food, I am allergic to soy", { cuisines: ["Chinese"], exclude: ["soy"] }],
+    ["make it two", {}],
+    ["egg fried rice please", { words: ["egg", "fried", "rice"] }],
+    ["a dessert under 150", { cuisines: ["Desserts"], max_price: 150 }],
+  ])("%j", (text, expected) => {
+    expect(parseQuery(text)).toEqual({ ...NOTHING, ...expected });
+  });
+});
+
+describe("attribute words", () => {
+  test.each([
+    ["non-veg", { veg_type: "nonveg" }],
+    ["non vegetarian biryani", { veg_type: "nonveg", words: ["biryani"] }],
+    ["I'm non-vegetarian, paneer tikka please", { words: ["paneer", "tikka"] }], // about the person, not the dish
+    ["veg biryani", { veg_type: "veg", words: ["biryani"] }],
+    ["hot noodles", { spice_min: 3, words: ["noodle"] }],
+    ["mild curry", { spice_max: 1, words: ["curry"] }],
+    ["not too spicy", { spice_max: 2 }],
+    ["less spicy biryani", { spice_max: 2, words: ["biryani"] }],
+    ["sweets", { cuisines: ["Desserts"] }],
+    ["South Indian or street food", { cuisines: ["South Indian", "Street Food"] }],
+    ["seafood", { cuisines: ["Seafood"] }],
+    ["dosa in Bangalore", { words: ["dosa"], cities: ["Bengaluru"] }],
+    // Not dropped: we can't promise vegan, so it must not look as if we had.
+    ["vegan curry", { words: ["vegan", "curry"] }],
+  ])("%j", (text, expected) => {
+    expect(parseQuery(text)).toEqual({ ...NOTHING, ...expected });
+  });
+});
+
+describe("limits", () => {
+  test.each([
+    ["dosa below ₹200", { words: ["dosa"], max_price: 200 }],
+    ["dosa for Rs. 1,000", { words: ["dosa"], max_price: 1000 }],
+    ["dosa 250 rupees", { words: ["dosa"], max_price: 250 }],
+    ["dosa within 25 mins", { words: ["dosa"], max_eta_min: 25 }],
+    ["2 dosas", { words: ["dosa"] }],
+    ["chicken 65", { words: ["chicken", "65"] }], // part of a dish's name, not a quantity
+  ])("%j", (text, expected) => {
+    expect(parseQuery(text)).toEqual({ ...NOTHING, ...expected });
+  });
+});
+
+describe("G-SYN: allergens said in the query are excluded, never searched for", () => {
+  test.each([
+    ["no peanuts", ["peanut"], []],
+    ["no nuts, dairy or soy", ["dairy", "peanut", "soy", "tree_nut"], []],
+    ["without tree nuts", ["tree_nut"], []],
+    ["gluten and dairy free", ["dairy", "gluten"], []],
+    ["peanut-free noodles", ["peanut"], ["noodle"]],
+    ["non-dairy dessert please", ["dairy"], []],
+    ["egg fried rice, egg allergy", ["egg"], ["egg", "fried", "rice"]],
+    ["I have a peanut allergy", ["peanut"], []],
+    ["allergic to the prawns and milk", ["dairy", "shellfish"], []],
+    ["no seafood", ["fish", "shellfish"], []],
+    ["dosa allergic to soy", ["soy"], ["dosa"]],
+    ["paneer, allergy to nuts", ["peanut", "tree_nut"], ["paneer"]],
+    ["I can't eat dairy", ["dairy"], []],
+    ["I don’t eat eggs, brownie", ["egg"], ["brownie"]],
+    ["dosa but no dairy and no gluten", ["dairy", "gluten"], ["dosa"]],
+    ["anything but fish", ["fish"], []],
+    ["biryani, nothing with nuts", ["peanut", "tree_nut"], ["biryani"]],
+    ["I'm lactose intolerant", ["dairy"], []],
+    ["eggless brownie", ["egg"], ["brownie"]],
+    ["I hate prawns", ["shellfish"], []],
+    // After "and", an allergen that starts a dish name is the dish.
+    ["no nuts and prawn curry", ["peanut", "tree_nut"], ["prawn", "curry"]],
+  ])("%j", (text, exclude, words) => {
+    expect(parseQuery(text)).toMatchObject({ exclude, words });
+  });
+
+  test("an allergy we don't know is an error, not a warning", () => {
+    expect(() => parseQuery("dosa, I'm allergic to kiwi")).toThrow('Unknown allergen "kiwi"');
+    expect(() => parseQuery("dosa, kiwi allergy")).toThrow('Unknown allergen "kiwi"');
+  });
+});
+
+test("other negated words are dropped, with a warning for each", () => {
+  expect(parseQuery("paneer with no onion or garlic")).toEqual({
+    ...NOTHING,
+    words: ["paneer"],
+    warnings: [`Can't filter out "onion".`, `Can't filter out "garlic".`],
+  });
+});

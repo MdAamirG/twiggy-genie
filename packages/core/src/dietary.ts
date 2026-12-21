@@ -1,4 +1,5 @@
 import type { dishes, users } from "@twiggy/db";
+import { unknownValue } from "./errors.ts";
 import { keysFor } from "./words.ts";
 
 type Diet = typeof users.$inferSelect.diet;
@@ -30,10 +31,16 @@ export const ALLERGEN_WORDS = {
   fish: ["fish", "machli", "machhli", "salmon", "tuna", "seafood", "sea food"],
 };
 
+export type Allergen = keyof typeof ALLERGEN_WORDS;
+
 export const toDiet = (text: string): Diet | undefined => keysFor(DIET_WORDS, text)[0];
 
 /** The allergen keys a user's word stands for. Empty means we don't know the word, which must never be ignored (D26). */
-export const toAllergens = (text: string) => keysFor(ALLERGEN_WORDS, text);
+export const toAllergens = (text: string): Allergen[] => keysFor(ALLERGEN_WORDS, text);
+
+/** For an allergy said in a request. A profile reports the same thing as a VALIDATION_ERROR (D26). */
+export const unknownAllergen = (word: string) =>
+  unknownValue("allergen", word, ALLERGEN_WORDS, "UNKNOWN_ALLERGEN");
 
 /** The dataset has no fish key and leaves fish dishes untagged, so fish is read from the name (G-FISH). */
 export const allergensOf = (dish: Pick<Dish, "name" | "allergens">) =>

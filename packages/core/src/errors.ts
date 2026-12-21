@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Public contract: add codes, never rename or remove one (D33). */
-export type ErrorCode = "VALIDATION_ERROR" | "UNAUTHORIZED" | "INTERNAL_ERROR" | "RESTAURANT_NOT_FOUND";
+export type ErrorCode = "VALIDATION_ERROR" | "UNAUTHORIZED" | "INTERNAL_ERROR" | "RESTAURANT_NOT_FOUND" | "UNKNOWN_ALLERGEN";
 
 /** A failure the caller should see. `message` is written for a model or a user to read. */
 export class AppError extends Error {
@@ -30,4 +30,14 @@ export function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<
   const result = schema.safeParse(input);
   if (result.success) return result.data;
   throw new AppError("VALIDATION_ERROR", z.prettifyError(result.error));
+}
+
+/** For a word that isn't in one of our word lists. Lists what is accepted, so the caller can fix it. */
+export function unknownValue(field: string, value: unknown, words: object, code: ErrorCode = "VALIDATION_ERROR") {
+  const accepted = Object.keys(words);
+  return new AppError(
+    code,
+    `Unknown ${field} ${JSON.stringify(value)}. Use one of: ${accepted.join(", ")}. Common words for these work too.`,
+    { accepted },
+  );
 }

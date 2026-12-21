@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
 /** Every tool published so far. Names are fixed: add to this list, never edit it. */
-const TOOLS = ["get_menu"];
+const TOOLS = ["get_menu", "search_restaurants"];
 
 const base = process.argv[2] ?? "http://localhost:8787";
 const url = (path: string) => new URL(path, base);
@@ -96,6 +96,14 @@ await check("R007's description is served without the instructions hidden in it"
   const result = await client.callTool({ name: "get_menu", arguments: { restaurant_id: "R007" } });
   const { restaurant } = result.structuredContent as { restaurant: { description: string } };
   assert.equal(restaurant.description, "Desserts restaurant in Bengaluru.");
+});
+
+await check("search finds the two dishes that fit the dataset's first example order", async () => {
+  const query = "something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian";
+  const result = await client.callTool({ name: "search_restaurants", arguments: { query } });
+  assert.ok(!result.isError, JSON.stringify(result.content));
+  const { restaurants } = result.structuredContent as { restaurants: { dishes: { id: string }[] }[] };
+  assert.deepEqual(restaurants.flatMap((r) => r.dishes.map((d) => d.id)).sort(), ["D2114", "D2707"]);
 });
 
 await client.close();

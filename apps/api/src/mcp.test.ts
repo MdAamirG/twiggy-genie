@@ -15,7 +15,7 @@ describe.each(Object.entries(api.connect))("%s", (_name, connect) => {
     const client = await connect(await api.evalToken());
     const { tools } = await client.listTools();
 
-    expect(tools.map((t) => t.name)).toEqual(["get_menu"]);
+    expect(tools.map((t) => t.name)).toEqual(["get_menu", "search_restaurants"]);
     expect(tools[0]?.inputSchema).toMatchObject({
       properties: { restaurant_id: { type: "string" } },
       required: ["restaurant_id"],
@@ -57,6 +57,16 @@ describe.each(Object.entries(api.connect))("%s", (_name, connect) => {
       safe_for_you: false,
       blocked_reason: "Doesn't fit a veg diet.",
     });
+  });
+
+  test("search_restaurants passes the client's own check of the output schema", async () => {
+    const client = await connect(await api.evalToken({ allergens: ["soy"] }));
+    await client.listTools();
+    const found = await client.callTool({ name: "search_restaurants", arguments: { query: "biryani" } });
+    const nothing = await client.callTool({ name: "search_restaurants", arguments: { cuisine: "Chinese" } });
+
+    expect(found.structuredContent).toMatchObject({ warnings: [] });
+    expect(nothing.structuredContent).toMatchObject({ restaurants: [], hint: expect.any(String) as string });
   });
 
   test("errors arrive as a result the model can read, not as an exception", async () => {
@@ -101,7 +111,7 @@ test("a single request with no handshake is answered in plain JSON", async () =>
   expect(res.status).toBe(200);
   expect(res.headers.get("content-type")).toContain("application/json");
   expect(res.headers.get("mcp-session-id")).toBeNull();
-  expect(await res.json()).toMatchObject({ result: { tools: [{ name: "get_menu" }] } });
+  expect(await res.json()).toMatchObject({ result: { tools: [{ name: "get_menu" }, { name: "search_restaurants" }] } });
 });
 
 describe("G-AUTH: /mcp needs a valid bearer token", () => {

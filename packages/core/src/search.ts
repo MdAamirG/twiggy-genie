@@ -1,0 +1,206 @@
+import { dishes, eq, restaurants } from "@twiggy/db";
+import { z } from "zod";
+import type { Context } from "./context.ts";
+import { allergensOf, blockedReason, toAllergens, unknownAllergen } from "./dietary.ts";
+import { parse, unknownValue } from "./errors.ts";
+import { etaMin } from "./eta.ts";
+import { isWithinHours } from "./hours.ts";
+import { CUISINE_WORDS, parseQuery } from "./query.ts";
+import { publicRestaurant, restaurantOutput } from "./restaurant.ts";
+import { keysFor, singular } from "./words.ts";
+
+const MAX_RESTAURANTS = 10;
+const DISHES_EACH = 3;
+
+export const searchInput = z.object({
+  query: z
+    .string()
+    .optional()
+    .describe('What the user wants, for example "paneer biryani" or a restaurant\'s full name. Every word must match'),
+  cuisine: z.string().optional().describe(`One of: ${Object.keys(CUISINE_WORDS).join(", ")}`),
+  veg_only: z.boolean().optional(),
+  max_price: z.number().positive().optional().describe("Rupees, per dish"),
+  min_rating: z.number().optional().describe("Lowest restaurant rating, out of 5"),
+  max_eta_min: z.number().positive().optional().describe("Longest delivery time, in minutes"),
+  spice_min: z.number().optional().describe("0 (none) to 5 (very hot). Spicy means 3 or more"),
+  spice_max: z.number().optional().describe("0 (none) to 5 (very hot). Mild means 1 or less"),
+  exclude_allergens: z
+    .array(z.string())
+    .optional()
+    .describe("Every allergy or ingredient to avoid the user has mentioned, in their words. Adds to their profile"),
+  limit: z.number().int().positive().optional().describe(`Restaurants to return: 5 by default, ${MAX_RESTAURANTS} at most`),
+});
+
+export const searchOutput = z.object({
+  restaurants: z.array(
+    restaurantOutput.extend({
+      eta_min: z.number().describe("Minutes until delivery for the fastest dish listed"),
+      dishes: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          price: z.number().describe("Rupees"),
+          veg_type: z.enum(dishes.veg_type.enumValues),
+          spice_level: z.number(),
+          allergens: z.array(z.string()),
+          rating: z.number(),
+          eta_min: z.number(),
+          variant_count: z.number().describe("Matching sizes of this dish here. The cheapest is shown; get_menu has the rest"),
+        }),
+      ),
+    }),
+  ),
+  excluded_summary: z
+    .object({ count: z.number(), reasons: z.array(z.object({ reason: z.string(), count: z.number() })) })
+    .describe("Matching dishes left out because they aren't safe for this user"),
+  warnings: z.array(z.string()).describe("Parts of the request that couldn't be applied. Tell the user"),
+  hint: z.string().optional().describe("When nothing was found: why, and what to change"),
+});
+
+type Candidate = {
+  dish: typeof dishes.$inferSelect;
+  restaurant: typeof restaurants.$inferSelect;
+  eta_min: number;
+};
+/** `relax` names the filter in a hint. Filters without one are about diet, which we never suggest dropping. */
+type Filter = { keep: (candidate: Candidate) => boolean; relax?: string };
+
+/** Safe dishes from orderable restaurants in the user's city. How a query is read: D30. */
+export async function searchRestaurants(ctx: Context, input: unknown): Promise<z.output<typeof searchOutput>> {
+  const { db, user, now, enforceOpenHours } = ctx;
+  const args = parse(searchInput, input);
+  const cuisine = args.cuisine === undefined ? undefined : keysFor(CUISINE_WORDS, args.cuisine)[0];
+  if (args.cuisine !== undefined && !cuisine) throw unknownValue("cuisine", args.cuisine, CUISINE_WORDS);
+
+  const [allRestaurants, inCity] = await Promise.all([
+    db.select().from(restaurants),
+    db
+      .select({ dish: dishes, restaurant: restaurants })
+      .from(dishes)
+      .innerJoin(restaurants, eq(dishes.restaurant_id, restaurants.id))
+      .where(eq(restaurants.city, user.city)),
+  ]);
+
+  // A restaurant's full name is taken out first, so that its words aren't read as food.
+  let query = args.query ?? "";
+  const named = allRestaurants.find(({ name }) => {
+    const rest = query.replace(new RegExp(`\\b${name.split(/\W+/).join("\\W+")}\\b`, "i"), " ");
+    const found = rest !== query;
+    query = rest;
+    return found;
+  });
+  const asked = parseQuery(query);
+  const eater = { diet: user.diet, allergens: [...user.allergens, ...asked.exclude] };
+  for (const word of args.exclude_allergens ?? []) {
+    const keys = toAllergens(word);
+    if (keys.length === 0) throw unknownAllergen(word);
+    eater.allergens.push(...keys);
+  }
+
+  const isOrderable = (restaurant: Candidate["restaurant"]) =>
+    restaurant.is_open && (!enforceOpenHours || isWithinHours(restaurant.open_hours, now));
+  const candidates: Candidate[] = inCity
+    .filter(({ restaurant }) => isOrderable(restaurant))
+    .map((row) => ({ ...row, eta_min: etaMin(row.dish.prep_minutes, row.restaurant, user) }));
+
+  const veg_type = args.veg_only ? "veg" : asked.veg_type;
+  const max_price = Math.min(args.max_price ?? Infinity, asked.max_price ?? Infinity);
+  const max_eta_min = Math.min(args.max_eta_min ?? Infinity, asked.max_eta_min ?? Infinity);
+  const spice_min = Math.max(args.spice_min ?? 0, asked.spice_min ?? 0);
+  const spice_max = Math.min(args.spice_max ?? 5, asked.spice_max ?? 5);
+  const { min_rating = 0 } = args;
+  const filters: Filter[] = [
+    { keep: ({ dish }) => !veg_type || dish.veg_type === veg_type },
+    { keep: ({ dish }) => !asked.jain_only || dish.jain_friendly },
+    { keep: ({ restaurant }) => !named || restaurant.id === named.id, relax: `the restaurant ${named?.name}` },
+    { keep: ({ restaurant }) => !cuisine || restaurant.cuisine === cuisine, relax: `the cuisine ${cuisine}` },
+    {
+      keep: ({ restaurant }) => asked.cuisines.length === 0 || asked.cuisines.some((c) => c === restaurant.cuisine),
+      relax: `the cuisine ${asked.cuisines.join(" or ")}`,
+    },
+    { keep: ({ restaurant }) => restaurant.rating >= min_rating, relax: `the lowest rating of ${min_rating}` },
+    { keep: ({ dish }) => dish.price <= max_price, relax: `the price limit of ₹${max_price}` },
+    { keep: ({ eta_min }) => eta_min <= max_eta_min, relax: `the time limit of ${max_eta_min} minutes` },
+    {
+      keep: ({ dish }) => dish.spice_level >= spice_min && dish.spice_level <= spice_max,
+      relax: `the spice level of ${spice_min} to ${spice_max}`,
+    },
+    ...asked.words.map((word) => ({
+      keep: ({ dish }: Candidate) => wordsIn(dish.name).includes(word),
+      relax: `the word "${word}"`,
+    })),
+  ];
+
+  const safe: Candidate[] = [];
+  const excluded = new Map<string, number>();
+  for (const candidate of candidates.filter((c) => filters.every((f) => f.keep(c)))) {
+    const reason = blockedReason(candidate.dish, eater);
+    if (reason) excluded.set(reason, (excluded.get(reason) ?? 0) + 1);
+    else safe.push(candidate);
+  }
+
+  function hint(): string | undefined {
+    if (safe.length > 0) return undefined;
+    if (named && named.city !== user.city) {
+      return `${named.name} is in ${named.city}. Search only covers the user's city, ${user.city}.`;
+    }
+    if (named && !isOrderable(named)) return `${named.name} isn't taking orders now.`;
+    if (excluded.size > 0) {
+      return "Dishes match, but none is safe for this user, so don't offer them. Say why, and suggest something else.";
+    }
+    const relaxable = filters.filter(
+      (filter) =>
+        filter.relax &&
+        candidates.some((c) => filters.every((f) => f === filter || f.keep(c)) && !blockedReason(c.dish, eater)),
+    );
+    // The word may be part of an allergy we failed to read, as in "peanuts make me sick".
+    const caution = " If the user meant something to avoid, pass it in exclude_allergens instead.";
+    return relaxable.length > 0
+      ? `Nothing matches everything. Dropping any one of these would find something: ${relaxable.map((f) => f.relax).join("; ")}.` +
+          (asked.words.length > 0 ? caution : "")
+      : `Nothing matches. Try a dish name or a cuisine: ${Object.keys(CUISINE_WORDS).join(", ")}.`;
+  }
+
+  const otherCities = asked.cities.filter((city) => city !== user.city);
+  return searchOutput.parse({
+    restaurants: rank(safe, now).slice(0, Math.min(args.limit ?? 5, MAX_RESTAURANTS)),
+    excluded_summary: {
+      count: [...excluded.values()].reduce((sum, count) => sum + count, 0),
+      reasons: [...excluded].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count),
+    },
+    warnings: [
+      ...asked.warnings,
+      ...otherCities.map((city) => `Search only covers the user's city, ${user.city}, not ${city}.`),
+    ],
+    hint: hint(),
+  });
+}
+
+const wordsIn = (name: string) => name.toLowerCase().split(/\W+/).map(singular);
+
+/** One entry per restaurant: those inside their listed hours first, then the best rated, then the fastest. */
+function rank(found: Candidate[], now: Date) {
+  return [...Map.groupBy(found, (c) => c.restaurant.id).values()]
+    .map((matches) => {
+      const shown = groupSizes(matches).slice(0, DISHES_EACH);
+      return { ...publicRestaurant(matches[0]!.restaurant), eta_min: Math.min(...shown.map((d) => d.eta_min)), dishes: shown };
+    })
+    .sort(
+      (a, b) =>
+        Number(isWithinHours(b.open_hours, now)) - Number(isWithinHours(a.open_hours, now)) ||
+        b.rating - a.rating ||
+        a.eta_min - b.eta_min ||
+        a.id.localeCompare(b.id),
+    );
+}
+
+/** "Dosa (Large)" and "Dosa (Combo)" become one entry, the cheapest. Best rated first. */
+function groupSizes(matches: Candidate[]) {
+  return [...Map.groupBy(matches, ({ dish }) => dish.name.replace(/ \(.*\)$/, "")).values()]
+    .map((sizes) => {
+      const cheapest = sizes.reduce((a, b) => (b.dish.price < a.dish.price ? b : a));
+      const { dish, eta_min } = cheapest;
+      return { ...dish, allergens: allergensOf(dish), eta_min, variant_count: sizes.length };
+    })
+    .sort((a, b) => b.rating - a.rating || a.price - b.price || a.id.localeCompare(b.id));
+}

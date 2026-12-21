@@ -56,3 +56,4 @@ live link.
   Render and Vercel.
 - Issue 6: menus mark each dish safe or not for the user, with the reason and a delivery time. Profiles accept common words.
 - Issue 7: descriptions are served, with the 8 injected ones replaced. The seed is skipped on boot when nothing changed.
+- Issue 8: `search_restaurants`. All 40 example orders were run through it as written.

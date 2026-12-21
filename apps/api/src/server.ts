@@ -11,7 +11,11 @@ const loaded = await seed(db);
 await recordInjections(db, new Date());
 console.log(`Database ready in ${Math.round(performance.now() - started)} ms, dataset ${loaded ? "loaded" : "unchanged"}`);
 
-const app = createApp({ db, now: () => new Date() });
+const app = createApp({
+  db,
+  now: () => new Date(),
+  enforceOpenHours: process.env.ENFORCE_OPEN_HOURS === "true",
+});
 
 serve({ fetch: app.fetch, port: Number(process.env.PORT ?? 8787) }, ({ port }) => {
   console.log(`API listening on http://localhost:${port}`);

@@ -5,21 +5,29 @@ import {
   type StandardSchemaWithJSON,
   WebStandardStreamableHTTPServerTransport,
 } from "@modelcontextprotocol/server";
-import { getMenu, getMenuInput, getMenuOutput, toAppError, type User } from "@twiggy/core";
-import type { Db } from "@twiggy/db";
+import {
+  type Context,
+  getMenu,
+  getMenuInput,
+  getMenuOutput,
+  searchInput,
+  searchOutput,
+  searchRestaurants,
+  toAppError,
+} from "@twiggy/core";
 
 /** Handles one `/mcp` request. Stateless, and always answers in plain JSON (D25). */
-export async function handleMcp(db: Db, user: User, request: Request): Promise<Response> {
+export async function handleMcp(ctx: Context, request: Request): Promise<Response> {
   // For 2025-era clients the SDK's default is an event stream, so they get a transport set to JSON.
   if (request.method === "POST" && (await isLegacyRequest(request))) {
     const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
-    await buildServer(db, user).connect(transport);
+    await buildServer(ctx).connect(transport);
     return transport.handleRequest(request);
   }
-  return createMcpHandler(() => buildServer(db, user)).fetch(request);
+  return createMcpHandler(() => buildServer(ctx)).fetch(request);
 }
 
-function buildServer(db: Db, user: User) {
+function buildServer(ctx: Context) {
   const server = new McpServer({ name: "twiggy", version: "1.0.0" });
 
   server.registerTool(
@@ -32,7 +40,21 @@ function buildServer(db: Db, user: User) {
       outputSchema: getMenuOutput,
       annotations: { readOnlyHint: true },
     },
-    (args) => respond(() => getMenu(db, user, args)),
+    (args) => respond(() => getMenu(ctx, args)),
+  );
+
+  server.registerTool(
+    "search_restaurants",
+    {
+      description:
+        "Find dishes and restaurants that can deliver to the user now. Returns only dishes that are safe for the user's " +
+        "diet and allergies; excluded_summary says how many were left out and why. Pass every allergy the user mentions " +
+        "in exclude_allergens. If nothing is found, follow the hint.",
+      inputSchema: publishOnly(searchInput),
+      outputSchema: searchOutput,
+      annotations: { readOnlyHint: true },
+    },
+    (args) => respond(() => searchRestaurants(ctx, args)),
   );
 
   return server;

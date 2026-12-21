@@ -33,7 +33,8 @@ pnpm dev                          # api on http://localhost:8787; sets up the da
 ```
 
 Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`. With the API running, `pnpm smoke [base-url]` checks its public
-contract the way a grader would; it defaults to the local server. So far the API has test tokens and one MCP tool, `get_menu`. The web app
+contract the way a grader would; it defaults to the local server. So far the API has test tokens and two MCP tools, `get_menu` and
+`search_restaurants`. The web app
 is not built yet.
 
 ## Get a test token (for MCP clients and automated tests)

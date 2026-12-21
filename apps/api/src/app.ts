@@ -1,5 +1,4 @@
-import { AppError, createEvalUser, type ErrorCode, issueToken, toAppError, userForToken } from "@twiggy/core";
-import type { Db } from "@twiggy/db";
+import { AppError, type Context, createEvalUser, type ErrorCode, issueToken, toAppError, userForToken } from "@twiggy/core";
 import { Hono } from "hono";
 import { handleMcp } from "./mcp.ts";
 
@@ -7,10 +6,13 @@ const STATUS: Record<ErrorCode, 400 | 401 | 404 | 500> = {
   VALIDATION_ERROR: 400,
   UNAUTHORIZED: 401,
   RESTAURANT_NOT_FOUND: 404,
+  UNKNOWN_ALLERGEN: 400,
   INTERNAL_ERROR: 500,
 };
 
-export function createApp({ db, now }: { db: Db; now: () => Date }) {
+type Options = Pick<Context, "db" | "enforceOpenHours"> & { now: () => Date };
+
+export function createApp({ db, enforceOpenHours, now }: Options) {
   const app = new Hono();
 
   app.onError((thrown, c) => {
@@ -35,7 +37,7 @@ export function createApp({ db, now }: { db: Db; now: () => Date }) {
       c.header("WWW-Authenticate", `Bearer realm="twiggy"${token ? ', error="invalid_token"' : ""}`);
       throw new AppError("UNAUTHORIZED", "Send a valid token in the header: Authorization: Bearer <token>.");
     }
-    return handleMcp(db, user, c.req.raw);
+    return handleMcp({ db, user, now: now(), enforceOpenHours }, c.req.raw);
   });
 
   return app;
