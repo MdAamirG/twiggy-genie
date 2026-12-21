@@ -9,7 +9,7 @@ live link.
 ### Day 1 · Mon 21 Dec: foundations
 - [x] Design, dataset review, decisions (this repo's docs)
 - [x] Monorepo scaffold (pnpm, TS strict, Vitest, lint), CI running tests
-- [ ] `packages/db`: schema, migrations, seed from `data/*.json` (sanitise descriptions, derived allergens, hours)
+- [ ] `packages/db`: schema, migrations, seed from `data/*.json` (sanitise descriptions, hours)
 - [ ] `packages/core`: guardrails + allergen synonyms + diet + opening hours + ETA, with tests first
 
 ### Day 2 · Tue 22 Dec: commerce + MCP, deployed

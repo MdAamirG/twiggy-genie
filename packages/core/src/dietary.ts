@@ -35,7 +35,10 @@ export const toDiet = (text: string): Diet | undefined => keysFor(DIET_WORDS, te
 /** The allergen keys a user's word stands for. Empty means we don't know the word, which must never be ignored (D26). */
 export const toAllergens = (text: string) => keysFor(ALLERGEN_WORDS, text);
 
-/** The dataset has no fish key and leaves fish dishes untagged, so fish is read from the name (G-FISH). */
+/**
+ * The dataset has no fish key and leaves fish dishes untagged, so fish is read from the name (G-FISH).
+ * Never check allergens against the `dishes.allergens` column directly, in SQL or code: that misses fish.
+ */
 export const allergensOf = (dish: { name: string; allergens: string[] }) =>
   /\bfish\b/i.test(dish.name) ? [...dish.allergens, "fish"] : dish.allergens;
 

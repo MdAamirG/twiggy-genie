@@ -11,7 +11,7 @@ const url = (path: string) => new URL(path, base);
 const send = (path: string, init?: RequestInit) =>
   fetch(url(path), { ...init, signal: AbortSignal.timeout(60_000) }); // a sleeping free service is slow to wake
 
-async function check<T>(name: string, run: () => Promise<T>): Promise<T> {
+async function check<T>(name: string, run: () => T | Promise<T>): Promise<T> {
   try {
     const result = await run();
     console.log(`ok    ${name}`);
@@ -64,12 +64,32 @@ await check(`the tools are ${TOOLS.join(", ")}`, async () => {
   assert.deepEqual(tools.map((t) => t.name).sort(), [...TOOLS].sort());
 });
 
-await check("get_menu R001 returns the restaurant with D0001", async () => {
+type Dish = {
+  id: string;
+  veg_type: string;
+  allergens: string[];
+  safe_for_you: boolean;
+  blocked_reason?: string;
+  eta_min: number;
+};
+
+const dishes = await check("get_menu R001 returns the restaurant with D0001", async () => {
   const result = await client.callTool({ name: "get_menu", arguments: { restaurant_id: "R001" } });
   assert.ok(!result.isError, JSON.stringify(result.content));
-  const menu = result.structuredContent as { restaurant: { id: string }; dishes: { id: string }[] };
+  const menu = result.structuredContent as { restaurant: { id: string }; dishes: Dish[] };
   assert.equal(menu.restaurant.id, "R001");
   assert.ok(menu.dishes.some((d) => d.id === "D0001"));
+  return menu.dishes;
+});
+
+await check("each dish is marked safe or not for a vegetarian with a peanut allergy", () => {
+  for (const dish of dishes) {
+    const safe = dish.veg_type === "veg" && !dish.allergens.includes("peanut");
+    assert.equal(dish.safe_for_you, safe, dish.id);
+    assert.equal(dish.blocked_reason === undefined, safe, dish.id);
+    assert.ok(Number.isInteger(dish.eta_min) && dish.eta_min > 0, dish.id);
+  }
+  assert.ok(dishes.some((d) => d.safe_for_you) && dishes.some((d) => !d.safe_for_you));
 });
 
 await client.close();

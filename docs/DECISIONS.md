@@ -261,7 +261,8 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 
 ### D38 · Details of what is safe and when it arrives (extends D10, D26) ✅ 21 Dec
 - **Fish is found when dishes are read, not at seed.** The rule stays in core with the others, and needs no extra column or
-  migration. Menus list `fish` among a dish's allergens, so an assistant can see why it is blocked.
+  migration. Menus list `fish` among a dish's allergens, so an assistant can see why it is blocked. The catch: a SQL filter
+  on the stored allergens would miss fish, so search has to filter in core.
 - **"Vegan" is refused, not read as "veg".** Veg dishes include dairy, so accepting it would be unsafe. The error lists the
   accepted diets.
 - **Words match whole, never in part.** Otherwise "non-veg" would be read as "veg", and "nutmeg" as "nut".

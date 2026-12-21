@@ -46,6 +46,18 @@ describe.each(Object.entries(api.connect))("%s", (_name, connect) => {
     expect(errorOf(result)).toEqual(result.structuredContent); // the text block carries the same JSON
   });
 
+  test("a menu with blocked dishes passes the client's own check of the output schema", async () => {
+    const client = await connect(await api.evalToken({ diet: "veg" }));
+    await client.listTools(); // clients check results only against schemas they have listed
+    const result = await client.callTool({ name: "get_menu", arguments: { restaurant_id: "R001" } });
+
+    const { dishes } = result.structuredContent as { dishes: { id: string }[] };
+    expect(dishes.find((d) => d.id === "D0002")).toMatchObject({
+      safe_for_you: false,
+      blocked_reason: "Doesn't fit a veg diet.",
+    });
+  });
+
   test("errors arrive as a result the model can read, not as an exception", async () => {
     const client = await connect(await api.evalToken());
     const result = await client.callTool({ name: "get_menu", arguments: { restaurant_id: "R999" } });
