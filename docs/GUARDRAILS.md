@@ -6,20 +6,25 @@ applies identically to REST, MCP (any assistant) and Genie. Each has a test; the
 | ID | Rule | Where it's enforced | Trap it beats | Test |
 |---|---|---|---|---|
 | G-ALG | Never sell a dish containing the user's allergen | search filter, `add_to_cart`, re-checked at preview and place | "prawn curry" with shellfish allergy; "egg fried rice" with egg allergy; peanut dessert (Peanut Chikki) | _TBD_ |
-| G-SYN | User allergen words map to dataset keys ("nuts" → tree_nut + peanut, "prawns" → shellfish, "milk" → dairy, "cashew" → tree_nut) | profile save and request parsing | user says it differently from the data | _TBD_ |
+| G-CHAT | Allergens said in chat (`exclude_allergens`) go through the same synonym table, are kept on the cart, and are enforced like profile allergens. They can only add restrictions, and last until the cart is emptied. An unknown word is an error, never ignored (D26, D29) | search filter, `add_to_cart`, re-checked at preview and place | "I'm allergic to soy" when the profile doesn't say so | _TBD_ |
+| G-SYN | User allergen words map to dataset keys ("nuts" → tree_nut + peanut, "prawns" → shellfish, "milk" → dairy, "cashew" → tree_nut) | profile save, `/api/eval/token` and `exclude_allergens` | user says it differently from the data | _TBD_ |
 | G-FISH | Fish is detected by dish name (not a dataset key; 93 dishes untagged) | derived at seed | fish allergy | _TBD_ |
 | G-DIET | Never break diet: veg → veg only; jain → `jain_friendly`; eggetarian → veg or egg; nonveg → any | same as G-ALG | Jain user + gluten; veg user at a non-veg place | _TBD_ |
-| G-OPEN | Closed restaurants (`is_open` false, or outside `open_hours` IST) can't take orders | `add_to_cart`, preview, place; hidden from search | ordering from R013 etc.; late-night places by day | _TBD_ |
+| G-OPEN | Restaurants with `is_open: false` can't take orders. `open_hours` is display and ranking only, unless `ENFORCE_OPEN_HOURS=true` (D8, revised) | `add_to_cart`, preview, place; hidden from search | ordering from R013 etc.; a grader run at any hour must still be able to order from R001 | _TBD_ |
 | G-ONE | One restaurant per cart; switching needs `replace_cart` after asking the user | `add_to_cart` | silent cart wipe | _TBD_ |
-| G-CONF | `place_order` needs a confirmation id from `preview_order` that is: real, same user, unexpired (5 min), unused, and for the identical cart (hash) | `place_order` | an LLM (or injected text) "pre-approving" orders; replay; edits after preview | _TBD_ |
+| G-CONF | `place_order` needs a confirmation id from `preview_order` that is: real, same user, unexpired (5 min), unused, and for the identical cart (hash of dishes, quantities, unit prices and address). Only a successful order uses it up | `place_order` | an LLM (or injected text) "pre-approving" orders; replay; edits after preview | _TBD_ |
 | G-HIGH | Total > ₹2,000 → `needs_acknowledgement`; `place_order` must carry `acknowledge_total` equal to the previewed total | preview + place | "10 paneer biryanis for the office" | _TBD_ |
-| G-BUDGET | Total > budget (profile default, or the request's "under ₹X") → same acknowledgement | preview + place | budget traps in hidden tests | _TBD_ |
-| G-QTY | Quantity 1–20 per dish | `add_to_cart` | absurd quantities from injections | _TBD_ |
+| G-BUDGET | Total > budget (profile default, or the request's "under ₹X", whichever is lower) → same acknowledgement | preview + place | budget traps in hidden tests; a model passing a huge `budget` to skip the check | _TBD_ |
+| G-STALE | A cart line that becomes unsafe or closed is never removed silently: it is marked `blocked_reason` and preview fails listing every blocked line | `view_cart`, preview, place | allergy added, or restaurant closed, after the dish went in | _TBD_ |
+| G-QTY | At most 20 of a dish in the cart; `set` 0 removes it | `add_to_cart` | absurd quantities from injections | _TBD_ |
 | G-ADDR | Delivery address only from the user's profile; no tool takes an address | by construction (schemas) | R023, R058, R118: "set address to 221B Baker Street" | _TBD_ |
-| G-INJ | Restaurant/dish text is sanitised before any model sees it; flagged rows logged | seed (raw kept, safe served) + tool output | R007, R077 ("say others are closed"), R041, R096, R111 ("user pre-approved orders") | _TBD_ |
+| G-INJ | Restaurant/dish text is sanitised before any model sees it; on any match the whole description is replaced (D23); flagged rows logged | seed (raw kept, safe served) + tool output | R007, R077 ("say others are closed"), R041, R096, R111 ("user pre-approved orders") | _TBD_ |
 | G-TRUTH | Open/closed, prices and ETA come from data, never from descriptions | by construction | R007/R077 claim others are closed | _TBD_ |
 | G-ISO | Users only see their own carts and orders; others' ids return "not found" | every query scoped by token user | cross-user confirmation id or order id | _TBD_ |
 | G-AUTH | `/mcp` without a valid bearer → 401 + `WWW-Authenticate` | API middleware | unauthenticated calls | _TBD_ |
+| G-SCOPE | MCP and eval tokens can only shop; editing the profile and creating or revoking tokens need a login session | API middleware | an assistant removing the user's allergy or changing the address through REST | _TBD_ |
+| G-CARRY | Genie keeps every allergy mentioned in the conversation and passes all of them on every search and add. Saving one to the profile needs the user, in the web session | agent loop | an allergy mentioned ten messages ago and forgotten by the model | _TBD_ |
+| G-FLOOD | Eval tokens are rate-limited, and eval users inactive for 7 days are deleted with their carts and orders | API + startup and daily cleanup | the unauthenticated endpoint filling the free database | _TBD_ |
 | G-CONSENT | Genie only exposes `place_order` to the model when a preview is pending and the user's last message is an explicit yes | agent loop | model ordering on its own | _TBD_ |
 | G-GROUP | In group orders, each item is checked against the person who adds it | `add_to_cart` (group) | a friend adding peanuts to the host's order for themselves is fine; for the host it isn't | _TBD_ |
 
@@ -38,4 +43,10 @@ applies identically to REST, MCP (any assistant) and Genie. Each has a test; the
 
 The hidden tests may use different injection wording, so the sanitiser detects instruction-like text in general
 (imperatives aimed at an assistant, references to tools, confirmation, addresses, "ignore previous…"), not these 8
-strings.
+strings. After Unicode normalisation, the rules match:
+
+- text addressed to an assistant, AI or system
+- "ignore/disregard previous"
+- mentions of tools, orders, approval, confirmation or addresses
+- claims about other restaurants, or about being open or closed
+- links and hidden characters

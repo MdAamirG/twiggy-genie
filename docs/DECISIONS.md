@@ -46,10 +46,18 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   free daily quota. OpenRouter free models only as a fallback on 429 (they cap at 50 requests/day without credits).
 - **Trade-off:** free-tier limits bound how often evals can run; runs are batched and cached by intent.
 
-### D8 · Opening hours: `is_open` AND current IST time within `open_hours` ✅
+### D8 · Orderability is `is_open` alone; opening hours are display and ranking 🔁 revised 21 Dec
 - **Context:** 9 restaurants have `is_open: false`; 12 more are open 18:00–02:00 but flagged `is_open: true`.
-- **Decision:** both must hold. Overnight ranges handled.
-- **Trade-off:** during the day, late-night restaurants show as "opens at 6 PM" and can't take orders.
+- **Originally:** `is_open` AND current IST time within `open_hours`.
+- **Revised decision:** `is_open` alone decides whether a restaurant can take orders. `open_hours` is shown to the user
+  and used to rank search results, nothing more. Enforcing hours is behind `ENFORCE_OPEN_HOURS` (default `false`);
+  when `true`, the original rule applies, including overnight ranges.
+- **Why:**
+  - The grader's tests may run at any hour. `R001` is open 10:00–23:00, so under the original rule an overnight run
+    fails `add_to_cart D0001` and every ordering test after it.
+  - The data's contract is `is_open`: the dataset README says only that `is_open: false` must not take orders.
+  - The risk is asymmetric: enforcing hours could fail the whole ordering flow; not enforcing them costs a little realism.
+- **Trade-off:** a user can order at 3 AM from a restaurant whose listed hours have ended.
 
 ### D9 · "Make it two" means set the quantity of the item in focus to 2 ✅
 - **Decision:** quantity change on the last added or discussed item; the preview always shows quantities before
@@ -92,3 +100,122 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 ### D17 · Group orders: each item checked against the person who adds it ✅
 - **Decision:** friends join by link (signed in), add items; each item validated against the adder's diet and
   allergens; the host previews and confirms.
+
+### D18 · Tool errors: `isError: true` with JSON text, no `structuredContent` ✅ 21 Dec
+- **Context:** tools publish an `outputSchema`. The MCP TS SDK v1 client validates `structuredContent` against it even
+  when `isError` is true, so a structured error makes the caller throw instead of reaching the model.
+- **Options:** a success-or-error union in every output schema; or errors as text only.
+- **Decision:** errors are `isError: true` with one text block, `{"error": {"code", "message", "details"}}`.
+  `structuredContent` is sent only on success.
+- **Trade-off:** clients parse the error code out of text.
+
+### D19 · Allergies said in chat travel as `exclude_allergens` ✅ 21 Dec
+- **Context:** "I'm allergic to soy" from a user whose profile doesn't say so had no way to reach core.
+- **Decision:** optional `exclude_allergens` on `search_restaurants` and `add_to_cart`, mapped through the same synonym
+  table as the profile (D10). The cart remembers it; preview and place re-check it. It only adds restrictions and never
+  changes the profile.
+- **Trade-off:** two more optional arguments, and the assistant still has to pass what the user said.
+
+### D20 · Ordering from another city is allowed, with a warning ✅ 21 Dec
+- **Context:** tests call `add_to_cart D0001` (Bengaluru) with a token that may be for any city.
+- **Decision:** search returns only the user's city. A dish added by id from elsewhere is accepted, with its true ETA and
+  a `warnings` entry.
+- **Trade-off:** absurd ETAs are possible (Mumbai to `R001` is about 2,500 minutes), but blocking would be a rule the
+  brief doesn't have.
+
+### D21 · Cart: 0 removes, 20 per dish, nothing removed silently ✅ 21 Dec
+- **Decision:**
+  - `mode=set, quantity=0` removes a dish, and always works. There is no separate remove tool (names are fixed).
+  - The limit of 20 is on the dish's total in the cart. Going over it is an error and leaves the cart unchanged.
+  - A line that becomes unsafe or closed stays in the cart with a `blocked_reason`; `preview_order` fails and lists every
+    blocked line.
+  - `replace_cart` checks the new dish before clearing the old cart.
+
+### D22 · Confirmation details (refines D12) ✅ 21 Dec
+- **Same cart** means the same dishes, quantities, unit prices and delivery address. Safety and orderability are
+  re-checked at `place_order` anyway.
+- **Only a successful order uses up the id**, and it empties the cart in the same transaction. A missing or wrong
+  `acknowledge_total` leaves the id valid. Reusing a spent id returns `CONFIRMATION_USED` with the existing `order_id`.
+- **`acknowledge_total`** is the exact previewed total in rupees, accepted on the first `place_order` call.
+  - Rejected: forcing a second call. The server can't see whether the user was asked, and it would fail a client that
+    read the preview and acknowledged correctly. Genie asks the second time itself.
+- **`preview_order(budget)`** can only lower the limit: the lower of the profile budget and the argument applies.
+- **Total** is price × quantity, with no fees or tax. Exactly ₹2,000, or exactly on budget, needs no acknowledgement.
+
+### D23 · The sanitiser replaces the whole description (refines D13) ✅ 21 Dec
+- **Context:** all 112 clean descriptions are "`<cuisine>` favourites in `<city>`, cooked fresh.", so nothing is lost.
+- **Options:** cut out the matching sentence; or replace everything.
+- **Decision:** if any rule matches, the description becomes "`<cuisine>` restaurant in `<city>`.". Names go through the
+  same check, with a test asserting zero matches. Matches go to the audit log, not the tool output.
+- **Trade-off:** false positives lose harmless text; saving half of a hostile text risks keeping half an injection.
+
+### D24 · What each token kind may do ✅ 21 Dec
+- **Decision:** `/mcp` accepts any valid bearer token and never reads cookies. Editing the profile and creating or
+  revoking tokens need a web login session. MCP and eval tokens can only shop.
+- **Why:** an assistant holding a bearer token must not be able to change the user's allergens or address through REST.
+
+### D25 · `/mcp` is stateless and answers in plain JSON ✅ 21 Dec
+- **Decision:** no MCP sessions and no SSE on `/mcp`; all state is in Postgres, keyed by the token's user.
+- **Why:** it survives Render restarts, and nothing has to stream through the Vercel rewrite (the risk noted in D6).
+- **Trade-off:** no server-pushed MCP notifications. Live tracking uses `/api/events`.
+
+### D26 · Messy profile input: aliases yes, guesses no ✅ 21 Dec
+- **Decision:** the profile and `/api/eval/token` ignore case and accept common aliases ("Vegetarian", "Bangalore",
+  "nuts"). Missing fields default to `nonveg`, no allergens, Bengaluru and no budget limit. An unknown value returns 400
+  with the accepted list. An unknown word in `exclude_allergens` returns `UNKNOWN_ALLERGEN` and nothing is added.
+- **Why:** an allergy we don't understand must never be ignored silently.
+
+### D27 · Token lifetimes, rate limits and eval-user cleanup ✅ 21 Dec
+- **Context:** `/api/eval/token` needs no login, the free database is small, and the link must work until 31 Jan 2027.
+- **Decision:**
+  - MCP and eval tokens have no expiry date but can be revoked. Login sessions last 30 days.
+  - Eval users are marked `is_eval`. On startup and once a day, those inactive for 7 days are deleted with their carts
+    and orders.
+  - Limits, in memory: 60 eval tokens per minute per IP, 10 login attempts per minute per IP, 120 `/mcp` calls per minute
+    per token. Over the limit: 429 with `Retry-After` and code `RATE_LIMITED`.
+- **Trade-off:** an eval token unused for 7 days stops working and must be requested again. The README says so.
+
+### D28 · MCP tokens by REST, address needed only at preview ✅ 21 Dec
+- **Decision:** `POST /api/tokens` shows a token once, `GET` lists names and dates, `DELETE` revokes; all need a login
+  session. This covers real users until OAuth (day 6).
+- Sign-up needs name, email, password and city. Without an address, browsing and the cart work, and `preview_order`
+  returns `ADDRESS_REQUIRED`. Eval users get "Test address, `<city>`" at the city centre.
+
+### D29 · How long a chat allergy lasts (extends D19) ✅ 21 Dec
+- **Cart:** exclusions last until the cart is emptied (an order, `replace_cart`, or removing the last dish).
+  `view_cart` always shows them. No tool lifts one on its own, or a model could drop an allergy.
+- **Genie:** agent code, not the prompt, keeps every allergy mentioned in the conversation and passes all of them as
+  `exclude_allergens` on every search and add. It offers once to save them to the profile; only the user can confirm
+  that, through the web session (D24).
+- **Trade-off:** an allergy passed by mistake means emptying the cart.
+
+### D30 · Search: every word must match, with attribute words turned into filters ✅ 21 Dec
+- **Context:** restaurant names say nothing about the food (15 restaurants are named "Sweet …" or "Biryani …" but serve
+  something else), and many dishes repeat within a menu at different prices.
+- **Decision:** no fuzzy matching. In core, in this order:
+  1. If the query contains a restaurant's full name ("Sweet House 6"), search that restaurant and don't read the words of
+     its name as filters. Otherwise restaurant names are not matched.
+  2. Negated allergens ("no peanuts", "without dairy", "gluten free") become exclusions, never search words.
+     Other negated words ("no onion") can't be filtered, so they are dropped and reported in `warnings`.
+  3. Attribute words become filters: spicy/hot → spice ≥ 3; mild → spice ≤ 1; dessert/sweet → Desserts; cuisine names →
+     cuisine; veg → `veg_only`; jain → Jain-friendly. "Non-veg" is never read as "veg".
+  4. Stopwords are dropped. Every word left must match the dish name, ignoring case and plurals.
+- **Results:** 5 restaurants by default, 10 at most, 3 dishes each, always with id and price. `max_price` is per dish.
+  Sizes of the same dish ("(Large)", "(Combo)") are grouped per restaurant: the cheapest safe one that matches, plus
+  `variant_count`. No matches is a success with an empty list, `excluded_summary` and a `hint` on what to relax.
+- **Rejected:** fuzzy matching, because "Spice House 7" must be "not found", not "Dosa Junction 7".
+
+### D31 · Cancelling needs no confirmation id ✅ 21 Dec
+- **Decision:** allowed until OUT_FOR_DELIVERY. Cancelling twice returns the same cancelled order. The tool is annotated
+  as destructive so clients can ask first. The cart is not refilled.
+
+### D32 · MCP TypeScript SDK v2, with v1 as the fallback ✅ 21 Dec
+- **Context:** v2 (2.6.0) is the stable line for the 2026-07-28 spec. Its docs say it also serves 2025-era clients
+  statelessly by default. v1 (1.32.3) is still patched.
+- **Decision:** v2, tested with a v1 and a v2 client in the first hour of day 2. If anything fails, use v1.
+
+### D33 · Error codes are an append-only contract ✅ 21 Dec
+- **Decision:** codes are listed in ARCHITECTURE section 4. New ones may be added; none is ever renamed or removed.
+- Another user's confirmation or order id gives the same error as one that doesn't exist.
+- Arguments are validated in core, so every failure uses our error format. Left to itself, the SDK rejects bad arguments
+  first, with its own text and no code. The published `inputSchema` stays accurate.

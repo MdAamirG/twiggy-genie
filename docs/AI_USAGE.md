@@ -6,3 +6,4 @@ every line shipped is understood.
 | Date | Tool | What it did | Reviewed / changed by me |
 |---|---|---|---|
 | 21 Dec | Claude (chat) | Reviewed the brief and dataset; proposed stack and design; wrote the initial docs (README, ARCHITECTURE, DECISIONS, GUARDRAILS, DATASET, EVALS, PROGRESS, CLAUDE.md) | Chose the stack, hours rule and "make it two" semantics; reviewed all docs |
+| 21 Dec | Claude Code | Questioned the open details of Milestone 1 (tool errors, cart, confirmation, sanitiser, auth); checked them against the dataset and the MCP SDK source; wrote D18–D33 | Accepted the recommendations; revised D8 so `is_open` alone decides orderability; sent `exclude_allergens` through the synonym table; added eval-user cleanup, Genie's allergy carry-over, attribute-word search and the append-only error codes |

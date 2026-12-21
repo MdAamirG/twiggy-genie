@@ -60,8 +60,9 @@ has and no more.
 
 ```
 users            id, email (unique), password_hash (argon2id), name, phone,
-                 address_text, city, lat, lng, diet (veg|jain|eggetarian|nonveg),
-                 allergens text[] (canonical keys), default_budget int, created_at
+                 address_text null, city, lat, lng, diet (veg|jain|eggetarian|nonveg),
+                 allergens text[] (canonical keys), default_budget int null,
+                 is_eval bool, last_active_at, created_at          (email and password null for eval users)
 auth_tokens      token_hash (sha256, PK), user_id, kind (session|mcp|eval|oauth_access|oauth_refresh),
                  client_id null, expires_at null, created_at, revoked_at null
 oauth_clients    client_id, name, redirect_uris[], created_at                 (dynamic client registration)
@@ -74,7 +75,8 @@ dishes           id 'D0001' (PK), restaurant_id, name, veg_type (veg|egg|nonveg)
                  spice_level 0-5, allergens text[], derived_allergens text[] (e.g. fish by name),
                  price int, prep_minutes int, rating, image_url
 
-carts            id, owner_user_id null, group_id null, restaurant_id null, updated_at
+carts            id, owner_user_id null, group_id null, restaurant_id null,
+                 exclude_allergens text[] (said in chat, canonical keys), updated_at
 cart_items       cart_id, dish_id, qty, added_by_user_id, PK(cart_id, dish_id, added_by_user_id)
 group_orders     id, code (share link), host_user_id, cart_id, status (open|locked|ordered), expires_at
 group_members    group_id, user_id, joined_at
@@ -102,17 +104,31 @@ schemas exported from core and published as JSON Schema (`inputSchema` + `output
 
 | Tool | Input | Output (main fields) | Notes |
 |---|---|---|---|
-| `search_restaurants` | `query?, cuisine?, veg_only?, max_price?, min_rating?, max_eta_min?, spice_min?, spice_max?, limit?` | restaurants with `eta_min`, matching **safe** dishes, `excluded_summary` | Only open restaurants. Unsafe dishes are never returned; `excluded_summary` says how many were dropped and why, so the agent can explain "all contain soy" |
-| `get_menu` | `restaurant_id` | restaurant (`is_open`, `opens_at`), dishes with `safe_for_you`, `blocked_reason`, `eta_min` | Works for closed restaurants (read-only) |
-| `add_to_cart` | `dish_id, quantity=1, mode=add\|set, replace_cart=false` | cart | Rejects unsafe dishes, closed restaurants, other-restaurant carts unless `replace_cart` |
-| `view_cart` | none | cart lines, total | |
-| `preview_order` | `budget?` | `confirmation_id`, `expires_in_s`, lines, total, ETA, address, `needs_acknowledgement`, `acknowledgement_reasons` | Re-validates everything |
-| `place_order` | `confirmation_id, acknowledge_total?` | order with status | See guardrail G-CONF in GUARDRAILS.md |
+| `search_restaurants` | `query?, cuisine?, veg_only?, max_price?, min_rating?, max_eta_min?, spice_min?, spice_max?, exclude_allergens?, limit?` | restaurants with `eta_min`, matching **safe** dishes (sizes grouped, `variant_count`), `excluded_summary`, `hint` when empty | Only restaurants with `is_open: true` in the user's city; those outside their `open_hours` rank lower. Unsafe dishes are never returned; `excluded_summary` says how many were dropped and why, so the agent can explain "all contain soy". Matching rules: D30 |
+| `get_menu` | `restaurant_id` | restaurant (`is_open`, `open_hours`), dishes with `safe_for_you`, `blocked_reason`, `eta_min` | Works for closed restaurants (read-only) |
+| `add_to_cart` | `dish_id, quantity=1, mode=add\|set, replace_cart=false, exclude_allergens?` | cart, `warnings` | Rejects unsafe dishes, closed restaurants, other-restaurant carts unless `replace_cart`. `set` with 0 removes. Another city's dish is accepted with a warning (D20) |
+| `view_cart` | none | cart lines (`blocked_reason` if no longer orderable), exclusions, total | |
+| `preview_order` | `budget?` | `confirmation_id`, `expires_in_s`, lines, total, ETA, address, `needs_acknowledgement`, `acknowledgement_reasons` | Re-validates everything. `budget` can only lower the profile's limit |
+| `place_order` | `confirmation_id, acknowledge_total?` | order with status | See G-CONF in GUARDRAILS.md and D22 |
 | `track_order` | `order_id?` | status, ETA remaining, timeline | Latest order if omitted |
-| `cancel_order` | `order_id` | order | Only before OUT_FOR_DELIVERY |
+| `cancel_order` | `order_id` | order | Only before OUT_FOR_DELIVERY; repeating it is harmless (D31) |
 
-Errors are returned as structured results with a machine code and a sentence the model can relay
-(`{error: {code: "ALLERGEN_BLOCKED", message: "…"}}`), not thrown, so agents recover instead of looping.
+Errors are returned with `isError: true` and one JSON text block holding a machine code and a sentence the model can
+relay (`{"error": {"code": "ALLERGEN_BLOCKED", "message": "…", "details": {…}}}`), so agents recover instead of
+looping. They carry no `structuredContent`: SDK clients would reject it against the tool's output schema (D18).
+REST uses the same body with an HTTP status.
+
+**Error codes.** Append-only: never rename or remove one (D33).
+
+| Area | Codes |
+|---|---|
+| Any call | `VALIDATION_ERROR` (malformed arguments), `RATE_LIMITED` |
+| Lookup | `RESTAURANT_NOT_FOUND`, `DISH_NOT_FOUND`, `ORDER_NOT_FOUND` |
+| Safety | `ALLERGEN_BLOCKED`, `DIET_BLOCKED`, `UNKNOWN_ALLERGEN` |
+| Cart | `RESTAURANT_CLOSED`, `DIFFERENT_RESTAURANT`, `INVALID_QUANTITY`, `CART_EMPTY`, `CART_BLOCKED` |
+| Preview | `ADDRESS_REQUIRED` |
+| Place | `CONFIRMATION_INVALID`, `CONFIRMATION_EXPIRED`, `CONFIRMATION_USED`, `CART_CHANGED`, `ACKNOWLEDGEMENT_REQUIRED` |
+| Cancel | `CANNOT_CANCEL` |
 
 ## 5. Key flows
 
@@ -160,17 +176,23 @@ An SSE endpoint pushes each transition to the chat and the order page.
 
 ### 5.5 Opening hours
 
-A restaurant takes orders only if `is_open` is true **and** the current IST time is inside `open_hours`
-(overnight ranges like 18:00–02:00 handled). Checked at add, preview and place.
+A restaurant takes orders if and only if `is_open` is true (D8, revised). Checked at add, preview and place.
+`open_hours` is shown to the user and used to rank search results; it never blocks an order.
+
+Setting `ENFORCE_OPEN_HOURS=true` (default `false`) also requires the current IST time to be inside `open_hours`,
+with overnight ranges like 18:00–02:00 handled.
 
 ## 6. Security
 
 - Passwords: argon2id. Tokens: 256-bit random, stored as SHA-256, revocable, scoped by kind.
 - Per-user isolation: every query is scoped by the token's user id; ids from another user return "not found".
 - Web auth: httpOnly, Secure, SameSite=Lax session cookie on the web origin (API proxied, so no third-party cookies).
+- Token powers (D24): `/mcp` takes any valid bearer token and never cookies; profile edits and token creation or
+  revocation need a web login session.
 - MCP auth: `Authorization: Bearer`; 401 with `WWW-Authenticate` for missing or invalid tokens. OAuth 2.1
   (PKCE + dynamic client registration) on top, for connectors.
-- Rate limiting per token; request ids in structured logs; CORS restricted to the web origin.
+- Eval users inactive for 7 days are deleted on startup and daily, with their carts and orders (D27).
+- Rate limiting per token and per IP (D27); request ids in structured logs; CORS restricted to the web origin.
 
 ## 7. Deployment
 
