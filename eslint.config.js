@@ -1,8 +1,8 @@
-import { defineConfig } from "eslint/config";
+import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
-export default defineConfig({
-  files: ["**/*.ts"],
+export default defineConfig(globalIgnores(["**/.next/"]), {
+  files: ["**/*.{ts,tsx}"],
   extends: [tseslint.configs.recommendedTypeChecked],
   rules: { "@typescript-eslint/no-unused-vars": ["error", { ignoreRestSiblings: true }] },
   languageOptions: {

@@ -23,6 +23,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      - run: pnpm build
       - name: Start the API as Render does, and run the smoke test
         run: |
           node apps/api/src/server.ts &

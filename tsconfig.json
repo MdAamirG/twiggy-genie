@@ -13,5 +13,6 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["apps", "packages"]
+  "include": ["apps", "packages"],
+  "exclude": ["**/node_modules", "apps/web"]
 }

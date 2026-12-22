@@ -7,7 +7,7 @@
     "node": ">=24.7"
   },
   "scripts": {
-    "dev": "pnpm --filter @twiggy/api dev",
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
     "start": "pnpm --filter @twiggy/api start",
     "db:generate": "pnpm --filter @twiggy/db exec drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env packages/db/src/cli.ts migrate",
@@ -15,7 +15,8 @@
     "test": "vitest run",
     "smoke": "node apps/api/scripts/smoke.ts",
     "lint": "eslint .",
-    "typecheck": "tsc"
+    "typecheck": "tsc && pnpm --filter @twiggy/web typecheck",
+    "build": "pnpm --filter @twiggy/web build"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
