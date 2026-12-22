@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, auditLog, carts, eq, orderItems, orderPreviews, orders, users } from "@twiggy/db";
+import { and, auditLog, carts, type Db, eq, notInArray, orderItems, orderPreviews, orders, users } from "@twiggy/db";
 import { z } from "zod";
 import { cartOutput, describeCart, endedWarning, type Line, linesOf, prepMinutes, requireNoBlockedLines } from "./cart.ts";
 import type { Context } from "./context.ts";
@@ -60,31 +60,35 @@ const cartHash = (lines: Line[], user: User) =>
 export async function previewOrder(ctx: Context, input: unknown): Promise<z.output<typeof previewOrderOutput>> {
   const { db, user, now, confirmTtlSeconds } = ctx;
   const { budget } = parse(previewOrderInput, input);
-  return logRefusal(ctx, "preview_order", async () => {
-    const [lines, eater] = await Promise.all([linesOf(db, user), eaterOf(db, user)]);
-    if (lines.length === 0) throw new AppError("CART_EMPTY", "The cart is empty. Add a dish first.");
-    const cart = describeCart(ctx, lines, eater);
-    requireNoBlockedLines(cart);
-    const address = addressOf(user);
+  return logRefusal(ctx, "preview_order", () =>
+    db.transaction(async (tx) => {
+      // Waits for an order being placed, or this preview of the same cart would escape being voided by it.
+      const cartRow = await lockCart(tx, user);
+      const lines = cartRow ? await linesOf(tx, user) : [];
+      if (lines.length === 0) throw new AppError("CART_EMPTY", "The cart is empty. Add a dish first.");
+      const cart = describeCart(ctx, lines, await eaterOf(tx, user));
+      requireNoBlockedLines(cart);
+      const address = addressOf(user);
 
-    const confirmation_id = newId("cf");
-    const ack_reasons = acknowledgementReasons(cart.total, Math.min(user.default_budget ?? Infinity, budget ?? Infinity));
-    await db.insert(orderPreviews).values({
-      confirmation_id,
-      user_id: user.id,
-      cart_hash: cartHash(lines, user),
-      ack_reasons,
-      expires_at: new Date(now.getTime() + confirmTtlSeconds * 1000),
-    });
-    return previewOrderOutput.parse({
-      ...cart,
-      confirmation_id,
-      expires_in_s: confirmTtlSeconds,
-      address,
-      needs_acknowledgement: ack_reasons.length > 0,
-      acknowledgement_reasons: ack_reasons,
-    });
-  });
+      const confirmation_id = newId("cf");
+      const ack_reasons = acknowledgementReasons(cart.total, Math.min(user.default_budget ?? Infinity, budget ?? Infinity));
+      await tx.insert(orderPreviews).values({
+        confirmation_id,
+        user_id: user.id,
+        cart_hash: cartHash(lines, user),
+        ack_reasons,
+        expires_at: new Date(now.getTime() + confirmTtlSeconds * 1000),
+      });
+      return previewOrderOutput.parse({
+        ...cart,
+        confirmation_id,
+        expires_in_s: confirmTtlSeconds,
+        address,
+        needs_acknowledgement: ack_reasons.length > 0,
+        acknowledgement_reasons: ack_reasons,
+      });
+    }),
+  );
 }
 
 /** Places the previewed order, once. A refusal changes nothing, so the confirmation can be used again (D22). */
@@ -95,7 +99,7 @@ export async function placeOrder(ctx: Context, input: unknown): Promise<z.output
     db.transaction(async (tx) => {
       // Calls at once wait here for each other and for add_to_cart. Everything is read after this, so that a call that
       // waited sees the order the first one placed.
-      const [cartRow] = await tx.select().from(carts).where(eq(carts.user_id, ctx.user.id)).for("update");
+      const cartRow = await lockCart(tx, ctx.user);
       // The profile too: an allergy or address may have been saved while this call waited.
       const [saved] = await tx.select().from(users).where(eq(users.id, ctx.user.id));
       const user = saved!;
@@ -105,7 +109,7 @@ export async function placeOrder(ctx: Context, input: unknown): Promise<z.output
         .from(orderPreviews)
         .where(and(eq(orderPreviews.confirmation_id, confirmation_id), eq(orderPreviews.user_id, user.id)));
       if (!preview) {
-        throw new AppError("CONFIRMATION_INVALID", "There is no such confirmation. Call preview_order to get one.");
+        throw new AppError("CONFIRMATION_INVALID", "There is no such confirmation, or an order placed since has voided it. Preview the order and ask the user again.");
       }
       const [existing] = await tx.select().from(orders).where(eq(orders.confirmation_id, confirmation_id));
       if (existing) {
@@ -152,6 +156,12 @@ export async function placeOrder(ctx: Context, input: unknown): Promise<z.output
       await tx
         .insert(orderItems)
         .values(cart.lines.map(({ dish_id, name, quantity, price }) => ({ order_id: order.id, dish_id, name, quantity, price })));
+      // An older preview must not come back to life if the user adds the same dishes again. Used ones stay, so that they
+      // can still name their order.
+      const used = tx.select({ id: orders.confirmation_id }).from(orders).where(eq(orders.user_id, user.id));
+      await tx
+        .delete(orderPreviews)
+        .where(and(eq(orderPreviews.user_id, user.id), notInArray(orderPreviews.confirmation_id, used)));
       await tx.delete(carts).where(eq(carts.id, cartRow.id)); // takes its lines and exclusions with it
       return placeOrderOutput.parse({
         ...cart,
@@ -164,6 +174,10 @@ export async function placeOrder(ctx: Context, input: unknown): Promise<z.output
     }),
   );
 }
+
+/** Makes other calls that lock this cart wait until the transaction ends. Undefined when the user has no cart. */
+const lockCart = async (tx: Db, user: User) =>
+  (await tx.select().from(carts).where(eq(carts.user_id, user.id)).for("update"))[0];
 
 const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 

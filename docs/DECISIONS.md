@@ -332,6 +332,10 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **The cart row is the lock.** Placing takes the same lock as `add_to_cart` and reads everything after it, the profile included, so of several calls
   at once the first places the order and the rest see it. `orders.confirmation_id` is also unique. As in D41, the tests can't prove
   this, because their database runs one transaction at a time; it has to be checked on the live API.
+- **An order voids the user's other unused previews,** in the same transaction, so their ids return `CONFIRMATION_INVALID`.
+  Without this, adding the same dishes again within 5 minutes would let an old preview place a second order. Used ones are kept,
+  so they still return their `order_id`. `preview_order` takes the cart lock too, so a preview made while an order is being
+  placed can't escape.
 - **Used isn't stored:** a confirmation is used when an order has its id. One fact in one place can't disagree with itself.
 - **"Same address"** covers the text and the map pin, since moving the pin moves the delivery.
 - **The reasons for an acknowledgement are fixed at preview,** because that is what the user agreed to. A budget lowered in the
@@ -339,4 +343,4 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Every refusal goes to the audit log,** except malformed arguments, and changes nothing else.
 - **`CONFIRM_TTL_SECONDS`** sets the lifetime; the server doesn't start with a bad value. The ₹2,000 limit is a constant, and
   `HIGH_VALUE_LIMIT_INR` is gone from `.env.example`: a typo there would have switched the check off silently.
-- **Trade-off:** unused previews stay in the database until their user is deleted. They are small.
+- **Trade-off:** unused previews stay in the database until the user's next order, or until the user is deleted. They are small.

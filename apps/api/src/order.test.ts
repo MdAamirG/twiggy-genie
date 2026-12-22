@@ -178,13 +178,31 @@ describe("G-CONF: only a real, unexpired, unused confirmation for this exact car
     expect((await user.view()).lines).toHaveLength(1);
   });
 
-  test("two confirmations for one cart still place one order", async () => {
-    const user = await shopper();
+  test("placing an order voids the user's other previews, even if the same dishes are added again", async () => {
+    const [user, other] = [await shopper(), await shopper()];
     await user.add(DOSA);
-    const [first, second] = [await user.preview(), await user.preview()];
-    await user.place(second.confirmation_id);
+    await other.add(DOSA);
+    const [first, second, others] = [await user.preview(), await user.preview(), await other.preview()];
+    await user.place(first.confirmation_id);
 
-    expect(await user.refusedPlace(first.confirmation_id)).toMatchObject({ code: "CART_CHANGED" });
+    expect(await user.refusedPlace(second.confirmation_id)).toMatchObject({ code: "CONFIRMATION_INVALID" });
+    await user.add(DOSA);
+    expect(await user.refusedPlace(second.confirmation_id)).toMatchObject({ code: "CONFIRMATION_INVALID" });
+    expect(await ordersOf(user.id)).toHaveLength(1);
+    expect((await other.place(others.confirmation_id)).status).toBe("PLACED");
+  });
+
+  test("a used one still returns its order after a later order is placed", async () => {
+    const user = await shopper();
+    const placeOne = async () => {
+      await user.add(DOSA);
+      const { confirmation_id } = await user.preview();
+      return { confirmation_id, order_id: (await user.place(confirmation_id)).order_id };
+    };
+    const { confirmation_id, order_id } = await placeOne();
+    await placeOne();
+
+    expect(await user.refusedPlace(confirmation_id)).toMatchObject({ code: "CONFIRMATION_USED", details: { order_id } });
   });
 
   test("changing the cart refuses it; changing it back makes it work again", async () => {
