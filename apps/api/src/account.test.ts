@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { DEMO_USERS, ensureDemoUsers } from "@twiggy/core";
 import { authTokens, eq, users } from "@twiggy/db";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import * as web from "../../web/lib/options.ts";
 import { startApi } from "./testing.ts";
 
 const api = await startApi();
@@ -62,6 +63,37 @@ test("sign up, log in, create a token, and shop with it on /mcp", async () => {
 
   const preview = await client.callTool({ name: "preview_order", arguments: {} });
   expect(JSON.stringify(preview.content)).toContain("ADDRESS_REQUIRED");
+});
+
+describe("errors a form can show", () => {
+  const fieldsOf = async (res: Response | Promise<Response>) => {
+    const { code, details } = await errorOf(res);
+    return { code, ...(details as { fields?: Record<string, string[]> }) };
+  };
+
+  test("a sign-up names every field that is wrong, in words a person can use", async () => {
+    const change = { name: " ", email: "asha", password: "short", address: "" };
+    expect(await fieldsOf(signUp(change))).toEqual({
+      code: "VALIDATION_ERROR",
+      fields: {
+        name: ["Can't be empty"],
+        email: ["Enter an email address, such as name@example.com"],
+        password: ["Use at least 8 characters"],
+        address: ["Can't be empty"],
+      },
+    });
+  });
+
+  test("every city and diet the web form offers is accepted as it is", async () => {
+    const choices = [...web.CITIES.map((city) => ({ city })), ...Object.keys(web.DIETS).map((diet) => ({ diet }))];
+    for (const choice of choices) expect(await json(signUp(choice))).toMatchObject(choice);
+  });
+
+  test("text that is too long says how long it may be", async () => {
+    expect(await fieldsOf(signUp({ name: "a".repeat(101), password: "a".repeat(201) }))).toMatchObject({
+      fields: { name: ["Use at most 100 characters"], password: ["Use at most 200 characters"] },
+    });
+  });
 });
 
 describe("sign-up", () => {
@@ -402,6 +434,11 @@ describe("demo users", () => {
       { diet: "nonveg", allergens: [], address: expect.any(String) as string },
     ]);
     expect(new Set(profiles.map((p) => p.city)).size).toBe(3);
+  });
+
+  test("the login page offers the same ones", () => {
+    const logins = (list: { email: string; password: string }[]) => list.map(({ email, password }) => ({ email, password }));
+    expect(logins(web.DEMO_USERS)).toEqual(logins(DEMO_USERS));
   });
 
   test("a restart restores their profiles, but keeps their id, password and tokens", async () => {

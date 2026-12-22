@@ -528,6 +528,8 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 
 ### D56 · Genie's timeouts, errors and quota (details of D35, D52; extends D47) ✅ 22 Dec
 - **Timeouts:** 20 seconds per step, 10 per tool call, 75 per turn. The 8th step has no tools, so a turn always ends with a reply.
+- **A model that sends nothing for 10 seconds is given up on** and the next one takes over. Waiting out the full step would leave the user
+  looking at nothing for 20 seconds (see D61, where one hung for 40).
 - **On a 429 or a model error,** Genie goes straight to the next model, and skips an exhausted one until it recovers.
 - **If every model fails:** "Genie is busy right now. Your cart is safe.", with a Retry button. A retry never repeats a finished cart
   change.
@@ -585,7 +587,8 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **An exhausted model must be skipped for the rest of the turn.** Otherwise every step asks it again first.
 - **Gemini's thought signatures** belong to its own tool calls. The AI SDK replaces missing ones, so another model's calls are accepted,
   with a warning in the log. Saved chats must keep the provider details of each tool call.
-- **Not checked:** a model that fails after part of its reply has already been streamed. Issue 30 has to cover that.
+- **Not checked:** a model that fails after part of its reply has already been streamed. Issue 30 covers it: the user must end up with one
+  complete reply, and a tool call that was cut off never runs.
 - **Trade-off:** free OpenRouter models come and go. The model is a setting, so replacing it needs no code.
 
 ### D62 · How the web app is built and forwards the API (details of D6, D14) ✅ 22 Dec
@@ -604,3 +607,17 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 
   So the forwarding adds less than half a second to a typical piece, and doesn't hold a reply back until it is complete.
 - **Visitors are still limited one by one:** logins with a made-up `X-Forwarded-For` were counted as one visitor and refused after 10.
+
+### D63 · How log in and sign up work in the browser (details of D45, D52) ✅ 22 Dec
+- **The API finds the mistakes, the form shows them.** A validation error now carries `details.fields`, the messages for each field. An
+  unknown allergy and a taken email have codes of their own, and the form knows which field those belong to. The form itself only checks
+  that required fields are filled in and that the email looks like one. Rejected: repeating core's rules in the browser.
+- **Every allergy goes to the API as typed.** The form only splits at commas, so a word we don't know is refused, never dropped.
+- **Diet has no default in the form,** because the API takes a missing one as non-veg.
+- **The address is required in the form,** though the API allows sign-up without one, because a preview needs it.
+- **The chat asks the API who is logged in,** in the browser, and a 401 leads to the login page. Rejected: only checking that the cookie
+  exists, which would let an expired login through.
+- **The cities, diets and demo users are written again in `apps/web`.** Importing core would pull the database into the web app. A test
+  compares the demo users, and signs up with every city and diet offered.
+- **shadcn/ui** components are copied in. Its own package and the animation package it adds were left out, as nothing here needs them.
+- **Trade-off:** the API checks the shape of all fields first and allergies after that, so an unknown allergy may show up on a second try.

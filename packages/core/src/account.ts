@@ -1,6 +1,6 @@
 import { type Db, eq, users } from "@twiggy/db";
 import { z } from "zod";
-import { AppError, parse } from "./errors.ts";
+import { AppError, atMost, parse } from "./errors.ts";
 import { hashPassword, passwordMatches } from "./password.ts";
 import { newUser, profileColumns, profileInput, profileOf } from "./profile.ts";
 import { endSession, issueToken } from "./tokens.ts";
@@ -8,11 +8,11 @@ import { endSession, issueToken } from "./tokens.ts";
 export const SESSION_SECONDS = 30 * 24 * 60 * 60;
 
 const email = z.string().trim().toLowerCase().max(254);
-const password = z.string().max(200);
+const password = z.string().max(200, atMost(200));
 
 export const signUpInput = profileInput.required({ name: true, city: true }).extend({
-  email: email.pipe(z.email()),
-  password: password.min(8),
+  email: email.pipe(z.email("Enter an email address, such as name@example.com")),
+  password: password.min(8, "Use at least 8 characters"),
 });
 
 export const logInInput = z.object({ email, password });

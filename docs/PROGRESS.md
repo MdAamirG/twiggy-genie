@@ -22,6 +22,7 @@ live link.
 ### Day 3 · Wed 23 Dec: Genie
 - [x] Design settled (D35, D49 to D59)
 - [x] Risk checks: streaming through Vercel (D60), switching models mid-turn (D61), Next.js in place of the placeholder (D62)
+- [x] Log in with one-click demo users, and sign up (D63)
 - [ ] Agent loop (AI SDK + MCP client on own `/mcp`), ask-vs-act policy, consent gate on `place_order`
 - [ ] Streaming chat UI with tool-call cards + live cart panel (G1)
 - [ ] Multi-turn edits: make it two, swap for less spicy, change restaurant
@@ -71,3 +72,5 @@ live link.
 - Issue 16, the live check: smoke test on both addresses, a full order with MCP Inspector, and two visitors through Vercel with
   separate login limits. The README explains how to connect a client. An order in the Claude Desktop app passed too.
 - **Milestone 1 is done.** From the Claude Desktop test: every tool now has annotations, and `place_order` gives the real arrival time.
+- Tickets 1 to 4 of Milestone 2: the three risk checks (D60 to D62), and allergies mentioned after the cart is filled.
+- Issue 22: log in with one-click demo users, and sign up in one form.

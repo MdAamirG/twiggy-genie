@@ -36,7 +36,7 @@ Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`. With the API running, `pnpm 
 contract the way a grader would; it defaults to the local server. So far the API has accounts, test tokens and all
 eight MCP tools, from search to tracking and cancelling an order. On the live link an order is delivered in about 15
 minutes, because the simulation runs 3× faster than real time. The same tools are available
-over REST, documented at [`/api/docs`](https://twiggy-genie-web-beta.vercel.app/api/docs). The web app is only a start page so far.
+over REST, documented at [`/api/docs`](https://twiggy-genie-web-beta.vercel.app/api/docs). The web app has log in and sign up so far; Genie comes next.
 
 ## Get a test token (for MCP clients and automated tests)
 

@@ -1,8 +1,14 @@
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
+
 export default function Home() {
   return (
     <main className="mx-auto max-w-xl space-y-4 px-6 py-[20vh]">
       <h1 className="text-4xl font-bold">Twiggy Genie</h1>
       <p>Order food from any AI assistant. Genie, our own, is on its way.</p>
+      <Link className={buttonVariants()} href="/chat">
+        Log in or try a demo user
+      </Link>
       <p>
         Developers can connect an MCP client to <code>/mcp</code> now. See the{" "}
         <a className="underline" href="https://github.com/MdAamirG/twiggy-genie#readme">

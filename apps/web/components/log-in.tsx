@@ -1,0 +1,63 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Form, FormField } from "@/components/form";
+import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
+import { logIn } from "@/lib/api";
+import { DEMO_USERS } from "@/lib/options";
+
+export function DemoUsers() {
+  const router = useRouter();
+  const [chosen, setChosen] = useState<string>();
+  const [error, setError] = useState<string>();
+
+  async function use({ email, password }: (typeof DEMO_USERS)[number]) {
+    if (chosen) return;
+    setChosen(email);
+    setError(undefined);
+    try {
+      await logIn({ email, password });
+      router.replace("/chat");
+    } catch (thrown) {
+      setError((thrown as Error).message);
+      setChosen(undefined);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {DEMO_USERS.map((user) => (
+        <Button
+          key={user.email}
+          variant="outline"
+          className="h-auto w-full flex-col items-start gap-0 py-2.5 text-left whitespace-normal"
+          disabled={chosen !== undefined}
+          focusableWhenDisabled
+          onClick={() => void use(user)}
+        >
+          <span>{chosen === user.email ? "One moment…" : user.name}</span>
+          <span className="text-sm font-normal text-muted-foreground">{user.about}</span>
+        </Button>
+      ))}
+      <FieldError>{error}</FieldError>
+    </div>
+  );
+}
+
+export function LogInForm() {
+  const router = useRouter();
+  return (
+    <Form
+      button="Log in"
+      send={async ({ email = "", password = "" }) => {
+        await logIn({ email, password });
+        router.replace("/chat");
+      }}
+    >
+      <FormField name="email" label="Email" type="email" autoComplete="email" required />
+      <FormField name="password" label="Password" type="password" autoComplete="current-password" required />
+    </Form>
+  );
+}

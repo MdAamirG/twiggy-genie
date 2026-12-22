@@ -57,14 +57,17 @@ export function toAppError(error: unknown): AppError {
 export function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
   const result = schema.safeParse(input);
   if (result.success) return result.data;
-  throw new AppError("VALIDATION_ERROR", z.prettifyError(result.error));
+  // The fields let a form show each mistake where it was made.
+  throw new AppError("VALIDATION_ERROR", z.prettifyError(result.error), { fields: z.flattenError(result.error).fieldErrors });
 }
+
+export const atMost = (max: number) => `Use at most ${max} characters`;
 
 /** Postgres takes no NUL character, not even to compare an id with. */
 const withoutNul = (text: z.ZodString) => text.refine((value) => !value.includes("\0"), "Can't contain a NUL character");
 
 /** Text a person typed. */
-export const typedText = (max: number) => withoutNul(z.string().trim().min(1).max(max));
+export const typedText = (max: number) => withoutNul(z.string().trim().min(1, "Can't be empty").max(max, atMost(max)));
 
 /** An id from the caller, to look up. */
 export const idText = () => withoutNul(z.string());
