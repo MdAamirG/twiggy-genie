@@ -1,43 +1,116 @@
-import { type Db, users } from "@twiggy/db";
+import { type Db, eq, users } from "@twiggy/db";
 import { z } from "zod";
-import { ALLERGEN_WORDS, DIET_WORDS, toAllergens, toDiet } from "./dietary.ts";
-import { parse, unknownValue } from "./errors.ts";
-import { CITY_CENTRES, CITY_WORDS, toCity } from "./places.ts";
+import { DIET_WORDS, toDiet, toExclusions } from "./dietary.ts";
+import { AppError, parse, typedText, unknownValue } from "./errors.ts";
+import { CITY_CENTRES, CITY_WORDS, type City, toCity } from "./places.ts";
+import type { User } from "./tokens.ts";
 
-const profileInput = z.object({
+const budget = z.number().int().positive();
+
+/**
+ * What a user may set about themselves. Strict, because a misspelled "allergens" must be an error: ignoring it would
+ * leave them believing they are protected.
+ */
+export const profileInput = z.strictObject({
+  name: typedText(100).optional(),
+  city: z.string().optional(),
+  address: typedText(500).nullable().optional(),
+  lat: z.number().min(-90).max(90).nullable().optional(),
+  lng: z.number().min(-180).max(180).nullable().optional(),
+  diet: z.string().optional(),
+  allergens: z.array(z.string()).optional(),
+  budget: budget.nullable().optional(),
+});
+
+const profileOutput = z.object({
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  city: z.string(),
+  address: z.string().nullable(),
+  lat: z.number(),
+  lng: z.number(),
+  diet: z.string(),
+  allergens: z.array(z.string()),
+  budget: z.number().nullable(),
+});
+
+/** A profile as any output may show it. The schema drops every other column, such as the password hash. */
+export const profileOf = (user: User) =>
+  profileOutput.parse({ ...user, address: user.address_text, budget: user.default_budget });
+
+/**
+ * The columns for what was given, reading common words but never guessing at an unknown one (D26). Fields left out stay
+ * undefined. `current` is the city the user is in now, if any.
+ */
+export function profileColumns(given: z.output<typeof profileInput>, current?: string) {
+  const diet = given.diet === undefined ? undefined : toDiet(given.diet);
+  if (given.diet !== undefined && !diet) throw unknownValue("diet", given.diet, DIET_WORDS);
+  const city = given.city === undefined ? undefined : toCity(given.city);
+  if (given.city !== undefined && !city) throw unknownValue("city", given.city, CITY_WORDS);
+  return {
+    name: given.name,
+    diet,
+    city,
+    ...pinFor(given, city, current),
+    address_text: given.address,
+    allergens: given.allergens && toExclusions(given.allergens),
+    default_budget: given.budget,
+  };
+}
+
+/** The user's pin, or the centre of their city. A pin in the old city is dropped when they move. */
+function pinFor(
+  { lat, lng }: { lat?: number | null; lng?: number | null },
+  city?: City,
+  current?: string,
+): { lat?: number; lng?: number } {
+  if (typeof lat === "number" && typeof lng === "number") return { lat, lng };
+  if (typeof lat === "number" || typeof lng === "number") {
+    throw new AppError("VALIDATION_ERROR", "A map pin needs both lat and lng.");
+  }
+  const cleared = lat === null || lng === null;
+  const moved = city !== undefined && city !== current;
+  return cleared || moved ? CITY_CENTRES[city ?? (current as City)] : {};
+}
+
+/** Changes only the fields given; null clears the address, the pin or the budget (D45). */
+export async function updateProfile(db: Db, user: User, input: unknown) {
+  const columns = profileColumns(parse(profileInput, input), user.city);
+  if (Object.values(columns).every((value) => value === undefined)) return profileOf(user);
+  const [saved] = await db.update(users).set(columns).where(eq(users.id, user.id)).returning();
+  return profileOf(saved!);
+}
+
+const evalInput = z.object({
   diet: z.string().nullish(),
   allergens: z.array(z.string()).nullish(),
   city: z.string().nullish(),
-  budget: z.number().int().positive().nullish(),
+  budget: budget.nullish(),
 });
 
-/** Accepts common words for each field and gives missing ones a default, but never guesses at an unknown one (D26). */
-function parseProfile(input: unknown) {
-  const given = parse(profileInput, input);
-  const diet = toDiet(given.diet ?? "nonveg");
-  if (!diet) throw unknownValue("diet", given.diet, DIET_WORDS);
-  const city = toCity(given.city ?? "Bengaluru");
-  if (!city) throw unknownValue("city", given.city, CITY_WORDS);
-  const allergens = (given.allergens ?? []).flatMap((word) => {
-    const keys = toAllergens(word);
-    if (keys.length === 0) throw unknownValue("allergen", word, ALLERGEN_WORDS);
-    return keys;
-  });
-  return { diet, city, allergens: [...new Set(allergens)].sort(), default_budget: given.budget };
-}
-
-/** Creates a throwaway user for automated tests (D28) and returns its id. */
+/** Creates a throwaway user for automated tests (D28) and returns its id. Missing fields get a default. */
 export async function createEvalUser(db: Db, now: Date, input: unknown): Promise<string> {
-  const profile = parseProfile(input);
+  const given = parse(evalInput, input);
+  const columns = profileColumns({
+    diet: given.diet ?? "nonveg",
+    city: given.city ?? "Bengaluru",
+    allergens: given.allergens ?? [],
+    budget: given.budget,
+  });
   const [user] = await db
     .insert(users)
-    .values({
-      ...profile,
-      ...CITY_CENTRES[profile.city],
-      address_text: `Test address, ${profile.city}`,
-      is_eval: true,
-      created_at: now,
-    })
+    .values({ ...newUser(columns, now), address_text: `Test address, ${columns.city}`, is_eval: true })
     .returning({ id: users.id });
   return user!.id;
 }
+
+/** A row for a new user, who has a city and may have said nothing else. */
+export const newUser = (columns: ReturnType<typeof profileColumns>, now: Date) => ({
+  ...columns,
+  city: columns.city!,
+  lat: columns.lat!,
+  lng: columns.lng!,
+  diet: columns.diet ?? ("nonveg" as const),
+  allergens: columns.allergens ?? [],
+  created_at: now,
+});

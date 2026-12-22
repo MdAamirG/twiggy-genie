@@ -1,5 +1,5 @@
 import { serve } from "@hono/node-server";
-import { recordInjections } from "@twiggy/core";
+import { ensureDemoUsers, recordInjections } from "@twiggy/core";
 import { openConfiguredDb, seed } from "@twiggy/db";
 import { createApp } from "./app.ts";
 
@@ -18,6 +18,7 @@ const { db, migrate } = await openConfiguredDb();
 await migrate();
 const loaded = await seed(db);
 await recordInjections(db, new Date());
+await ensureDemoUsers(db, new Date());
 console.log(`Database ready in ${Math.round(performance.now() - started)} ms, dataset ${loaded ? "loaded" : "unchanged"}`);
 
 const app = createApp({

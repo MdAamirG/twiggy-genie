@@ -40,7 +40,7 @@ export const toDiet = (text: string): Diet | undefined => keysFor(DIET_WORDS, te
 /** The allergen keys a user's word stands for. Empty means we don't know the word, which must never be ignored (D26). */
 export const toAllergens = (text: string): Allergen[] => keysFor(ALLERGEN_WORDS, text);
 
-/** For an allergy said in a request. A profile reports the same thing as a VALIDATION_ERROR (D26). */
+/** For an allergy we don't know, said in a request or saved in a profile. */
 export const unknownAllergen = (word: string) =>
   unknownValue("allergen", word, ALLERGEN_WORDS, "UNKNOWN_ALLERGEN");
 

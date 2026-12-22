@@ -33,8 +33,8 @@ pnpm dev                          # api on http://localhost:8787; sets up the da
 ```
 
 Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`. With the API running, `pnpm smoke [base-url]` checks its public
-contract the way a grader would; it defaults to the local server. So far the API has test tokens and all eight MCP
-tools, from search to tracking and cancelling an order. On the live link an order is delivered in about 15
+contract the way a grader would; it defaults to the local server. So far the API has accounts, test tokens and all
+eight MCP tools, from search to tracking and cancelling an order. On the live link an order is delivered in about 15
 minutes, because the simulation runs 3× faster than real time. The web app is not built yet.
 
 ## Get a test token (for MCP clients and automated tests)
@@ -51,12 +51,27 @@ as "Vegetarian", "nuts" or "Bangalore". An unknown word returns 400 with the acc
 
 A test token stops working after 7 days without use. Request a new one at any time.
 
+For a token of your own account, or of a [test login](#test-logins), log in and create one. It doesn't expire, and it can only shop:
+
+```bash
+curl -c cookies.txt -X POST $API/api/auth/login -H 'content-type: application/json' \
+  -d '{"email":"veg@example.com","password":"twiggy-veg-demo"}'
+curl -b cookies.txt -X POST $API/api/tokens -H 'content-type: application/json' -d '{"name":"My assistant"}'
+# -> {"id":"...","name":"My assistant","created_at":"...","token":"..."}   the token is shown only this once
+```
+
 Connect with MCP Inspector: `npx @modelcontextprotocol/inspector`, transport *Streamable HTTP*, URL `$API/mcp`,
 header `Authorization: Bearer <token>`. _Claude Desktop / Cursor config: TBD._
 
 ## Test logins
 
-_TBD: seeded demo users (veg + peanut allergy, Jain, non-veg) with passwords._
+| Email | Password | Profile |
+|---|---|---|
+| veg@example.com | `twiggy-veg-demo` | Veg, allergic to peanuts, ₹500 budget, Bengaluru |
+| jain@example.com | `twiggy-jain-demo` | Jain, ₹600 budget, Mumbai |
+| nonveg@example.com | `twiggy-nonveg-demo` | Non-veg, ₹1,000 budget, Delhi |
+
+These accounts are public and shared, so don't put anything personal in them. Their profiles are restored on every restart.
 
 ## Feature status
 

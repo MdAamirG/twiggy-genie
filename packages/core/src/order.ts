@@ -100,8 +100,9 @@ export async function placeOrder(ctx: Context, input: unknown): Promise<z.output
       // Calls at once wait here for each other and for add_to_cart. Everything is read after this, so that a call that
       // waited sees the order the first one placed.
       const cartRow = await lockCart(tx, ctx.user);
-      // The profile too: an allergy or address may have been saved while this call waited.
-      const [saved] = await tx.select().from(users).where(eq(users.id, ctx.user.id));
+      // The profile too: an allergy or address may have been saved while this call waited, and
+      // none can be until the order is placed.
+      const [saved] = await tx.select().from(users).where(eq(users.id, ctx.user.id)).for("share");
       const user = saved!;
 
       const [preview] = await tx

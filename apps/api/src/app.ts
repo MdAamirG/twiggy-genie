@@ -1,5 +1,22 @@
-import { AppError, type Context, createEvalUser, type ErrorCode, issueToken, toAppError, userForToken } from "@twiggy/core";
-import { Hono } from "hono";
+import {
+  AppError,
+  type Context,
+  createEvalUser,
+  createToken,
+  type ErrorCode,
+  issueToken,
+  listTokens,
+  logIn,
+  logOut,
+  profileOf,
+  revokeToken,
+  signUp,
+  toAppError,
+  updateProfile,
+  userForToken,
+} from "@twiggy/core";
+import { type Context as Call, Hono } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { handleMcp } from "./mcp.ts";
 
 const STATUS: Record<ErrorCode, 400 | 401 | 404 | 409 | 500> = {
@@ -23,8 +40,18 @@ const STATUS: Record<ErrorCode, 400 | 401 | 404 | 409 | 500> = {
   ACKNOWLEDGEMENT_REQUIRED: 409,
   ORDER_NOT_FOUND: 404,
   CANNOT_CANCEL: 409,
+  EMAIL_TAKEN: 409,
+  INVALID_CREDENTIALS: 401,
+  TOKEN_NOT_FOUND: 404,
   INTERNAL_ERROR: 500,
 };
+
+const SESSION_COOKIE = "twiggy_session";
+/** Not readable by scripts, not sent by other sites' forms. No domain, because the web app proxies the API (D6). */
+const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: "Lax", path: "/" } as const;
+
+/** Undefined when the body isn't JSON, which core then refuses in our error format. */
+const jsonBody = (c: Call): Promise<unknown> => c.req.json().catch(() => undefined);
 
 type Options = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds" | "simSpeed"> & { now: () => Date };
 
@@ -57,14 +84,49 @@ export function createApp({ now, ...settings }: Options) {
 
   app.post("/api/eval/token", async (c) => {
     // An empty body means every field is missing, so they all get their defaults (D26).
-    const body: unknown = (await c.req.text()) ? await c.req.json().catch(() => undefined) : {};
+    const body: unknown = (await c.req.text()) ? await jsonBody(c) : {};
     const userId = await createEvalUser(db, now(), body);
-    return c.json({ token: await issueToken(db, now(), userId, "eval") });
+    const { token } = await issueToken(db, now(), userId, { kind: "eval" });
+    return c.json({ token });
+  });
+
+  app.post("/api/auth/signup", async (c) => c.json(await signUp(db, now(), await jsonBody(c)), 201));
+
+  app.post("/api/auth/login", async (c) => {
+    const { session, maxAge, profile } = await logIn(db, now(), await jsonBody(c));
+    setCookie(c, SESSION_COOKIE, session, { ...COOKIE_OPTIONS, maxAge });
+    return c.json(profile);
+  });
+
+  app.post("/api/auth/logout", async (c) => {
+    const session = getCookie(c, SESSION_COOKIE);
+    if (session) await logOut(db, session);
+    deleteCookie(c, SESSION_COOKIE, COOKIE_OPTIONS);
+    return c.body(null, 204);
+  });
+
+  /** The logged-in user. Assistants' tokens don't count, wherever they are sent, or one could weaken a profile (D24). */
+  const loggedIn = async (c: Call) => {
+    c.header("Cache-Control", "no-store");
+    const session = getCookie(c, SESSION_COOKIE);
+    const user = session && (await userForToken(db, now(), session, "session"));
+    if (!user) throw new AppError("UNAUTHORIZED", "Log in first. Tokens for assistants can only shop.");
+    return user;
+  };
+
+  app.get("/api/profile", async (c) => c.json(profileOf(await loggedIn(c))));
+  app.put("/api/profile", async (c) => c.json(await updateProfile(db, await loggedIn(c), await jsonBody(c))));
+
+  app.post("/api/tokens", async (c) => c.json(await createToken(db, now(), await loggedIn(c), await jsonBody(c)), 201));
+  app.get("/api/tokens", async (c) => c.json({ tokens: await listTokens(db, await loggedIn(c)) }));
+  app.delete("/api/tokens/:id", async (c) => {
+    await revokeToken(db, await loggedIn(c), c.req.param("id"));
+    return c.body(null, 204);
   });
 
   app.all("/mcp", async (c) => {
     const token = /^Bearer (\S+)$/i.exec(c.req.header("authorization") ?? "")?.[1];
-    const user = token && (await userForToken(db, token));
+    const user = token && (await userForToken(db, now(), token));
     if (!user) {
       c.header("WWW-Authenticate", `Bearer realm="twiggy"${token ? ', error="invalid_token"' : ""}`);
       throw new AppError("UNAUTHORIZED", "Send a valid token in the header: Authorization: Bearer <token>.");

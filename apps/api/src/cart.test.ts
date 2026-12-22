@@ -340,7 +340,7 @@ describe("G-CHAT: allergies said in chat stay on the cart", () => {
   test("the profile isn't changed", async () => {
     const user = await shopper({ allergens: ["soy"] });
     await user.add(DOSA, { exclude_allergens: ["peanut"] });
-    const { id } = (await userForToken(api.db, user.token))!;
+    const { id } = (await userForToken(api.db, api.clock.now, user.token))!;
     const profile = (await api.db.select().from(users)).find((row) => row.id === id);
 
     expect(profile?.allergens).toEqual(["soy"]);
@@ -418,8 +418,8 @@ test.each([
 test("G-ISO: a cart is shared by all of a user's tokens and invisible to anyone else", async () => {
   const [user, stranger] = [await shopper(), await shopper()];
   await user.add(DOSA);
-  const { id } = (await userForToken(api.db, user.token))!;
-  const second = await api.connect["SDK v1 client"](await issueToken(api.db, api.clock.now, id, "eval"));
+  const { id } = (await userForToken(api.db, api.clock.now, user.token))!;
+  const second = await api.connect["SDK v1 client"]((await issueToken(api.db, api.clock.now, id, { kind: "mcp" })).token);
   const seen = (await second.callTool({ name: "view_cart", arguments: {} })).structuredContent as Cart;
 
   expect(quantities(seen)).toEqual([[DOSA, 1]]);
@@ -428,7 +428,7 @@ test("G-ISO: a cart is shared by all of a user's tokens and invisible to anyone 
 
 test("an empty cart leaves nothing behind, after removing the last dish or a refused add", async () => {
   const user = await shopper({ diet: "veg" });
-  const { id } = (await userForToken(api.db, user.token))!;
+  const { id } = (await userForToken(api.db, api.clock.now, user.token))!;
   const rows = async () => (await api.db.select().from(carts)).filter((row) => row.user_id === id).length;
 
   await user.refusal(CHICKEN);
@@ -455,7 +455,7 @@ test("every refused dish is in the audit log, and accepted ones aren't", async (
   await user.refusal(CLOSED);
   await user.refusal(OTHER);
   await user.refusal(DOSA, { quantity: 20 });
-  const { id } = (await userForToken(api.db, user.token))!;
+  const { id } = (await userForToken(api.db, api.clock.now, user.token))!;
   const rows = (await api.db.select().from(auditLog)).filter((row) => row.user_id === id);
 
   expect(rows.map((row) => [row.subject_id, row.reason.split(":")[0]])).toEqual([

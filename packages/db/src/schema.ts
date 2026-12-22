@@ -31,6 +31,10 @@ const untrusted = customType<{ data: Untrusted; driverData: string }>({
 
 export const users = pgTable("users", {
   id: uuid().primaryKey().defaultRandom(),
+  /** Name, email and password are missing for test users, who can't log in. Emails are stored trimmed and lowercase. */
+  name: text(),
+  email: text().unique(),
+  password_hash: text(),
   diet: text({ enum: ["veg", "jain", "eggetarian", "nonveg"] }).notNull(),
   allergens: text().array().notNull(),
   default_budget: integer(),
@@ -44,10 +48,15 @@ export const users = pgTable("users", {
 
 export const authTokens = pgTable("auth_tokens", {
   token_hash: text().primaryKey(),
+  /** What the user sees and revokes by; the hash is never shown. */
+  id: uuid().notNull().unique().defaultRandom(),
+  name: text(),
   user_id: uuid()
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  kind: text({ enum: ["eval"] }).notNull(),
+  /** A session logs in to the web app; the others can only shop (D24). */
+  kind: text({ enum: ["session", "mcp", "eval"] }).notNull(),
+  expires_at: timestamp({ withTimezone: true }),
   created_at: timestamp({ withTimezone: true }).notNull(),
 });
 

@@ -190,4 +190,55 @@ await check("cancel_order cancels it, and cancelling again returns the same orde
 });
 
 await client.close();
+
+// ---- A real account. Each run leaves one behind, because there is no way to delete an account.
+const account = { email: `smoke-${crypto.randomUUID()}@example.com`, password: crypto.randomUUID() };
+const sendJson = (method: string, path: string, body?: object, headers: Record<string, string> = {}) =>
+  send(path, { method, headers: { "content-type": "application/json", ...headers }, body: body && JSON.stringify(body) });
+
+await check("sign-up creates an account", async () => {
+  const res = await sendJson("POST", "/api/auth/signup", { name: "Smoke test", city: "Pune", allergens: ["nuts"], ...account });
+  const body = await res.text();
+  assert.equal(res.status, 201, body);
+  assert.deepEqual((JSON.parse(body) as { allergens: string[] }).allergens, ["peanut", "tree_nut"]);
+});
+
+const cookie = await check("login sets a session cookie that scripts can't read", async () => {
+  const res = await sendJson("POST", "/api/auth/login", account);
+  assert.equal(res.status, 200, await res.text());
+  const [setCookie = ""] = res.headers.getSetCookie();
+  for (const attribute of ["HttpOnly", "Secure", "SameSite=Lax"]) assert.ok(setCookie.includes(attribute), `no ${attribute}`);
+  return setCookie.split(";")[0]!;
+});
+
+const own = await check("the session creates a token for an assistant", async () => {
+  const res = await sendJson("POST", "/api/tokens", { name: "Smoke test" }, { cookie });
+  assert.equal(res.status, 201);
+  return (await res.json()) as { id: string; token: string };
+});
+
+await check("that token works on /mcp", async () => {
+  const assistant = new Client({ name: "twiggy-smoke", version: "1.0.0" });
+  await assistant.connect(
+    new StreamableHTTPClientTransport(url("/mcp"), { requestInit: { headers: { authorization: `Bearer ${own.token}` } } }),
+  );
+  const result = await assistant.callTool({ name: "view_cart", arguments: {} });
+  assert.ok(!result.isError, JSON.stringify(result.content));
+  await assistant.close();
+});
+
+await check("it can't change the profile, and neither can a test token", async () => {
+  for (const bearer of [own.token, token]) {
+    const res = await sendJson("PUT", "/api/profile", { allergens: [] }, { authorization: `Bearer ${bearer}` });
+    assert.equal(res.status, 401);
+  }
+});
+
+await check("a revoked token is refused at once, and logging out ends the session", async () => {
+  assert.equal((await sendJson("DELETE", `/api/tokens/${own.id}`, undefined, { cookie })).status, 204);
+  assert.equal((await sendJson("POST", "/mcp", {}, { authorization: `Bearer ${own.token}` })).status, 401);
+  assert.equal((await sendJson("POST", "/api/auth/logout", undefined, { cookie })).status, 204);
+  assert.equal((await sendJson("GET", "/api/profile", undefined, { cookie })).status, 401);
+});
+
 console.log("All checks passed");

@@ -22,7 +22,10 @@ export type ErrorCode =
   | "CART_CHANGED"
   | "ACKNOWLEDGEMENT_REQUIRED"
   | "ORDER_NOT_FOUND"
-  | "CANNOT_CANCEL";
+  | "CANNOT_CANCEL"
+  | "EMAIL_TAKEN"
+  | "INVALID_CREDENTIALS"
+  | "TOKEN_NOT_FOUND";
 
 /** A failure the caller should see. `message` is written for a model or a user to read. */
 export class AppError extends Error {
@@ -52,6 +55,15 @@ export function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<
   if (result.success) return result.data;
   throw new AppError("VALIDATION_ERROR", z.prettifyError(result.error));
 }
+
+/** Text a person typed. Postgres can't store a NUL character. */
+export const typedText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine((text) => !text.includes("\0"), "Can't contain a NUL character");
 
 /** For a word that isn't in one of our word lists. Lists what is accepted, so the caller can fix it. */
 export function unknownValue(field: string, value: unknown, words: object, code: ErrorCode = "VALIDATION_ERROR") {

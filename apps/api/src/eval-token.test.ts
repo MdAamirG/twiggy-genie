@@ -50,19 +50,22 @@ test.each([
   expect(res.status).toBe(200);
 
   const { token } = (await res.json()) as { token: string };
-  expect(await userForToken(api.db, token)).toMatchObject(expected);
+  expect(await userForToken(api.db, api.clock.now, token)).toMatchObject(expected);
 });
 
 test.each([
   ["diet", { diet: "vegan" }, ["veg", "jain", "eggetarian", "nonveg"]],
   ["allergens", { allergens: ["peanut", "moon dust"] }, ["dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish", "fish"]],
   ["city", { city: "Atlantis" }, ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"]],
-])("an unknown value for %s is refused with the accepted list", async (_field, body, accepted) => {
+])("an unknown value for %s is refused with the accepted list", async (field, body, accepted) => {
   const res = await api.post("/api/eval/token", body);
 
   expect(res.status).toBe(400);
   const { error } = (await res.json()) as { error: { code: string; message: string } };
-  expect(error).toMatchObject({ code: "VALIDATION_ERROR", details: { accepted } });
+  expect(error).toMatchObject({
+    code: field === "allergens" ? "UNKNOWN_ALLERGEN" : "VALIDATION_ERROR",
+    details: { accepted },
+  });
   for (const value of accepted) expect(error.message).toContain(value);
 });
 

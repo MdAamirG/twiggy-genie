@@ -1,10 +1,12 @@
+export { logIn, logOut, signUp } from "./account.ts";
 export { addToCart, addToCartInput, cartOutput, viewCart, viewCartInput } from "./cart.ts";
 export type { Context } from "./context.ts";
+export { DEMO_USERS, ensureDemoUsers } from "./demo.ts";
 export { AppError, type ErrorCode, toAppError } from "./errors.ts";
 export { getMenu, getMenuInput, getMenuOutput } from "./menu.ts";
 export { placeOrder, placeOrderInput, placeOrderOutput, previewOrder, previewOrderInput, previewOrderOutput } from "./order.ts";
-export { createEvalUser } from "./profile.ts";
+export { createEvalUser, profileOf, updateProfile } from "./profile.ts";
 export { recordInjections } from "./sanitiser.ts";
 export { searchInput, searchOutput, searchRestaurants } from "./search.ts";
 export { cancelOrder, cancelOrderInput, trackOrder, trackOrderInput, trackOrderOutput } from "./track.ts";
-export { issueToken, type User, userForToken } from "./tokens.ts";
+export { createToken, issueToken, listTokens, revokeToken, type User, userForToken } from "./tokens.ts";

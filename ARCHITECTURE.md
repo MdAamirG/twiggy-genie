@@ -63,8 +63,8 @@ users            id, email (unique), password_hash (argon2id), name, phone,
                  address_text null, city, lat, lng, diet (veg|jain|eggetarian|nonveg),
                  allergens text[] (canonical keys), default_budget int null,
                  is_eval bool, last_active_at, created_at          (email and password null for eval users)
-auth_tokens      token_hash (sha256, PK), user_id, kind (session|mcp|eval|oauth_access|oauth_refresh),
-                 client_id null, expires_at null, created_at, revoked_at null
+auth_tokens      token_hash (sha256, PK), id (shown to the user), name null, user_id, kind (session|mcp|eval|oauth_access|oauth_refresh),
+                 client_id null, expires_at null, created_at (revoking deletes the row)
 oauth_clients    client_id, name, redirect_uris[], created_at                 (dynamic client registration)
 oauth_codes      code_hash, client_id, user_id, code_challenge, redirect_uri, expires_at, used_at
 
@@ -126,6 +126,7 @@ REST uses the same body with an HTTP status.
 
 | Area | Codes |
 |---|---|
+| `/api/auth/*`, `/api/profile`, `/api/tokens` | `EMAIL_TAKEN`, `INVALID_CREDENTIALS` (HTTP 401), `UNKNOWN_ALLERGEN`, `TOKEN_NOT_FOUND` |
 | Any call | `VALIDATION_ERROR` (malformed arguments), `UNAUTHORIZED` (HTTP 401), `RATE_LIMITED`, `INTERNAL_ERROR` |
 | Lookup | `RESTAURANT_NOT_FOUND`, `DISH_NOT_FOUND`, `ORDER_NOT_FOUND` |
 | Safety | `ALLERGEN_BLOCKED`, `DIET_BLOCKED`, `UNKNOWN_ALLERGEN` |

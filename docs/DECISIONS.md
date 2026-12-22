@@ -164,7 +164,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 ### D26 · Messy profile input: aliases yes, guesses no ✅ 21 Dec
 - **Decision:** the profile and `/api/eval/token` ignore case and accept common aliases ("Vegetarian", "Bangalore",
   "nuts"). Missing fields default to `nonveg`, no allergens, Bengaluru and no budget limit. An unknown value returns 400
-  with the accepted list. An unknown word in `exclude_allergens` returns `UNKNOWN_ALLERGEN` and nothing is added.
+  with the accepted list. An unknown allergy returns `UNKNOWN_ALLERGEN`, in a profile as in `exclude_allergens`, and nothing is saved (D45).
 - **Why:** an allergy we don't understand must never be ignored silently.
 
 ### D27 · Token lifetimes, rate limits and eval-user cleanup ✅ 21 Dec
@@ -365,3 +365,18 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Cancelling** locks the order, so calls at once agree on one time. A cancelled order's timeline keeps the stages it reached and
   ends with CANCELLED, and it has no `eta_minutes_remaining`. A refused cancel goes to the audit log.
 - **The latest order** includes cancelled ones: "where's my food?" should then say it was cancelled.
+
+### D45 · Accounts, profiles and demo users (extends D24, D26, D28) ✅ 22 Dec
+- **Passwords:** argon2id from Node's own `crypto` (needs Node 24.7), at OWASP's minimum of 19 MiB and 2 passes. The cost is
+  written into each hash. Rejected: the `argon2` package, a native dependency for something Node already does.
+- **A failed login says the same thing** for a wrong password and an unknown email, and does the same hashing work for both. Sign-up
+  does tell you that an email is taken: without sending emails there is no other clear way to say it.
+- **A session is a row in `auth_tokens`** with kind `session`, sent only as a cookie. The profile and token routes ask for that kind,
+  so an assistant's token is refused there even when it is put in the cookie. Logging out and revoking delete the row.
+- **`PUT /api/profile` changes only the fields it is given.** Filling in defaults, as the eval endpoint does, would erase an allergy
+  when someone only edits their address. `null` clears the address, pin or budget. Unknown fields are errors in sign-up and here,
+  so a misspelled `allergens` can't be ignored.
+- **The map pin** needs both numbers. Without one it is the centre of the city, and moving to another city drops the old pin.
+- **An unknown allergy is `UNKNOWN_ALLERGEN`** everywhere, `/api/eval/token` included (it was `VALIDATION_ERROR`). Still a 400.
+- **`place_order` locks the profile row** while it checks it, so an allergy can't be saved between the check and the order.
+- **Demo users** are public, so anyone can edit them. Every start restores their profiles; their tokens, carts and orders stay.

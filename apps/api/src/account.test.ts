@@ -1,0 +1,388 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DEMO_USERS, ensureDemoUsers } from "@twiggy/core";
+import { authTokens, eq, users } from "@twiggy/db";
+import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import { startApi } from "./testing.ts";
+
+const api = await startApi();
+afterAll(() => api.stop());
+
+const NOON = new Date("2026-12-22T12:00:00+05:30");
+const DAY = 24 * 60 * 60 * 1000;
+const PASSWORD = "correct horse";
+beforeEach(() => {
+  api.clock.now = NOON;
+});
+
+type Json = Record<string, unknown>;
+const json = async (res: Response | Promise<Response>) => (await (await res).json()) as Json;
+const errorOf = async (res: Response | Promise<Response>) => {
+  const response = await res;
+  const { error } = (await response.json()) as { error: { code: string; message: string; details?: object } };
+  return { status: response.status, ...error };
+};
+
+let count = 0;
+const newEmail = () => `user${++count}@example.com`;
+const signUp = (change: object = {}) =>
+  api.send("POST", "/api/auth/signup", {
+    body: { name: "Asha", email: newEmail(), password: PASSWORD, city: "Bengaluru", ...change },
+  });
+const logIn = (email: string, password = PASSWORD) => api.send("POST", "/api/auth/login", { body: { email, password } });
+const cookieOf = (res: Response) => res.headers.get("set-cookie")!.split(";")[0]!;
+
+/** A signed-up user who has logged in. */
+async function member(change: object = {}) {
+  const email = newEmail();
+  expect((await signUp({ email, ...change })).status).toBe(201);
+  const cookie = cookieOf(await logIn(email));
+  const newToken = async (name = "Claude") =>
+    (await json(api.send("POST", "/api/tokens", { cookie, body: { name } }))) as { id: string; name: string; token: string };
+  return {
+    email,
+    cookie,
+    newToken,
+    profile: () => json(api.send("GET", "/api/profile", { cookie })),
+    save: (body: object) => api.send("PUT", "/api/profile", { cookie, body }),
+    tokens: () => json(api.send("GET", "/api/tokens", { cookie })) as Promise<{ tokens: Json[] }>,
+  };
+}
+const canShop = async (token: string) =>
+  (
+    await api.send("POST", "/mcp", { bearer: token, body: { jsonrpc: "2.0", id: 1, method: "tools/list" } })
+  ).status !== 401;
+
+test("sign up, log in, create a token, and shop with it on /mcp", async () => {
+  const { token } = await (await member()).newToken();
+  const client = await api.connect["SDK v2 client"](token);
+  await client.callTool({ name: "add_to_cart", arguments: { dish_id: "D0001" } });
+  const cart = await client.callTool({ name: "view_cart", arguments: {} });
+  expect(cart.structuredContent).toMatchObject({ lines: [{ dish_id: "D0001" }] });
+
+  const preview = await client.callTool({ name: "preview_order", arguments: {} });
+  expect(JSON.stringify(preview.content)).toContain("ADDRESS_REQUIRED");
+});
+
+describe("sign-up", () => {
+  test("needs only a name, email, password and city, and returns the profile", async () => {
+    const res = await signUp({ email: "  Asha.Rao@Example.COM " });
+
+    expect(res.status).toBe(201);
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(await json(res)).toEqual({
+      name: "Asha",
+      email: "asha.rao@example.com",
+      city: "Bengaluru",
+      address: null,
+      lat: 12.9716,
+      lng: 77.5946,
+      diet: "nonveg",
+      allergens: [],
+      budget: null,
+    });
+  });
+
+  test("takes the rest of the profile too, in common words", async () => {
+    const res = await signUp({ city: "bombay", address: "1 Hill Road", lat: 19.05, lng: 72.83, diet: "Vegetarian", allergens: ["nuts"], budget: 400 });
+
+    expect(await json(res)).toMatchObject({
+      ...{ city: "Mumbai", address: "1 Hill Road", lat: 19.05, lng: 72.83 },
+      ...{ diet: "veg", allergens: ["peanut", "tree_nut"], budget: 400 },
+    });
+  });
+
+  test("an email can be used once, whatever its case, even by two sign-ups at once", async () => {
+    const email = newEmail();
+    const statuses = (await Promise.all([signUp({ email }), signUp({ email: email.toUpperCase() })])).map((res) => res.status);
+    expect(statuses.sort()).toEqual([201, 409]);
+
+    const error = await errorOf(signUp({ email: ` ${email}` }));
+    expect(error).toMatchObject({ status: 409, code: "EMAIL_TAKEN" });
+    expect(error.message).toMatch(/already.*log in/i);
+  });
+
+  test.each([
+    ["no name", { name: undefined }],
+    ["a blank name", { name: "  " }],
+    ["no email", { email: undefined }],
+    ["something that isn't an email", { email: "asha" }],
+    ["no password", { password: undefined }],
+    ["a password of 7 characters", { password: "1234567" }],
+    ["an enormous password", { password: "x".repeat(201) }],
+    ["no city", { city: undefined }],
+    ["an unknown city", { city: "Atlantis" }],
+    ["an unknown diet", { diet: "vegan" }],
+    ["half a map pin", { lat: 12.9 }],
+    ["a map pin off the map", { lat: 91, lng: 77 }],
+    ["an enormous address", { address: "x".repeat(501) }],
+    ["a NUL character", { name: "a\0b" }],
+    ["a misspelled field, which might be an allergy", { allergies: ["peanut"] }],
+  ])("refuses %s", async (_name, change) => {
+    expect(await errorOf(signUp(change))).toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+  });
+
+  test("a password of 8 characters is enough, and is stored only as an argon2id hash", async () => {
+    const email = newEmail();
+    await signUp({ email, password: "12345678" });
+    const [row] = await api.db.select().from(users).where(eq(users.email, email));
+
+    expect(row?.password_hash).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
+    expect(JSON.stringify(row)).not.toContain("12345678");
+    expect((await logIn(email, "12345678")).status).toBe(200);
+  });
+
+  test("the same password gets a different hash for each user", async () => {
+    const emails = [newEmail(), newEmail()];
+    for (const email of emails) await signUp({ email });
+    const hashes = (await api.db.select().from(users)).filter((u) => emails.includes(u.email!)).map((u) => u.password_hash);
+
+    expect(new Set(hashes).size).toBe(2);
+  });
+});
+
+describe("sessions", () => {
+  test("logging in sets a 30-day cookie that scripts and other sites can't use", async () => {
+    const email = newEmail();
+    await signUp({ email });
+    const res = await logIn(` ${email.toUpperCase()} `);
+    const attributes = res.headers.get("set-cookie")!.split("; ").slice(1);
+
+    expect(res.status).toBe(200);
+    expect(attributes.sort()).toEqual(["HttpOnly", "Max-Age=2592000", "Path=/", "SameSite=Lax", "Secure"]);
+    expect(await json(res)).toMatchObject({ email });
+  });
+
+  test("a wrong password and an unknown email get the same answer", async () => {
+    const { email } = await member();
+    const wrong = await errorOf(logIn(email, "wrong password"));
+
+    expect(wrong).toMatchObject({ status: 401, code: "INVALID_CREDENTIALS" });
+    expect(await errorOf(logIn("nobody@example.com"))).toEqual(wrong);
+  });
+
+  test("a session ends after 30 days", async () => {
+    const { cookie } = await member();
+    api.clock.now = new Date(NOON.getTime() + 30 * DAY - 1);
+    expect((await api.send("GET", "/api/profile", { cookie })).status).toBe(200);
+    api.clock.now = new Date(NOON.getTime() + 30 * DAY);
+    expect((await api.send("GET", "/api/profile", { cookie })).status).toBe(401);
+  });
+
+  test("logging out ends that session for good, and no other", async () => {
+    const { email, cookie } = await member();
+    const other = cookieOf(await logIn(email));
+    const res = await api.send("POST", "/api/auth/logout", { cookie });
+
+    expect(res.status).toBe(204);
+    expect(res.headers.get("set-cookie")).toMatch(/=;.*Max-Age=0/);
+    expect((await api.send("GET", "/api/profile", { cookie })).status).toBe(401);
+    expect((await api.send("GET", "/api/profile", { cookie: other })).status).toBe(200);
+    expect((await api.send("POST", "/api/auth/logout")).status).toBe(204);
+  });
+
+  test("only a hash of the session is stored, and answers aren't cached", async () => {
+    const { cookie } = await member();
+    const stored = JSON.stringify(await api.db.select().from(authTokens));
+
+    expect(stored).not.toContain(cookie.split("=")[1]);
+    expect((await api.send("GET", "/api/profile", { cookie })).headers.get("cache-control")).toBe("no-store");
+  });
+});
+
+describe("the profile", () => {
+  test("is saved in common words, and read back", async () => {
+    const user = await member();
+    const saved = await user.save({ diet: "Eggitarian", allergens: ["Prawns", "MILK"], address: " 4 MG Road ", lat: 12.97, lng: 77.6, budget: 350 });
+
+    expect(saved.status).toBe(200);
+    const profile = await json(saved);
+    expect(profile).toMatchObject({
+      ...{ name: "Asha", diet: "eggetarian", allergens: ["dairy", "shellfish"] },
+      ...{ address: "4 MG Road", lat: 12.97, lng: 77.6, budget: 350 },
+    });
+    expect(await user.profile()).toEqual(profile);
+  });
+
+  test("a field left out keeps its value, so that no allergy disappears by accident", async () => {
+    const user = await member({ diet: "jain", allergens: ["peanut"], address: "1 Old Street", budget: 300 });
+    const before = await user.profile();
+    await user.save({ address: "2 New Street" });
+    expect(await user.profile()).toEqual({ ...before, address: "2 New Street" });
+
+    expect((await user.save({})).status).toBe(200);
+    expect(await user.profile()).toEqual({ ...before, address: "2 New Street" });
+  });
+
+  test("null clears the address, pin and budget, and an empty list the allergens", async () => {
+    const user = await member({ allergens: ["peanut"], address: "1 Old Street", lat: 12.9, lng: 77.5, budget: 300 });
+    await user.save({ address: null, lat: null, lng: null, budget: null, allergens: [] });
+
+    expect(await user.profile()).toMatchObject({ address: null, lat: 12.9716, lng: 77.5946, budget: null, allergens: [] });
+  });
+
+  test("moving to another city moves the pin there, unless a new one is given", async () => {
+    const user = await member({ lat: 12.9, lng: 77.5 });
+    await user.save({ city: "Bangalore" });
+    expect(await user.profile()).toMatchObject({ lat: 12.9, lng: 77.5 });
+    await user.save({ city: "Pune" });
+    expect(await user.profile()).toMatchObject({ city: "Pune", lat: 18.5204, lng: 73.8567 });
+    await user.save({ city: "Delhi", lat: 28.6, lng: 77.2 });
+    expect(await user.profile()).toMatchObject({ city: "Delhi", lat: 28.6, lng: 77.2 });
+  });
+
+  test.each([
+    ["an unknown allergy", { allergens: ["peanut", "kiwi"] }, "UNKNOWN_ALLERGEN"],
+    ["null allergens", { allergens: null }, "VALIDATION_ERROR"],
+    ["a null diet", { diet: null }, "VALIDATION_ERROR"],
+    ["an unknown diet", { diet: "vegan" }, "VALIDATION_ERROR"],
+    ["a budget of 0", { budget: 0 }, "VALIDATION_ERROR"],
+    ["half a map pin", { lng: 77 }, "VALIDATION_ERROR"],
+    ["a misspelled field", { alergens: ["peanut"] }, "VALIDATION_ERROR"],
+    ["a new email, which can't be changed here", { email: "new@example.com" }, "VALIDATION_ERROR"],
+  ])("refuses %s, and changes nothing", async (_name, change, code) => {
+    const user = await member({ allergens: ["soy"] });
+    const before = await user.profile();
+
+    expect(await errorOf(user.save({ address: "9 Other Street", ...change }))).toMatchObject({ status: 400, code });
+    expect(await user.profile()).toEqual(before);
+  });
+
+  test("G-ALG: an allergy saved after a preview stops the order", async () => {
+    const user = await member({ address: "1 Hill Road" });
+    const client = await api.connect["SDK v2 client"]((await user.newToken()).token);
+    await client.callTool({ name: "add_to_cart", arguments: { dish_id: "D0003" } });
+    const preview = await client.callTool({ name: "preview_order", arguments: {} });
+    const { confirmation_id } = preview.structuredContent as { confirmation_id: string };
+    await user.save({ allergens: ["wheat"] });
+
+    const placed = await client.callTool({ name: "place_order", arguments: { confirmation_id } });
+    expect(JSON.stringify(placed.content)).toContain("CART_BLOCKED");
+  });
+});
+
+describe("tokens", () => {
+  test("a token is shown once, then only listed by name and date", async () => {
+    const user = await member();
+    const created = await user.newToken("Claude Desktop");
+    const listed = { id: created.id, name: "Claude Desktop", created_at: NOON.toISOString() };
+
+    expect(created).toEqual({ ...listed, token: expect.stringMatching(/^.{40,}$/) as string });
+    expect(await user.tokens()).toEqual({ tokens: [listed] }); // not the session either
+    expect(JSON.stringify(await api.db.select().from(authTokens))).not.toContain(created.token);
+  });
+
+  test("G-AUTH: a revoked token stops working at once, and others keep working", async () => {
+    const user = await member();
+    const [first, second] = [await user.newToken("one"), await user.newToken("two")];
+    expect(await canShop(first.token)).toBe(true);
+    const revoke = () => api.send("DELETE", `/api/tokens/${first.id}`, { cookie: user.cookie });
+
+    expect((await revoke()).status).toBe(204);
+    expect(await canShop(first.token)).toBe(false);
+    expect(await canShop(second.token)).toBe(true);
+    expect((await user.tokens()).tokens.map((t) => t.name)).toEqual(["two"]);
+    expect(await errorOf(revoke())).toMatchObject({ status: 404, code: "TOKEN_NOT_FOUND" });
+  });
+
+  test("a token outlives the session that made it", async () => {
+    const user = await member();
+    const { token } = await user.newToken();
+    await api.send("POST", "/api/auth/logout", { cookie: user.cookie });
+    api.clock.now = new Date(NOON.getTime() + 60 * DAY);
+
+    expect(await canShop(token)).toBe(true);
+  });
+
+  test("G-ISO: another user's token is neither listed nor revocable, like one that doesn't exist", async () => {
+    const [owner, stranger] = [await member(), await member()];
+    const { id, token } = await owner.newToken();
+    const revoke = (which: string) => errorOf(api.send("DELETE", `/api/tokens/${which}`, { cookie: stranger.cookie }));
+
+    expect((await stranger.tokens()).tokens).toEqual([]);
+    expect(await revoke(id)).toMatchObject({ status: 404, code: "TOKEN_NOT_FOUND" });
+    expect(await revoke("nonsense")).toEqual(await revoke(id));
+    expect(await canShop(token)).toBe(true);
+  });
+
+  test.each([{}, { name: "" }, { name: "x".repeat(101) }])("needs a short name: %j", async (body) => {
+    const { cookie } = await member();
+
+    expect(await errorOf(api.send("POST", "/api/tokens", { cookie, body }))).toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+});
+
+describe("G-SCOPE: only a login session can edit the profile or manage tokens", () => {
+  const ROUTES = [
+    ["GET", "/api/profile"],
+    ["PUT", "/api/profile"],
+    ["POST", "/api/tokens"],
+    ["GET", "/api/tokens"],
+    ["DELETE", "/api/tokens/6f1c1f0e-2b8f-4c57-9d3c-0f6f1f1b2a3c"],
+  ] as const;
+
+  test.each(ROUTES)("%s %s", async (method, path) => {
+    const user = await member({ allergens: ["peanut"] });
+    const name = user.cookie.split("=")[0];
+    const session = user.cookie.split("=")[1]!;
+    const { token } = await user.newToken();
+    const evalToken = await api.evalToken();
+    const body = method === "PUT" ? { allergens: [] } : method === "POST" ? { name: "more" } : undefined;
+
+    for (const attempt of [
+      {},
+      { bearer: token },
+      { bearer: evalToken },
+      { bearer: session }, // the session itself counts only as a cookie
+      { cookie: `${name}=${token}` },
+      { cookie: `${name}=${evalToken}` },
+      { cookie: `${name}=made-up` },
+    ]) {
+      expect(await errorOf(api.send(method, path, { ...attempt, body }))).toMatchObject({ status: 401, code: "UNAUTHORIZED" });
+    }
+    expect(await user.profile()).toMatchObject({ allergens: ["peanut"] });
+    expect((await user.tokens()).tokens).toHaveLength(1);
+  });
+
+  test("G-AUTH: /mcp ignores the session cookie", async () => {
+    const { cookie } = await member();
+
+    expect((await api.send("POST", "/mcp", { cookie, body: {} })).status).toBe(401);
+  });
+});
+
+describe("demo users", () => {
+  const demoRows = async () => (await api.db.select().from(users)).filter((u) => DEMO_USERS.some((d) => d.email === u.email));
+
+  test("can log in with what the README says, and have an address in different cities", async () => {
+    await ensureDemoUsers(api.db, NOON);
+    const readme = readFileSync(join(import.meta.dirname, "../../../README.md"), "utf8");
+    const profiles = [];
+    for (const { email, password } of DEMO_USERS) {
+      expect(readme).toContain(`| ${email} | \`${password}\` |`);
+      const res = await logIn(email, password);
+      expect(res.status).toBe(200);
+      profiles.push(await json(res));
+    }
+
+    expect(profiles).toMatchObject([
+      { diet: "veg", allergens: ["peanut"], address: expect.any(String) as string },
+      { diet: "jain", allergens: [], address: expect.any(String) as string },
+      { diet: "nonveg", allergens: [], address: expect.any(String) as string },
+    ]);
+    expect(new Set(profiles.map((p) => p.city)).size).toBe(3);
+  });
+
+  test("a restart restores their profiles, but keeps their id, password and tokens", async () => {
+    await ensureDemoUsers(api.db, NOON);
+    const before = await demoRows();
+    const { email, password } = DEMO_USERS[0]!;
+    const cookie = cookieOf(await logIn(email, password));
+    await api.send("PUT", "/api/profile", { cookie, body: { allergens: [], diet: "nonveg", address: null } });
+    await ensureDemoUsers(api.db, NOON);
+
+    const byEmail = (rows: typeof before) => rows.sort((a, b) => a.email!.localeCompare(b.email!));
+    expect(byEmail(await demoRows())).toEqual(byEmail(before));
+    expect((await api.send("GET", "/api/profile", { cookie })).status).toBe(200);
+  });
+});

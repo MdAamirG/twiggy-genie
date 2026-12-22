@@ -23,6 +23,14 @@ export async function startApi({ enforceOpenHours = false, simSpeed = 1 } = {}) 
       body: typeof body === "string" ? body : JSON.stringify(body),
     });
 
+  /** A browser: `cookie` is what it got from logging in. */
+  const send = (method: string, path: string, { cookie, bearer, body }: { cookie?: string; bearer?: string; body?: unknown } = {}) =>
+    app.request(path, {
+      method,
+      headers: { ...(cookie && { cookie }), ...(bearer && { authorization: `Bearer ${bearer}` }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+
   const evalToken = async (profile: object = {}) => {
     const res = await post("/api/eval/token", {
       diet: "nonveg",
@@ -85,5 +93,5 @@ export async function startApi({ enforceOpenHours = false, simSpeed = 1 } = {}) 
     };
   };
 
-  return { app, db: conn.db, clock, post, evalToken, connect, connectUser, stop: () => conn.close() };
+  return { app, db: conn.db, clock, post, send, evalToken, connect, connectUser, stop: () => conn.close() };
 }

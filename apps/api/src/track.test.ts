@@ -32,7 +32,7 @@ beforeEach(() => {
 async function customer(on = api) {
   const { token, succeed, fail } = await on.connectUser();
   return {
-    id: (await userForToken(on.db, token))!.id,
+    id: (await userForToken(on.db, on.clock.now, token))!.id,
     order: async (dish_id = DOSA) => {
       await succeed("add_to_cart", { dish_id });
       const { confirmation_id } = await succeed<{ confirmation_id: string }>("preview_order");

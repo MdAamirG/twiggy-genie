@@ -21,7 +21,7 @@ type Cart = { lines: { dish_id: string; quantity: number }[]; exclusions: string
 async function shopper(profile: object = {}, on = api) {
   const { token, call, succeed, fail } = await on.connectUser(profile);
   return {
-    id: (await userForToken(on.db, token))!.id,
+    id: (await userForToken(on.db, on.clock.now, token))!.id,
     add: (dish_id: string, args: object = {}) => succeed<Cart>("add_to_cart", { dish_id, ...args }),
     refusedAdd: (dish_id: string, args: object = {}) => fail("add_to_cart", { dish_id, ...args }),
     view: () => succeed<Cart>("view_cart"),

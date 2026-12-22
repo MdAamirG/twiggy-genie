@@ -13,3 +13,4 @@ every line shipped is understood.
 | 21 Dec | Claude Code | Built issues 9 and 10: the cart, and allergies said in chat | _To be filled in by me after review_ |
 | 22 Dec | Claude Code | Built issue 11, tests first: preview and place, with confirmations and acknowledgements | _To be filled in by me after review_ |
 | 22 Dec | Claude Code | Built issue 12, tests first: tracking, cancelling and the order simulator | _To be filled in by me after review_ |
+| 22 Dec | Claude Code | Built issue 13, tests first: accounts, sessions, profiles, tokens and demo users | _To be filled in by me after review_ |
