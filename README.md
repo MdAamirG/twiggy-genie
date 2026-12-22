@@ -13,7 +13,7 @@ Cursor or Twiggy's own chat, **Genie**, and get it right, safely, every time.
 | Genie web app | https://twiggy-genie-web-beta.vercel.app (placeholder page for now) |
 | MCP endpoint | https://twiggy-genie-web-beta.vercel.app/mcp |
 | API directly, without Vercel | https://twiggy-genie-api-2oec.onrender.com (also serves `/mcp`) |
-| API docs (OpenAPI) | _TBD_ `…/docs` |
+| API docs | https://twiggy-genie-web-beta.vercel.app/api/docs |
 
 ## What's inside
 
@@ -24,7 +24,7 @@ Cursor or Twiggy's own chat, **Genie**, and get it right, safely, every time.
 
 ## Quick start (local)
 
-Needs Node 24 and pnpm (`corepack enable`).
+Needs Node 24.7 or later and pnpm (`corepack enable`).
 
 ```bash
 pnpm i
@@ -64,8 +64,38 @@ curl -b cookies.txt -X POST $API/api/tokens -H 'content-type: application/json' 
 # -> {"id":"...","name":"My assistant","created_at":"...","token":"..."}   the token is shown only this once
 ```
 
-Connect with MCP Inspector: `npx @modelcontextprotocol/inspector`, transport *Streamable HTTP*, URL `$API/mcp`,
-header `Authorization: Bearer <token>`. _Claude Desktop / Cursor config: TBD._
+## Connect a client
+
+Every client needs the MCP endpoint and a token, from either of the ways above.
+
+**Claude Desktop:** Settings → Developer → Edit Config, add this, and restart the app. It needs Node on your computer.
+[`mcp-remote`](https://www.npmjs.com/package/mcp-remote) passes the token on, because Twiggy has no OAuth yet.
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://twiggy-genie-web-beta.vercel.app/mcp", "--header", "Authorization:${AUTH_HEADER}"],
+      "env": { "AUTH_HEADER": "Bearer <token>" }
+    }
+  }
+}
+```
+
+**Claude Code:**
+
+```bash
+claude mcp add --transport http twiggy https://twiggy-genie-web-beta.vercel.app/mcp --header "Authorization: Bearer <token>"
+```
+
+**MCP Inspector:** run `npx @modelcontextprotocol/inspector`, then choose *Streamable HTTP*, the URL
+`https://twiggy-genie-web-beta.vercel.app/mcp` and the header `Authorization: Bearer <token>`. Or call a tool from the command line:
+
+```bash
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-web-beta.vercel.app/mcp --transport http \
+  --header "Authorization: Bearer <token>" --method tools/call --tool-name search_restaurants --tool-arg query="dosa under 300"
+```
 
 ## Test logins
 
