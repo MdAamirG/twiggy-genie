@@ -1,12 +1,14 @@
 import type { NextConfig } from "next";
 
-const API = process.env.VERCEL ? "https://twiggy-genie-api-2oec.onrender.com" : "http://localhost:8787";
+/** What vercel.json does on the live site, for local use: the web address also serves the API and the MCP server (D6). */
+const localRewrites = ["/api/:path*", "/mcp", "/health"].map((source) => ({
+  source,
+  destination: `http://localhost:8787${source}`,
+}));
 
-/** The web address also serves the API and the MCP server, so that one link is enough and cookies are first-party (D6). */
 const config: NextConfig = {
   agentRules: false, // or `next dev` writes an AGENTS.md here
-  rewrites: () =>
-    Promise.resolve(["/api/:path*", "/mcp", "/health"].map((source) => ({ source, destination: `${API}${source}` }))),
+  rewrites: () => Promise.resolve(process.env.VERCEL ? [] : localRewrites),
 };
 
 export default config;

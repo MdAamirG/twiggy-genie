@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "installCommand": "corepack pnpm install --frozen-lockfile",
-  "buildCommand": "corepack pnpm build"
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://twiggy-genie-api-2oec.onrender.com/api/:path*" },
+    { "source": "/mcp", "destination": "https://twiggy-genie-api-2oec.onrender.com/mcp" },
+    { "source": "/health", "destination": "https://twiggy-genie-api-2oec.onrender.com/health" }
+  ]
 }
