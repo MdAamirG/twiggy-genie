@@ -79,7 +79,8 @@ export const TOOLS = {
     description:
       "Check the cart and get the exact order to show the user, with a confirmation_id to place it. Show them the dishes, " +
       "quantities, total, address and delivery time, and wait for a clear yes. If needs_acknowledgement is true, also tell " +
-      "them why and ask them to agree to the exact total. Pass budget if the user named a limit for this order.",
+      "them why and ask them to agree to the exact total. Pass budget if the user named a limit for this order, " +
+      "and exclude_allergens if they mentioned an allergy since the last dish was added.",
     input: previewOrderInput,
     output: previewOrderOutput,
     annotations: { readOnlyHint: false, destructiveHint: false },
@@ -98,7 +99,7 @@ export const TOOLS = {
   track_order: {
     description:
       "See where an order is: its status, the minutes left until delivery and when each stage happens. Without an " +
-      "order_id it is the user's latest order. For a clock time, use expected_delivery_at. If there is a simulation_note, tell the user.",
+      "order_id it is the user's latest order. For a clock time, use expected_delivery_at. Their other active orders are in other_active_orders. If there is a simulation_note, tell the user.",
     input: trackOrderInput,
     output: trackOrderOutput,
     annotations: { readOnlyHint: true },
@@ -106,7 +107,7 @@ export const TOOLS = {
   },
   cancel_order: {
     description:
-      "Cancel an order, only when the user asks for it. Works until it is out for delivery. The cart isn't refilled.",
+      "Cancel an order, only when the user asks for it. If they have several active orders, ask which one. Works until it is out for delivery. The cart isn't refilled.",
     input: cancelOrderInput,
     output: trackOrderOutput,
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },

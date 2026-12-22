@@ -1,8 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, auditLog, carts, type Db, eq, notInArray, orderItems, orderPreviews, orders, users } from "@twiggy/db";
 import { z } from "zod";
-import { cartOutput, describeCart, endedWarning, type Line, linesOf, prepMinutes, requireNoBlockedLines } from "./cart.ts";
+import { cartOutput, describeCart, endedWarning, exclude_allergens, keepExclusions, type Line, linesOf, prepMinutes, requireNoBlockedLines } from "./cart.ts";
 import type { Context } from "./context.ts";
+import { toExclusions } from "./dietary.ts";
 import { eaterOf } from "./eater.ts";
 import { AppError, idText, parse } from "./errors.ts";
 import { travelMin } from "./eta.ts";
@@ -18,6 +19,7 @@ export const previewOrderInput = z.object({
     .number()
     .optional()
     .describe("The most the user wants to spend on this order, in rupees. Can only lower the limit in their profile"),
+  exclude_allergens,
 });
 
 export const orderOutput = cartOutput.omit({ exclusions: true }).extend({
@@ -68,7 +70,9 @@ const cartHash = (lines: Line[], user: User) =>
 
 export async function previewOrder(ctx: Context, input: unknown): Promise<z.output<typeof previewOrderOutput>> {
   const { db, user, now, confirmTtlSeconds } = ctx;
-  const { budget } = parse(previewOrderInput, input);
+  const { budget, ...args } = parse(previewOrderInput, input);
+  const said = toExclusions(args.exclude_allergens);
+  if (said.length > 0) await keepExclusions(ctx, said);
   return logRefusal(ctx, "preview_order", () =>
     db.transaction(async (tx) => {
       // Waits for an order being placed, or this preview of the same cart would escape being voided by it.

@@ -479,6 +479,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **It lasts for the conversation** and is applied to every new cart, while an exclusion still ends with its cart (GLOSSARY).
 - **Chat can't take one back.** After "actually, soy is fine", Genie explains that it keeps the allergy for this chat, and that a new
   chat starts without it.
+- **A refused preview keeps the allergy** on the cart, or the next call without it would get the unsafe dish through.
 - **Trade-off:** an allergy understood by mistake stays until the user starts a new chat.
 
 ### D52 · Limits on one Genie turn, and the pages of Milestone 2 ✅ 22 Dec
@@ -556,7 +557,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Decision:** with one active order, Genie cancels it when asked. With more, it asks which one, through `ask_user`, as a missing
   reference. An active order is one that is neither delivered nor cancelled.
 - **`track_order` gets an optional list of the user's other active orders** (id, restaurant and status). Today it shows only the
-  latest, so no assistant can tell that there are several.
+  latest, so no assistant can tell that there are several. The field, `other_active_orders`, is left out when there are none.
 - **Trade-off:** one more field in the tool's result. Nothing is renamed or removed.
 
 ### D60 · Replies stream through Vercel, so the design stays (settles the open question in D6) ✅ 22 Dec

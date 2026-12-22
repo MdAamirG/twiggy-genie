@@ -20,7 +20,7 @@ live link.
 - [x] Deployed: Neon + Render + UptimeRobot; Vercel placeholder with rewrites; check `/mcp` through the rewrite
 
 ### Day 3 · Wed 23 Dec: Genie
-- [x] Design settled (D35, D49 to D57)
+- [x] Design settled (D35, D49 to D59)
 - [x] Risk checks: streaming through Vercel (D60), switching models mid-turn (D61)
 - [ ] Agent loop (AI SDK + MCP client on own `/mcp`), ask-vs-act policy, consent gate on `place_order`
 - [ ] Streaming chat UI with tool-call cards + live cart panel (G1)

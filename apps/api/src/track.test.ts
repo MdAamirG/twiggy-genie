@@ -19,6 +19,7 @@ type Order = {
   expected_delivery_at?: string;
   timeline: { status: string; minute: number; reached: boolean; at?: string }[];
   simulation_note?: string;
+  other_active_orders?: { order_id: string; restaurant: string; status: string }[];
 };
 
 const NOON = new Date("2026-12-22T12:00:00+05:30");
@@ -250,6 +251,38 @@ describe("cancelling", () => {
     expect(await (await customer()).refusedCancel({})).toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
+});
+
+describe("other active orders", () => {
+  const PUNE = "D0559"; // from R023
+
+  test("are listed, newest first, until they are delivered or cancelled", async () => {
+    const user = await customer();
+    const first = await user.order();
+    expect(await user.track()).not.toHaveProperty("other_active_orders");
+
+    api.clock.now = after(5);
+    const second = await user.order(PUNE);
+    api.clock.now = after(6);
+    const third = await user.order();
+
+    expect((await user.track()).other_active_orders).toEqual([
+      { order_id: second, restaurant: "Chaat Point 23", status: "ACCEPTED" },
+      { order_id: first, restaurant: "Chaat Hub 1", status: "PREPARING" },
+    ]);
+    expect((await user.track(first)).other_active_orders?.map((order) => order.order_id)).toEqual([third, second]);
+
+    expect((await user.cancel(second)).other_active_orders?.map((order) => order.order_id)).toEqual([third, first]);
+    api.clock.now = after(40);
+    expect(await user.track(third)).not.toHaveProperty("other_active_orders");
+  });
+
+  test("G-ISO: never include another user's", async () => {
+    await (await customer()).order();
+    const user = await customer();
+    await user.order();
+    expect(await user.track()).not.toHaveProperty("other_active_orders");
+  });
 });
 
 describe("placing and tracking say when the order really arrives", () => {

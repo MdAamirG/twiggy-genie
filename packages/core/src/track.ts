@@ -1,4 +1,4 @@
-import { and, asc, type Db, desc, eq, orderItems, orders, restaurants } from "@twiggy/db";
+import { and, asc, type Db, desc, eq, isNull, ne, orderItems, orders, restaurants } from "@twiggy/db";
 import { z } from "zod";
 import type { Context } from "./context.ts";
 import { AppError, idText, parse } from "./errors.ts";
@@ -31,6 +31,10 @@ export const trackOrderOutput = orderOutput.omit({ eta_min: true, warnings: true
     }),
   ),
   simulation_note,
+  other_active_orders: z
+    .array(z.object({ order_id: z.string(), restaurant: z.string(), status: z.enum(STATUSES) }))
+    .optional()
+    .describe("The user's other orders that are still on their way, newest first. Missing when there are none"),
 });
 
 type Order = typeof orders.$inferSelect;
@@ -110,9 +114,27 @@ const minutesPassed = ({ placed_at }: Order, until: Date, simSpeed: number) =>
 
 const statusOf = (timeline: ReturnType<typeof timelineOf>) => timeline.findLast((stage) => stage.reached)!.status;
 
+/** Neither delivered nor cancelled (D59). */
+async function otherActiveOrders(db: Db, { id, user_id }: Order, clock: Clock) {
+  const rows = await db
+    .select({ order: orders, restaurant: restaurants })
+    .from(orders)
+    .innerJoin(restaurants, eq(restaurants.id, orders.restaurant_id))
+    .where(and(eq(orders.user_id, user_id), ne(orders.id, id), isNull(orders.cancelled_at)))
+    .orderBy(desc(orders.placed_at));
+  return rows
+    .map(({ order, restaurant }) => ({
+      order_id: order.id,
+      restaurant: publicRestaurant(restaurant).name,
+      status: statusOf(timelineOf(order, clock)),
+    }))
+    .filter(({ status }) => status !== "DELIVERED");
+}
+
 async function describeOrder(db: Db, order: Order, clock: Clock): Promise<z.output<typeof trackOrderOutput>> {
   const [restaurant] = await db.select().from(restaurants).where(eq(restaurants.id, order.restaurant_id));
   const items = await db.select().from(orderItems).where(eq(orderItems.order_id, order.id)).orderBy(asc(orderItems.dish_id));
+  const others = await otherActiveOrders(db, order, clock);
   const timeline = timelineOf(order, clock);
   const minutesLeft = Math.ceil(order.prep_minutes + order.travel_minutes - minutesPassed(order, clock.now, clock.simSpeed));
   return trackOrderOutput.parse({
@@ -129,5 +151,6 @@ async function describeOrder(db: Db, order: Order, clock: Clock): Promise<z.outp
     }),
     timeline: timeline.map(({ at, ...stage }) => ({ ...stage, ...(stage.reached && { at: at.toISOString() }) })),
     ...simulationNote(clock.simSpeed),
+    ...(others.length > 0 && { other_active_orders: others }),
   });
 }

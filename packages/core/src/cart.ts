@@ -1,7 +1,7 @@
 import { and, asc, auditLog, cartItems, carts, type Db, dishes, eq, restaurants } from "@twiggy/db";
 import { z } from "zod";
 import type { Context } from "./context.ts";
-import { blockedReason, type Eater, toExclusions } from "./dietary.ts";
+import { type Allergen, blockedReason, type Eater, toExclusions } from "./dietary.ts";
 import { eaterOf } from "./eater.ts";
 import { AppError, idText, parse } from "./errors.ts";
 import { etaMin } from "./eta.ts";
@@ -11,15 +11,17 @@ import type { User } from "./tokens.ts";
 
 const MAX_QUANTITY = 20;
 
+export const exclude_allergens = z
+  .array(z.string())
+  .default([])
+  .describe("Every allergy or ingredient to avoid the user has mentioned, in their words. Applies to the whole cart");
+
 export const addToCartInput = z.object({
   dish_id: idText().describe("Dish id, for example D0001"),
   // The limits are checked below, because going over them has its own error code.
   quantity: z.number().int().default(1).describe(`At most ${MAX_QUANTITY} of a dish in the cart. 0 with mode "set" removes it`),
   mode: z.enum(["add", "set"]).default("add").describe('"add" adds to the quantity in the cart; "set" replaces it'),
-  exclude_allergens: z
-    .array(z.string())
-    .default([])
-    .describe("Every allergy or ingredient to avoid the user has mentioned, in their words. Applies to the whole cart"),
+  exclude_allergens,
   replace_cart: z
     .boolean()
     .default(false)
@@ -124,6 +126,17 @@ export async function addToCart(ctx: Context, input: unknown): Promise<Cart> {
   if (result instanceof AppError) throw result;
   return result;
 }
+
+/** Keeps allergies said in chat on the cart, even an empty one. On its own, so that a refusal that follows can't undo it. */
+export const keepExclusions = ({ db, user, now }: Context, said: Allergen[]) =>
+  db.transaction(async (tx) => {
+    await tx
+      .insert(carts)
+      .values({ user_id: user.id, updated_at: now })
+      .onConflictDoUpdate({ target: carts.user_id, set: { updated_at: now } }); // locks the row
+    const { exclusions } = await eaterOf(tx, user, said);
+    await tx.update(carts).set({ exclude_allergens: [...exclusions] }).where(eq(carts.user_id, user.id));
+  });
 
 export async function viewCart(ctx: Context, input: unknown): Promise<Cart> {
   parse(viewCartInput, input);

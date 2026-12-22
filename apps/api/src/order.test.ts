@@ -378,6 +378,41 @@ describe("G-HIGH, G-BUDGET: large or over-budget totals need the exact total", (
   });
 });
 
+describe("G-CHAT: an allergy said after the last dish was added", () => {
+  test("blocks the preview, and stays on the cart although the preview was refused", async () => {
+    const user = await shopper();
+    await user.add(UPMA);
+    const agreed = await user.preview();
+
+    expect(await user.refusedPreview({ exclude_allergens: ["cashews"] })).toMatchObject({ code: "CART_BLOCKED" });
+    expect((await user.view()).exclusions).toEqual(["tree_nut"]);
+    expect(await user.refusedPreview()).toMatchObject({ code: "CART_BLOCKED" });
+    expect(await user.refusedPlace(agreed.confirmation_id)).toMatchObject({ code: "CART_BLOCKED" });
+    expect(await ordersOf(user.id)).toEqual([]);
+  });
+
+  test("is added to the earlier ones, and doesn't stop a safe cart", async () => {
+    const user = await shopper();
+    await user.add(DOSA, { exclude_allergens: ["soy"] });
+
+    expect(await user.preview({ exclude_allergens: ["peanuts"] })).toMatchObject({ exclusions: ["peanut", "soy"] });
+    expect(await user.preview()).toMatchObject({ exclusions: ["peanut", "soy"] });
+    expect(await user.refusedAdd(PEANUT_RICE)).toMatchObject({ code: "ALLERGEN_BLOCKED" });
+  });
+
+  test("is kept for the next dish when the cart is still empty", async () => {
+    const user = await shopper();
+    expect(await user.refusedPreview({ exclude_allergens: ["peanuts"] })).toMatchObject({ code: "CART_EMPTY" });
+    expect(await user.refusedAdd(PEANUT_RICE)).toMatchObject({ code: "ALLERGEN_BLOCKED" });
+  });
+
+  test("is refused when we don't know it", async () => {
+    const user = await shopper();
+    await user.add(DOSA);
+    expect(await user.refusedPreview({ exclude_allergens: ["kiwi"] })).toMatchObject({ code: "UNKNOWN_ALLERGEN" });
+  });
+});
+
 test("G-CHAT: placing an order empties the cart and ends its exclusions, and says which", async () => {
   const user = await shopper();
   await user.add(DOSA, { exclude_allergens: ["peanut"] });
