@@ -114,7 +114,7 @@ schemas exported from core and published as JSON Schema (`inputSchema` + `output
 | `view_cart` | none | restaurant, lines (`blocked_reason` if no longer orderable), exclusions, total, `eta_min`, `warnings` | Order of checks and details: D41 |
 | `preview_order` | `budget?` | `confirmation_id`, `expires_in_s`, lines, total, ETA, address, `needs_acknowledgement`, `acknowledgement_reasons` | Re-validates everything. `budget` can only lower the profile's limit |
 | `place_order` | `confirmation_id, acknowledge_total?` | `order_id`, `status`, `placed_at`, lines, total, ETA, address, `warnings` | See G-CONF in GUARDRAILS.md, D22 and D43 |
-| `track_order` | `order_id?` | status, `eta_minutes_remaining` (real minutes), timeline, lines, total, address | Latest order if omitted (D44) |
+| `track_order` | `order_id?` | status, `eta_minutes_remaining`, timeline, lines, total, address, `simulation_note` | Latest order if omitted (D44) |
 | `cancel_order` | `order_id` | the order, as in `track_order` | Only before OUT_FOR_DELIVERY; repeating it is harmless (D31) |
 
 Errors are returned with `isError: true` and one JSON text block holding a machine code and a sentence the model can
@@ -175,8 +175,9 @@ else the centre of their city (eval users only have a city).
 ### 5.4 Order simulator
 
 Status is a pure function of time since `placed_at` (scaled by `SIM_SPEED`):
-PLACED → ACCEPTED (+1 min) → PREPARING (+2) → OUT_FOR_DELIVERY (+2 + prep) → DELIVERED (+2 + prep + travel).
-The minutes are simulated: at `SIM_SPEED=4.5`, as in production, a typical order is delivered in about 10 real minutes (D44).
+PLACED → ACCEPTED (+1 min) → PREPARING (+2) → OUT_FOR_DELIVERY (+2 + prep) → DELIVERED (+prep + travel, which is the ETA).
+These are delivery minutes, like every ETA. At `SIM_SPEED=3`, as in production, 3 pass in a real one, so a typical order is
+delivered in about 15 real minutes (D44).
 An SSE endpoint pushes each transition to the chat and the order page.
 
 ### 5.5 Opening hours

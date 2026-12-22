@@ -349,12 +349,17 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Trade-off:** unused previews stay in the database until the user's next order, or until the user is deleted. They are small.
 
 ### D44 · Tracking, cancelling and the simulator's speed (extends D11, D31) ✅ 22 Dec
-- **`SIM_SPEED=4.5` in production** (set in Render; the default is 1). The median dish takes 45 simulated minutes from PLACED to
-  DELIVERED, so a typical order takes about 10 real minutes, and most take 7 to 13. A grader can watch the full lifecycle.
-  The time to cancel shrinks too: `D0001` goes out for delivery after 12 simulated minutes, which is 2 min 40 s.
-- **`eta_minutes_remaining` and the timeline are in real time,** because they answer "when is it here?". They are rounded up.
-- **`eta_min` stays in simulated minutes** in search, menus, cart, preview and the placed order. It is compared with requests like
-  "in 30 minutes" and must follow the dataset. Trade-off: a dish shown as 40 minutes arrives in about 9.
+- **Every time a tool gives is in delivery minutes,** the dataset's scale: `eta_min`, `eta_minutes_remaining` and each stage's
+  `minute`. So a preview that says 40 is followed by a track that says 40 and counts down.
+  - Rejected: real minutes in `track_order`. It would say 14 right after the preview said 40.
+- **`SIM_SPEED` is how many delivery minutes pass in a real one.** When it isn't 1, `track_order` and `cancel_order` add a
+  `simulation_note` saying how much faster orders move, so nobody wonders why 40 minutes took 13. The one real time shown is
+  `at`, when a stage happened; a stage still to come has none.
+- **`SIM_SPEED=3` in production** (set in Render; the default is 1). A typical order takes about 15 real minutes (the median
+  dish 14, most 10 to 19), so a grader can watch the full lifecycle. `D0001` can be cancelled for 4 real minutes.
+  - Rejected: 4.5, about 10 minutes per order. It left only 2 min 40 s to cancel.
+- **DELIVERED is at prep + travel, exactly the ETA.** Accepting the order and starting to cook takes 2 minutes, which come out
+  of the 5-minute handover. Before, they were added on top, and every order arrived 2 minutes later than shown.
 - **The status is always worked out, never stored.** Only `placed_at` and `cancelled_at` are. So changing `SIM_SPEED` also moves
   the stages of every existing order, past ones included.
 - **Cancelling** locks the order, so calls at once agree on one time. A cancelled order's timeline keeps the stages it reached and

@@ -10,7 +10,7 @@ export type Context = {
   enforceOpenHours: boolean;
   /** How long a confirmation from `preview_order` can be used. */
   confirmTtlSeconds: number;
-  /** How many simulated minutes pass in a real one (D44). */
+  /** How many delivery minutes pass in a real one (D44). */
   simSpeed: number;
   /** Where the call came from, for the audit log. */
   source: typeof auditLog.$inferSelect.source;

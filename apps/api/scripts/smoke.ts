@@ -133,13 +133,13 @@ await check("an allergy said with one dish is enforced for the next", async () =
   assert.equal(dish?.safe_for_you, false, "get_menu must agree with add_to_cart");
 });
 
-const confirmation = await check("preview_order shows the exact order and gives a confirmation", async () => {
+const { confirmation, eta } = await check("preview_order shows the exact order and gives a confirmation", async () => {
   const result = await client.callTool({ name: "preview_order", arguments: {} });
   assert.ok(!result.isError, JSON.stringify(result.content));
-  const preview = result.structuredContent as { confirmation_id: string; total: number; address: string };
+  const preview = result.structuredContent as { confirmation_id: string; total: number; address: string; eta_min: number };
   assert.equal(preview.total, 343);
   assert.equal(preview.address, "Test address, Bengaluru");
-  return preview.confirmation_id;
+  return { confirmation: preview.confirmation_id, eta: preview.eta_min };
 });
 
 await check("place_order without that confirmation fails", async () => {
@@ -164,16 +164,17 @@ await check("the same confirmation can't place a second order", async () => {
   assert.match(JSON.stringify(again.content), /CONFIRMATION_USED/);
 });
 
-type Tracked = { order_id: string; status: string; eta_minutes_remaining?: number; timeline: { status: string }[] };
+type Tracked = { order_id: string; status: string; eta_minutes_remaining: number; timeline: { status: string }[]; simulation_note?: string };
 
-await check("track_order finds it as the latest order, with a timeline", async () => {
+await check("track_order finds it as the latest order, with a timeline and the time the preview showed", async () => {
   const result = await client.callTool({ name: "track_order", arguments: {} });
   assert.ok(!result.isError, JSON.stringify(result.content));
   const order = result.structuredContent as Tracked;
   assert.equal(order.order_id, orderId);
   assert.match(order.status, /^(PLACED|ACCEPTED|PREPARING)$/); // moments after placing, at any sensible SIM_SPEED
-  assert.ok(order.eta_minutes_remaining! > 0);
-  console.log(`      delivery in ${order.eta_minutes_remaining} real minutes`);
+  const left = order.eta_minutes_remaining;
+  assert.ok(left <= eta && left >= eta - 5, `preview said ${eta} minutes, tracking says ${left}`); // a slow network costs a few
+  console.log(`      ${left} minutes left, preview said ${eta}. ${order.simulation_note ?? "Real time."}`);
   assert.deepEqual(
     order.timeline.map((stage) => stage.status),
     ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"],

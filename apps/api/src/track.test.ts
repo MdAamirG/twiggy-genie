@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { startApi } from "./testing.ts";
 
 const api = await startApi();
-const fast = await startApi({ simSpeed: 4 });
+const fast = await startApi({ simSpeed: 3 });
 afterAll(() => Promise.all([api.stop(), fast.stop()]));
 
 type Order = {
@@ -15,12 +15,13 @@ type Order = {
   total: number;
   address: string;
   eta_minutes_remaining?: number;
-  timeline: { status: string; at: string; reached: boolean }[];
+  timeline: { status: string; minute: number; reached: boolean; at?: string }[];
+  simulation_note?: string;
 };
 
 const NOON = new Date("2026-12-22T12:00:00+05:30");
 const after = (minutes: number) => new Date(NOON.getTime() + minutes * 60_000);
-const DOSA = "D0001"; // from R001: 10 minutes to cook and 30 to deliver, to the centre of Bengaluru
+const DOSA = "D0001"; // from R001, shown as 40 minutes: 10 to cook and 30 to hand over and ride
 
 beforeEach(() => {
   api.clock.now = NOON;
@@ -35,6 +36,10 @@ async function customer(on = api) {
       await succeed("add_to_cart", { dish_id });
       const { confirmation_id } = await succeed<{ confirmation_id: string }>("preview_order");
       return (await succeed<{ order_id: string }>("place_order", { confirmation_id })).order_id;
+    },
+    previewEta: async (dish_id: string) => {
+      await succeed("add_to_cart", { dish_id });
+      return (await succeed<{ eta_min: number }>("preview_order")).eta_min;
     },
     cart: () => succeed<{ lines: object[] }>("view_cart"),
     track: (order_id?: string) => succeed<Order>("track_order", { order_id }),
@@ -57,25 +62,25 @@ describe("tracking", () => {
       lines: [{ dish_id: DOSA, name: "Mysore Masala Dosa", quantity: 1, price: 343, line_total: 343 }],
       total: 343,
       address: "Test address, Bengaluru",
-      eta_minutes_remaining: 42,
+      eta_minutes_remaining: 40,
       timeline: [
-        { status: "PLACED", at: after(0).toISOString(), reached: true },
-        { status: "ACCEPTED", at: after(1).toISOString(), reached: false },
-        { status: "PREPARING", at: after(2).toISOString(), reached: false },
-        { status: "OUT_FOR_DELIVERY", at: after(12).toISOString(), reached: false },
-        { status: "DELIVERED", at: after(42).toISOString(), reached: false },
+        { status: "PLACED", minute: 0, reached: true, at: NOON.toISOString() },
+        { status: "ACCEPTED", minute: 1, reached: false },
+        { status: "PREPARING", minute: 2, reached: false },
+        { status: "OUT_FOR_DELIVERY", minute: 12, reached: false },
+        { status: "DELIVERED", minute: 40, reached: false },
       ],
     });
   });
 
   test.each([
-    [0.99, "PLACED", 42],
-    [1, "ACCEPTED", 41],
-    [2, "PREPARING", 40],
-    [11.99, "PREPARING", 31],
-    [12, "OUT_FOR_DELIVERY", 30],
-    [41.99, "OUT_FOR_DELIVERY", 1],
-    [42, "DELIVERED", 0],
+    [0.99, "PLACED", 40],
+    [1, "ACCEPTED", 39],
+    [2, "PREPARING", 38],
+    [11.99, "PREPARING", 29],
+    [12, "OUT_FOR_DELIVERY", 28],
+    [39.99, "OUT_FOR_DELIVERY", 1],
+    [40, "DELIVERED", 0],
     [60 * 24, "DELIVERED", 0],
   ])("%d minutes in, it is %s with %d minutes left", async (minutes, status, left) => {
     const user = await customer();
@@ -87,17 +92,31 @@ describe("tracking", () => {
     expect(order.timeline.filter((stage) => stage.reached).at(-1)?.status).toBe(status);
   });
 
-  test("at SIM_SPEED 4 every stage comes four times sooner, and the minutes left are real ones", async () => {
+  test.each([DOSA, "D0002", "D0025"])("%s: the minutes left at placement are those the preview showed, at any speed", async (dish) => {
+    for (const on of [api, fast]) {
+      const eta = await (await customer(on)).previewEta(dish);
+      const user = await customer(on);
+      const order_id = await user.order(dish);
+
+      expect((await user.track(order_id)).eta_minutes_remaining).toBe(eta);
+    }
+  });
+
+  test("at SIM_SPEED 3 the same minutes pass three times sooner, and a note says so", async () => {
     const user = await customer(fast);
     const order_id = await user.order();
-    const order = await user.track(order_id);
-    expect(order.eta_minutes_remaining).toBe(11); // 42 / 4 = 10.5
-    expect(order.timeline.map((stage) => stage.at)).toEqual([0, 0.25, 0.5, 3, 10.5].map((m) => after(m).toISOString()));
+    const placed = await user.track(order_id);
+    expect(placed.eta_minutes_remaining).toBe(40);
+    expect(placed.timeline.map((stage) => stage.minute)).toEqual([0, 1, 2, 12, 40]);
+    expect(placed.simulation_note).toContain("3× faster than real time");
 
-    fast.clock.now = after(3);
-    expect(await user.track(order_id)).toMatchObject({ status: "OUT_FOR_DELIVERY", eta_minutes_remaining: 8 });
-    fast.clock.now = after(10.5);
-    expect(await user.track(order_id)).toMatchObject({ status: "DELIVERED", eta_minutes_remaining: 0 });
+    fast.clock.now = after(4);
+    expect(await user.track(order_id)).toMatchObject({ status: "OUT_FOR_DELIVERY", eta_minutes_remaining: 28 });
+    fast.clock.now = after(13.5);
+    const delivered = await user.track(order_id);
+    expect(delivered).toMatchObject({ status: "DELIVERED", eta_minutes_remaining: 0 });
+    // `at` is the real time a stage happened
+    expect(delivered.timeline.map((stage) => stage.at)).toEqual([0, 1 / 3, 2 / 3, 4, 40 / 3].map((m) => after(m).toISOString()));
   });
 
   test("without an id it is the latest order", async () => {
@@ -115,7 +134,7 @@ describe("tracking", () => {
     const order_id = await user.order();
     await api.db.update(users).set({ address_text: "Somewhere else", lat: 0 }).where(eq(users.id, user.id));
 
-    expect(await user.track(order_id)).toMatchObject({ address: "Test address, Bengaluru", eta_minutes_remaining: 42 });
+    expect(await user.track(order_id)).toMatchObject({ address: "Test address, Bengaluru", eta_minutes_remaining: 40 });
   });
 });
 
@@ -141,7 +160,12 @@ describe("cancelling", () => {
     expect(cancelled.status).toBe("CANCELLED");
     expect(cancelled).not.toHaveProperty("eta_minutes_remaining");
     expect(cancelled.timeline.every((stage) => stage.reached)).toBe(true);
-    expect(cancelled.timeline.at(-1)).toEqual({ status: "CANCELLED", at: after(minutes).toISOString(), reached: true });
+    expect(cancelled.timeline.at(-1)).toEqual({
+      status: "CANCELLED",
+      minute: Math.floor(minutes),
+      reached: true,
+      at: after(minutes).toISOString(),
+    });
     api.clock.now = after(600);
     expect(await user.track()).toEqual(cancelled);
   });
@@ -161,7 +185,7 @@ describe("cancelling", () => {
 
   test.each([
     [12, "OUT_FOR_DELIVERY"],
-    [42, "DELIVERED"],
+    [40, "DELIVERED"],
   ])("%d minutes in it is too late, and the order goes on", async (minutes, status) => {
     const user = await customer();
     const order_id = await user.order();
@@ -176,9 +200,11 @@ describe("cancelling", () => {
   test("SIM_SPEED moves the last moment to cancel", async () => {
     const user = await customer(fast);
     const order_id = await user.order();
-    fast.clock.now = after(3);
-
+    fast.clock.now = after(4);
     expect(await user.refusedCancel({ order_id })).toMatchObject({ code: "CANNOT_CANCEL" });
+
+    fast.clock.now = after(3.99);
+    expect((await user.cancel(order_id)).timeline.at(-1)).toMatchObject({ status: "CANCELLED", minute: 11 });
   });
 
   test("twice returns the same cancelled order, however late the second call is", async () => {

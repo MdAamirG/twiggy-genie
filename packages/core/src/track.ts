@@ -19,14 +19,16 @@ export const trackOrderOutput = orderOutput.omit({ eta_min: true, warnings: true
   order_id: z.string(),
   status: z.enum(STATUSES),
   placed_at: z.string().describe("ISO 8601, UTC"),
-  eta_minutes_remaining: z.number().optional().describe("Real minutes until delivery. Missing when the order is cancelled"),
+  eta_minutes_remaining: z.number().optional().describe("Minutes until delivery, counting down from the preview's eta_min. Missing when the order is cancelled"),
   timeline: z.array(
     z.object({
       status: z.enum(STATUSES),
-      at: z.string().describe("ISO 8601, UTC. An estimate until the stage is reached"),
+      minute: z.number().describe("Minutes after placing, on the same scale as eta_minutes_remaining"),
       reached: z.boolean(),
+      at: z.string().optional().describe("When it really happened, ISO 8601, UTC. Missing until it is reached"),
     }),
   ),
+  simulation_note: z.string().optional().describe("Present when orders move faster than real time. Tell the user"),
 });
 
 type Order = typeof orders.$inferSelect;
@@ -71,24 +73,37 @@ export async function cancelOrder(ctx: Context, input: unknown): Promise<z.outpu
 
 const notFound = (orderId: string) => new AppError("ORDER_NOT_FOUND", `There is no order with id ${orderId}.`);
 
-/** Every stage and its real time. Worked out from the order each time, so that a restart can't stall it (D11). */
+/**
+ * Every stage, in the same delivery minutes as the ETA. `simSpeed` of them pass in a real one. Worked out from the order
+ * each time, so that a restart can't stall it (D11).
+ */
 function timelineOf(order: Order, { now, simSpeed }: Clock) {
   const { placed_at, prep_minutes, travel_minutes, cancelled_at } = order;
-  const until = cancelled_at ?? now;
-  const stage = (status: (typeof STATUSES)[number], simulatedMinutes: number) => {
-    const at = new Date(placed_at.getTime() + (simulatedMinutes * 60_000) / simSpeed);
-    return { status, at, reached: at <= until };
-  };
+  const passed = minutesPassed(order, cancelled_at ?? now, simSpeed);
+  const stage = (status: (typeof STATUSES)[number], minute: number) => ({
+    status,
+    minute,
+    reached: minute <= passed,
+    at: new Date(placed_at.getTime() + (minute * 60_000) / simSpeed),
+  });
   const stages = [
-    { status: "PLACED" as const, at: placed_at, reached: true }, // even if this server's clock is slightly behind
+    stage("PLACED", 0),
     stage("ACCEPTED", 1),
     stage("PREPARING", 2),
+    // The 2 minutes before cooking come out of the handover in travel_minutes, so that delivery is when the ETA said.
     stage("OUT_FOR_DELIVERY", 2 + prep_minutes),
-    stage("DELIVERED", 2 + prep_minutes + travel_minutes),
+    stage("DELIVERED", prep_minutes + travel_minutes),
   ];
   if (!cancelled_at) return stages;
-  return [...stages.filter((s) => s.reached), { status: "CANCELLED" as const, at: cancelled_at, reached: true }];
+  return [
+    ...stages.filter((s) => s.reached),
+    { status: "CANCELLED" as const, minute: Math.floor(passed), reached: true, at: cancelled_at },
+  ];
 }
+
+/** Never negative, even if this server's clock is slightly behind the one that placed the order. */
+const minutesPassed = ({ placed_at }: Order, until: Date, simSpeed: number) =>
+  Math.max(0, ((until.getTime() - placed_at.getTime()) * simSpeed) / 60_000);
 
 const statusOf = (timeline: ReturnType<typeof timelineOf>) => timeline.findLast((stage) => stage.reached)!.status;
 
@@ -96,7 +111,7 @@ async function describeOrder(db: Db, order: Order, clock: Clock): Promise<z.outp
   const [restaurant] = await db.select().from(restaurants).where(eq(restaurants.id, order.restaurant_id));
   const items = await db.select().from(orderItems).where(eq(orderItems.order_id, order.id)).orderBy(asc(orderItems.dish_id));
   const timeline = timelineOf(order, clock);
-  const minutesLeft = Math.ceil((timeline.at(-1)!.at.getTime() - clock.now.getTime()) / 60_000);
+  const minutesLeft = Math.ceil(order.prep_minutes + order.travel_minutes - minutesPassed(order, clock.now, clock.simSpeed));
   return trackOrderOutput.parse({
     order_id: order.id,
     status: statusOf(timeline),
@@ -106,6 +121,9 @@ async function describeOrder(db: Db, order: Order, clock: Clock): Promise<z.outp
     total: order.total,
     address: order.address_text,
     ...(!order.cancelled_at && { eta_minutes_remaining: Math.max(0, minutesLeft) }),
-    timeline: timeline.map((stage) => ({ ...stage, at: stage.at.toISOString() })),
+    timeline: timeline.map(({ at, ...stage }) => ({ ...stage, ...(stage.reached && { at: at.toISOString() }) })),
+    ...(clock.simSpeed !== 1 && {
+      simulation_note: `This is a simulation: orders move ${clock.simSpeed}× faster than real time, so ${clock.simSpeed} of these minutes pass in one real minute.`,
+    }),
   });
 }
