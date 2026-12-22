@@ -26,7 +26,8 @@ const forged = (ip: string, claimed: string) => ({ "cf-connecting-ip": ip, "x-fo
 const post = (path: string, headers: Record<string, string>, body: object = {}) =>
   api.app.request(path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
 const wrongLogin = { email: "nobody@example.com", password: "wrong horse" };
-const logIn = (headers: Record<string, string>) => post("/api/auth/login", headers, wrongLogin);
+/** Refused with 400 before the slow password check, but counted. */
+const logIn = (headers: Record<string, string>) => post("/api/auth/login", headers);
 
 async function expectLimited(res: Response, seconds: number) {
   expect(res.status).toBe(429);
@@ -58,16 +59,16 @@ describe("G-FLOOD: limits per IP", () => {
   });
 
   test("visitors through Vercel don't share a limit, and one visitor has the same limit on both addresses", async () => {
-    for (let n = 0; n < 10; n++) expect((await logIn(throughVercel("3.3.3.3"))).status).toBe(401);
+    for (let n = 0; n < 10; n++) expect((await logIn(throughVercel("3.3.3.3"))).status).toBe(400);
     expect((await logIn(throughVercel("3.3.3.3"))).status).toBe(429);
     expect((await logIn(direct("3.3.3.3"))).status).toBe(429);
-    expect((await logIn(throughVercel("3.3.3.4"))).status).toBe(401);
+    expect((await logIn(throughVercel("3.3.3.4"))).status).toBe(400);
   });
 
   test("forging the forwarded address helps only up to ten times the limit", async () => {
-    for (let n = 0; n < 100; n++) expect((await logIn(forged("4.4.4.4", `9.9.9.${n}`))).status).toBe(401);
+    for (let n = 0; n < 100; n++) expect((await logIn(forged("4.4.4.4", `9.9.9.${n}`))).status).toBe(400);
     expect((await logIn(forged("4.4.4.4", "9.9.9.200"))).status).toBe(429);
-    expect((await logIn(direct("4.4.4.5"))).status).toBe(401);
+    expect((await logIn(direct("4.4.4.5"))).status).toBe(400);
   });
 
   test("a forwarded address that isn't one is ignored", async () => {
