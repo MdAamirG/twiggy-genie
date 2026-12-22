@@ -133,6 +133,17 @@ test("a body that isn't JSON is refused, not read as an empty one", async () => 
   expect(await res.json()).toMatchObject({ error: { code: "VALIDATION_ERROR" } });
 });
 
+test.each([
+  ["GET", "/api/restaurants/%00/menu", undefined],
+  ["GET", "/api/orders/%00", undefined],
+  ["POST", "/api/orders/%00/cancel", undefined],
+  ["POST", "/api/cart/items", { dish_id: "D0001\0" }],
+  ["POST", "/api/orders", { confirmation_id: "\0" }],
+])("a NUL character, which Postgres can't take, is refused: %s %s", async (method, path, body) => {
+  const user = shopper({ bearer: await api.evalToken() });
+  expect(await user.fail(method, path, body)).toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+});
+
 describe("a profile that changes in the middle of an order", () => {
   async function previewed(change: object = {}) {
     const user = await member({ address: "1 Hill Road", ...change });

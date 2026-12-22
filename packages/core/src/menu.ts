@@ -2,13 +2,13 @@ import { asc, dishes, eq, restaurants } from "@twiggy/db";
 import { z } from "zod";
 import type { Context } from "./context.ts";
 import { allergensOf, blockedReason } from "./dietary.ts";
-import { AppError, parse } from "./errors.ts";
+import { AppError, idText, parse } from "./errors.ts";
 import { eaterOf } from "./eater.ts";
 import { etaMin } from "./eta.ts";
 import { publicRestaurant, restaurantOutput } from "./restaurant.ts";
 
 export const getMenuInput = z.object({
-  restaurant_id: z.string().describe("Restaurant id, for example R001"),
+  restaurant_id: idText().describe("Restaurant id, for example R001"),
 });
 
 export const getMenuOutput = z.object({

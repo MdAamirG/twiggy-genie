@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Context } from "./context.ts";
 import { blockedReason, type Eater, toExclusions } from "./dietary.ts";
 import { eaterOf } from "./eater.ts";
-import { AppError, parse } from "./errors.ts";
+import { AppError, idText, parse } from "./errors.ts";
 import { etaMin } from "./eta.ts";
 import { isOrderable } from "./hours.ts";
 import { publicRestaurant, restaurantOutput } from "./restaurant.ts";
@@ -12,7 +12,7 @@ import type { User } from "./tokens.ts";
 const MAX_QUANTITY = 20;
 
 export const addToCartInput = z.object({
-  dish_id: z.string().describe("Dish id, for example D0001"),
+  dish_id: idText().describe("Dish id, for example D0001"),
   // The limits are checked below, because going over them has its own error code.
   quantity: z.number().int().default(1).describe(`At most ${MAX_QUANTITY} of a dish in the cart. 0 with mode "set" removes it`),
   mode: z.enum(["add", "set"]).default("add").describe('"add" adds to the quantity in the cart; "set" replaces it'),

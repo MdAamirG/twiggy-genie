@@ -4,7 +4,7 @@ import { z } from "zod";
 import { cartOutput, describeCart, endedWarning, type Line, linesOf, prepMinutes, requireNoBlockedLines } from "./cart.ts";
 import type { Context } from "./context.ts";
 import { eaterOf } from "./eater.ts";
-import { AppError, parse } from "./errors.ts";
+import { AppError, idText, parse } from "./errors.ts";
 import { travelMin } from "./eta.ts";
 import { restaurantOutput } from "./restaurant.ts";
 import type { User } from "./tokens.ts";
@@ -34,7 +34,7 @@ export const previewOrderOutput = orderOutput.extend({
 });
 
 export const placeOrderInput = z.object({
-  confirmation_id: z.string().describe("From preview_order"),
+  confirmation_id: idText().describe("From preview_order"),
   acknowledge_total: z
     .number()
     .optional()

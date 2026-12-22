@@ -400,3 +400,5 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   fixed version with integrity hashes, because the page shares an origin with the session cookie. Rejected: an npm package for
   it, which would add a dependency for one static page.
 - **Trade-off:** the descriptions are written for models, so some read oddly to a developer.
+- **Found by `/code-review` before merging,** and fixed with tests: an id with a NUL character, such as `/api/orders/%00`, gave a
+  500, because Postgres refuses it. Every id is now checked in core, so REST and MCP both return `VALIDATION_ERROR`.

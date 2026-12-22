@@ -1,18 +1,18 @@
 import { and, asc, type Db, desc, eq, orderItems, orders, restaurants } from "@twiggy/db";
 import { z } from "zod";
 import type { Context } from "./context.ts";
-import { AppError, parse } from "./errors.ts";
+import { AppError, idText, parse } from "./errors.ts";
 import { logRefusal, orderOutput } from "./order.ts";
 import { publicRestaurant } from "./restaurant.ts";
 
 const STATUSES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"] as const;
 
 export const trackOrderInput = z.object({
-  order_id: z.string().optional().describe("From place_order. Leave it out for the user's latest order"),
+  order_id: idText().optional().describe("From place_order. Leave it out for the user's latest order"),
 });
 
 export const cancelOrderInput = z.object({
-  order_id: z.string().describe("From place_order or track_order"),
+  order_id: idText().describe("From place_order or track_order"),
 });
 
 export const trackOrderOutput = orderOutput.omit({ eta_min: true, warnings: true }).extend({

@@ -59,14 +59,14 @@ export function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<
   throw new AppError("VALIDATION_ERROR", z.prettifyError(result.error));
 }
 
-/** Text a person typed. Postgres can't store a NUL character. */
-export const typedText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .min(1)
-    .max(max)
-    .refine((text) => !text.includes("\0"), "Can't contain a NUL character");
+/** Postgres takes no NUL character, not even to compare an id with. */
+const withoutNul = (text: z.ZodString) => text.refine((value) => !value.includes("\0"), "Can't contain a NUL character");
+
+/** Text a person typed. */
+export const typedText = (max: number) => withoutNul(z.string().trim().min(1).max(max));
+
+/** An id from the caller, to look up. */
+export const idText = () => withoutNul(z.string());
 
 /** For a word that isn't in one of our word lists. Lists what is accepted, so the caller can fix it. */
 export function unknownValue(field: string, value: unknown, words: object, code: ErrorCode = "VALIDATION_ERROR") {
