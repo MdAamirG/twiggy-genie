@@ -467,7 +467,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 ### D50 · Genie asks through a tool of its own, at most once (details of ARCHITECTURE 5.2) ✅ 22 Dec
 - **Decision:** `ask_user` is a tool only Genie has; it isn't on `/mcp`. Calling it ends the turn, and it is removed for the next turn,
   so Genie must then act and state its assumptions.
-- **It is for three cases:** nothing to order, nothing to refer to, or a named restaurant that doesn't exist.
+- **It is for three cases:** nothing to order, nothing to refer to (including which order to cancel, D59), or a named restaurant that doesn't exist.
 - **Not counted:** asking for consent, and asking before emptying a cart from another restaurant.
 - **A dish that isn't available** isn't a reason to ask. Genie previews the closest safe alternative and says so.
 - **Why a tool:** "at most one" becomes a rule in code, and the evals can count it.
@@ -543,3 +543,18 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Full runs use a local API** that spaces its Gemini requests to about 12 a minute. A run is about 350 requests and 30 minutes
   (estimates). About five cases then run on the live link.
 - **Full runs happen shortly before 1:30 PM India time.** They share the live link's quota, which resets then.
+
+### D58 · A stated budget limits the cart total, and code passes it on (extends D22, D54) ✅ 22 Dec
+- **Context:** in the sample intents, `max_total` is the cart total. Search reads "under 300" as a price per dish, so two dishes at
+  ₹200 each would pass, unless the model remembered to give `preview_order` the budget.
+- **Decision:** Genie's code reads the limit from the message ("under 300", "300 ke andar", "budget 400"), keeps it with the
+  conversation, shows it in the state summary, and passes it to every preview. A total above it needs the acknowledgement.
+- **A newer limit replaces it,** and it ends when the order is placed. It can lower the profile's budget but never raise it.
+- **"Each under 150"** is a price per dish: it filters the search and isn't a budget.
+
+### D59 · Genie asks which order to cancel, and `track_order` lists the active ones (extends D31, D50) ✅ 22 Dec
+- **Decision:** with one active order, Genie cancels it when asked. With more, it asks which one, through `ask_user`, as a missing
+  reference. An active order is one that is neither delivered nor cancelled.
+- **`track_order` gets an optional list of the user's other active orders** (id, restaurant and status). Today it shows only the
+  latest, so no assistant can tell that there are several.
+- **Trade-off:** one more field in the tool's result. Nothing is renamed or removed.

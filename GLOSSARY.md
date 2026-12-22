@@ -29,6 +29,10 @@ _Avoid_: Invalid item, stale item
 
 ### Agreeing to an order
 
+**Stated budget**:
+A limit the user names in a conversation for the total of the current order. It can lower the budget in their profile, never raise it.
+_Avoid_: Price filter, max price
+
 **Consent**:
 The user's explicit yes to a preview they have already seen. A yes with a change is an edit, not consent.
 _Avoid_: Approval, go-ahead
