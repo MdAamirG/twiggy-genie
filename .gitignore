@@ -22,3 +22,6 @@ evals/runs/*.tmp.json
 .vscode/
 .idea/
 __MACOSX/
+
+# Handoffs between sessions: local only
+docs/handoffs/

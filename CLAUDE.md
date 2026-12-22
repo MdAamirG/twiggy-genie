@@ -58,6 +58,8 @@ one up when it works.
 - A new trap or defence goes in `docs/GUARDRAILS.md` with the test that proves it.
 - Every eval run that fails a case gets a row in `docs/EVALS.md`: what failed, why, what changed.
 - Log notable AI-assisted work in `docs/AI_USAGE.md`.
+- `/handoff` saves to `docs/handoffs/YYYY-MM-DD.md` (add `-2`, `-3` for more on one day), not the temp directory. That
+  folder is gitignored: handoffs are local only and never committed.
 - Commit small, with conventional messages (`feat(core): ...`, `fix(mcp): ...`, `docs: ...`). Commit and push at
   least daily. Never force-push `main`.
 
