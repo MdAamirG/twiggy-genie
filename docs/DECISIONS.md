@@ -331,7 +331,10 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   total is acknowledged. "Used" comes before "expired", so a client that lost its connection still gets its `order_id` later.
 - **The cart row is the lock.** Placing takes the same lock as `add_to_cart` and reads everything after it, the profile included, so of several calls
   at once the first places the order and the rest see it. `orders.confirmation_id` is also unique. As in D41, the tests can't prove
-  this, because their database runs one transaction at a time; it has to be checked on the live API.
+  this, because their database runs one transaction at a time.
+- **Checked on the live API (22 Dec):** 10 `place_order` calls at once with one id, three times. Each time one order was created
+  and the other nine calls got `CONFIRMATION_USED` with its `order_id`. Two ids for one cart, adding dishes while placing, and
+  previewing while placing (three runs each) never made a second order or lost a dish.
 - **An order voids the user's other unused previews,** in the same transaction, so their ids return `CONFIRMATION_INVALID`.
   Without this, adding the same dishes again within 5 minutes would let an old preview place a second order. Used ones are kept,
   so they still return their `order_id`. `preview_order` takes the cart lock too, so a preview made while an order is being
@@ -344,3 +347,16 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **`CONFIRM_TTL_SECONDS`** sets the lifetime; the server doesn't start with a bad value. The ₹2,000 limit is a constant, and
   `HIGH_VALUE_LIMIT_INR` is gone from `.env.example`: a typo there would have switched the check off silently.
 - **Trade-off:** unused previews stay in the database until the user's next order, or until the user is deleted. They are small.
+
+### D44 · Tracking, cancelling and the simulator's speed (extends D11, D31) ✅ 22 Dec
+- **`SIM_SPEED=4.5` in production** (set in Render; the default is 1). The median dish takes 45 simulated minutes from PLACED to
+  DELIVERED, so a typical order takes about 10 real minutes, and most take 7 to 13. A grader can watch the full lifecycle, and
+  still has a few minutes to cancel.
+- **`eta_minutes_remaining` and the timeline are in real time,** because they answer "when is it here?". They are rounded up.
+- **`eta_min` stays in simulated minutes** in search, menus, cart, preview and the placed order. It is compared with requests like
+  "in 30 minutes" and must follow the dataset. Trade-off: a dish shown as 40 minutes arrives in about 9.
+- **The status is always worked out, never stored.** Only `placed_at` and `cancelled_at` are. So changing `SIM_SPEED` also moves
+  orders already on their way.
+- **Cancelling** locks the order, so calls at once agree on one time. A cancelled order's timeline keeps the stages it reached and
+  ends with CANCELLED, and it has no `eta_minutes_remaining`. A refused cancel goes to the audit log.
+- **The latest order** includes cancelled ones: "where's my food?" should then say it was cancelled.

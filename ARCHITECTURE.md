@@ -85,9 +85,9 @@ group_members    group_id, user_id, joined_at
 order_previews   confirmation_id 'cf_…' (PK), user_id, cart_hash, ack_reasons text[] (empty: no
                  acknowledgement needed), expires_at          (used once an order has its id, D43)
 orders           id 'ord_…', user_id, restaurant_id, total, address_text,
-                 prep_minutes, travel_minutes, placed_at,
+                 prep_minutes, travel_minutes, placed_at, cancelled_at null,
                  confirmation_id (unique: one confirmation, one order)
-                 planned: cancelled_at null, group_id null
+                 planned: group_id null
 order_items      order_id, dish_id, name, quantity, price, PK(order_id, dish_id)
                  planned, for group orders: added_by_user_id
 
@@ -114,8 +114,8 @@ schemas exported from core and published as JSON Schema (`inputSchema` + `output
 | `view_cart` | none | restaurant, lines (`blocked_reason` if no longer orderable), exclusions, total, `eta_min`, `warnings` | Order of checks and details: D41 |
 | `preview_order` | `budget?` | `confirmation_id`, `expires_in_s`, lines, total, ETA, address, `needs_acknowledgement`, `acknowledgement_reasons` | Re-validates everything. `budget` can only lower the profile's limit |
 | `place_order` | `confirmation_id, acknowledge_total?` | `order_id`, `status`, `placed_at`, lines, total, ETA, address, `warnings` | See G-CONF in GUARDRAILS.md, D22 and D43 |
-| `track_order` | `order_id?` | status, ETA remaining, timeline | Latest order if omitted |
-| `cancel_order` | `order_id` | order | Only before OUT_FOR_DELIVERY; repeating it is harmless (D31) |
+| `track_order` | `order_id?` | status, `eta_minutes_remaining` (real minutes), timeline, lines, total, address | Latest order if omitted (D44) |
+| `cancel_order` | `order_id` | the order, as in `track_order` | Only before OUT_FOR_DELIVERY; repeating it is harmless (D31) |
 
 Errors are returned with `isError: true` and one JSON text block holding a machine code and a sentence the model can
 relay (`{"error": {"code": "ALLERGEN_BLOCKED", "message": "…", "details": {…}}}`), so agents recover instead of
@@ -176,6 +176,7 @@ else the centre of their city (eval users only have a city).
 
 Status is a pure function of time since `placed_at` (scaled by `SIM_SPEED`):
 PLACED → ACCEPTED (+1 min) → PREPARING (+2) → OUT_FOR_DELIVERY (+2 + prep) → DELIVERED (+2 + prep + travel).
+The minutes are simulated: at `SIM_SPEED=4.5`, as in production, a typical order is delivered in about 10 real minutes (D44).
 An SSE endpoint pushes each transition to the chat and the order page.
 
 ### 5.5 Opening hours
