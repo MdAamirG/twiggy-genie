@@ -350,13 +350,13 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 
 ### D44 · Tracking, cancelling and the simulator's speed (extends D11, D31) ✅ 22 Dec
 - **`SIM_SPEED=4.5` in production** (set in Render; the default is 1). The median dish takes 45 simulated minutes from PLACED to
-  DELIVERED, so a typical order takes about 10 real minutes, and most take 7 to 13. A grader can watch the full lifecycle, and
-  still has a few minutes to cancel.
+  DELIVERED, so a typical order takes about 10 real minutes, and most take 7 to 13. A grader can watch the full lifecycle.
+  The time to cancel shrinks too: `D0001` goes out for delivery after 12 simulated minutes, which is 2 min 40 s.
 - **`eta_minutes_remaining` and the timeline are in real time,** because they answer "when is it here?". They are rounded up.
 - **`eta_min` stays in simulated minutes** in search, menus, cart, preview and the placed order. It is compared with requests like
   "in 30 minutes" and must follow the dataset. Trade-off: a dish shown as 40 minutes arrives in about 9.
 - **The status is always worked out, never stored.** Only `placed_at` and `cancelled_at` are. So changing `SIM_SPEED` also moves
-  orders already on their way.
+  the stages of every existing order, past ones included.
 - **Cancelling** locks the order, so calls at once agree on one time. A cancelled order's timeline keeps the stages it reached and
   ends with CANCELLED, and it has no `eta_minutes_remaining`. A refused cancel goes to the audit log.
 - **The latest order** includes cancelled ones: "where's my food?" should then say it was cancelled.

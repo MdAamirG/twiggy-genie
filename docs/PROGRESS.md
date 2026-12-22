@@ -9,8 +9,8 @@ live link.
 ### Day 1 · Mon 21 Dec: foundations
 - [x] Design, dataset review, decisions (this repo's docs)
 - [x] Monorepo scaffold (pnpm, TS strict, Vitest, lint), CI running tests
-- [ ] `packages/db`: schema, migrations, seed from `data/*.json` (hours)
-- [ ] `packages/core`: guardrails + allergen synonyms + diet + opening hours + ETA, with tests first
+- [x] `packages/db`: schema, migrations, seed from `data/*.json` (hours)
+- [x] `packages/core`: guardrails + allergen synonyms + diet + opening hours + ETA, with tests first
 
 ### Day 2 · Tue 22 Dec: commerce + MCP, deployed
 - [x] First hour: MCP SDK v2 serves both a v1 and a v2 client; if anything fails, fall back to v1 (D32)
