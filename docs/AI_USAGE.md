@@ -16,4 +16,5 @@ every line shipped is understood.
 | 22 Dec | Claude Code | Built issue 13, tests first: accounts, sessions, profiles, tokens and demo users | _To be filled in by me after review_ |
 | 22 Dec | Claude Code | Built issue 14, tests first: REST shopping routes and API docs | _To be filled in by me after review_ |
 | 22 Dec | Claude Code | Built issue 15, tests first: rate limits and cleanup of test users | _To be filled in by me after review_ |
+| 22 Dec | Claude Code | Questioned the open details of Genie (D49 to D59), then built issues 18 to 21: streaming and model-switching checks, Next.js, late allergies | _To be filled in by me after review_ |
 | 22 Dec | Claude Code | Built issue 22: log in, one-click demo users and sign up, with mistakes shown by their field | _To be filled in by me after review_ |
