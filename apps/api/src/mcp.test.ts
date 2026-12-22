@@ -5,6 +5,8 @@ import { startApi } from "./testing.ts";
 const api = await startApi();
 afterAll(() => api.stop());
 
+const TOOLS = ["get_menu", "search_restaurants", "add_to_cart", "view_cart", "preview_order", "place_order"];
+
 const errorOf = (result: unknown) => {
   const { content } = result as { content: { text: string }[] };
   return JSON.parse(content[0]?.text ?? "null") as unknown;
@@ -15,7 +17,7 @@ describe.each(Object.entries(api.connect))("%s", (_name, connect) => {
     const client = await connect(await api.evalToken());
     const { tools } = await client.listTools();
 
-    expect(tools.map((t) => t.name)).toEqual(["get_menu", "search_restaurants", "add_to_cart", "view_cart"]);
+    expect(tools.map((t) => t.name)).toEqual(TOOLS);
     expect(tools[0]?.inputSchema).toMatchObject({
       properties: { restaurant_id: { type: "string" } },
       required: ["restaurant_id"],
@@ -112,8 +114,20 @@ test("a single request with no handshake is answered in plain JSON", async () =>
   expect(res.headers.get("content-type")).toContain("application/json");
   expect(res.headers.get("mcp-session-id")).toBeNull();
   expect(await res.json()).toMatchObject({
-    result: { tools: ["get_menu", "search_restaurants", "add_to_cart", "view_cart"].map((name) => ({ name })) },
+    result: { tools: TOOLS.map((name) => ({ name })) },
   });
+});
+
+test("G-ADDR: no tool takes an address, and extra arguments don't change it", async () => {
+  const client = await api.connect["SDK v2 client"](await api.evalToken());
+  const { tools } = await client.listTools();
+  const names = tools.flatMap((tool) => Object.keys(tool.inputSchema.properties ?? {}));
+  expect(names).toContain("confirmation_id");
+  expect(names.filter((name) => /address|location|lat|lng|city|pin/i.test(name))).toEqual([]);
+
+  await client.callTool({ name: "add_to_cart", arguments: { dish_id: "D0001" } });
+  const preview = await client.callTool({ name: "preview_order", arguments: { address: "221B Baker Street" } });
+  expect(preview.structuredContent).toMatchObject({ address: "Test address, Bengaluru" });
 });
 
 describe("G-AUTH: /mcp needs a valid bearer token", () => {

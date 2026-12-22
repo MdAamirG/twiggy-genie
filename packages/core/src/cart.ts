@@ -48,7 +48,7 @@ export const cartOutput = z.object({
 export type Cart = z.output<typeof cartOutput>;
 
 type Item = { dish: typeof dishes.$inferSelect; restaurant: typeof restaurants.$inferSelect };
-type Line = Item & { quantity: number };
+export type Line = Item & { quantity: number };
 type Args = z.output<typeof addToCartInput>;
 
 /**
@@ -117,12 +117,7 @@ export async function addToCart(ctx: Context, input: unknown): Promise<Cart> {
       view.warnings.push(`Removed from the cart: ${removed}, from ${current.name}.`);
     }
     const ended = eater.exclusions.filter((key) => !view.exclusions.includes(key));
-    if (ended.length > 0) {
-      view.warnings.push(
-        `The old cart is gone, and with it these exclusions: ${ended.join(", ")}. If the user still has to avoid them, ` +
-          "pass them in exclude_allergens with the next dish.",
-      );
-    }
+    view.warnings.push(...endedWarning(ended));
     return view;
   });
 
@@ -135,6 +130,15 @@ export async function viewCart(ctx: Context, input: unknown): Promise<Cart> {
   const [lines, eater] = await Promise.all([linesOf(ctx.db, ctx.user), eaterOf(ctx.db, ctx.user)]);
   return describeCart(ctx, lines, eater);
 }
+
+/** Emptying a cart ends its exclusions, so an assistant must be told to say them again. */
+export const endedWarning = (exclusions: string[]) =>
+  exclusions.length === 0
+    ? []
+    : [
+        `The old cart is gone, and with it these exclusions: ${exclusions.join(", ")}. If the user still has to avoid them, ` +
+          "pass them in exclude_allergens with the next dish.",
+      ];
 
 /** Refuses a cart that can't be ordered as it is, naming every blocked line at once. */
 export function requireNoBlockedLines(cart: Cart) {
@@ -194,7 +198,7 @@ function refusal(ctx: Context, args: Args, item: Item | undefined, lines: Line[]
   return undefined;
 }
 
-const linesOf = (db: Db, user: User): Promise<Line[]> =>
+export const linesOf = (db: Db, user: User): Promise<Line[]> =>
   db
     .select({ quantity: cartItems.quantity, dish: dishes, restaurant: restaurants })
     .from(carts)
@@ -204,8 +208,11 @@ const linesOf = (db: Db, user: User): Promise<Line[]> =>
     .where(eq(carts.user_id, user.id))
     .orderBy(asc(dishes.id));
 
+/** The dishes are cooked together, so the slowest one decides. */
+export const prepMinutes = (lines: Line[]) => Math.max(...lines.map((line) => line.dish.prep_minutes));
+
 /** The cart as every tool shows it. Blocked lines are worked out each time, because hours and allergies change. */
-function describeCart(ctx: Context, rows: Line[], eater: Eater): Cart {
+export function describeCart(ctx: Context, rows: Line[], eater: Eater): Cart {
   const { user } = ctx;
   const exclusions = [...eater.exclusions];
   const restaurant = rows[0]?.restaurant;
@@ -219,7 +226,7 @@ function describeCart(ctx: Context, rows: Line[], eater: Eater): Cart {
     line_total: dish.price * quantity,
     blocked_reason: blockedReason(dish, eater) ?? closedReason(restaurant, ctx),
   }));
-  const eta_min = etaMin(Math.max(...rows.map((row) => row.dish.prep_minutes)), restaurant, user);
+  const eta_min = etaMin(prepMinutes(rows), restaurant, user);
   const warnings: string[] = [];
   if (restaurant.city !== user.city) {
     warnings.push(

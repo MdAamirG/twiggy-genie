@@ -1,0 +1,195 @@
+import { createHash, randomBytes } from "node:crypto";
+import { and, auditLog, carts, eq, orderItems, orderPreviews, orders } from "@twiggy/db";
+import { z } from "zod";
+import { cartOutput, describeCart, endedWarning, type Line, linesOf, prepMinutes, requireNoBlockedLines } from "./cart.ts";
+import type { Context } from "./context.ts";
+import { eaterOf } from "./eater.ts";
+import { AppError, parse } from "./errors.ts";
+import { travelMin } from "./eta.ts";
+import { restaurantOutput } from "./restaurant.ts";
+import type { User } from "./tokens.ts";
+
+/** Above this, the user must agree to the exact total. Fixed here, so that no setting can switch the check off. */
+const HIGH_TOTAL = 2000;
+
+export const previewOrderInput = z.object({
+  budget: z
+    .number()
+    .optional()
+    .describe("The most the user wants to spend on this order, in rupees. Can only lower the limit in their profile"),
+});
+
+const orderOutput = cartOutput.omit({ exclusions: true }).extend({
+  restaurant: restaurantOutput,
+  eta_min: z.number().describe("Minutes until delivery"),
+  address: z.string().describe("Where it is delivered. Comes from the user's profile and can't be changed here"),
+});
+
+export const previewOrderOutput = orderOutput.extend({
+  confirmation_id: z.string().describe("Pass it to place_order once the user agrees"),
+  expires_in_s: z.number(),
+  exclusions: cartOutput.shape.exclusions,
+  needs_acknowledgement: z.boolean().describe("Whether the user must agree to the exact total"),
+  acknowledgement_reasons: z.array(z.string()),
+});
+
+export const placeOrderInput = z.object({
+  confirmation_id: z.string().describe("From preview_order"),
+  acknowledge_total: z
+    .number()
+    .optional()
+    .describe("The exact total in rupees, once the user has agreed to it. Needed when needs_acknowledgement was true"),
+});
+
+export const placeOrderOutput = orderOutput.extend({
+  order_id: z.string(),
+  status: z.literal("PLACED"),
+  placed_at: z.string().describe("ISO 8601, UTC"),
+});
+
+const newId = (prefix: string) => `${prefix}_${randomBytes(16).toString("base64url")}`;
+
+/** Changes whenever the user would be agreeing to something else (D22). */
+const cartHash = (lines: Line[], user: User) =>
+  createHash("sha256")
+    .update(
+      JSON.stringify([lines.map(({ dish, quantity }) => [dish.id, quantity, dish.price]), user.address_text, user.lat, user.lng]),
+    )
+    .digest("hex");
+
+export async function previewOrder(ctx: Context, input: unknown): Promise<z.output<typeof previewOrderOutput>> {
+  const { db, user, now, confirmTtlSeconds } = ctx;
+  const { budget } = parse(previewOrderInput, input);
+  return logRefusal(ctx, "preview_order", async () => {
+    const [lines, eater] = await Promise.all([linesOf(db, user), eaterOf(db, user)]);
+    if (lines.length === 0) throw new AppError("CART_EMPTY", "The cart is empty. Add a dish first.");
+    const cart = describeCart(ctx, lines, eater);
+    requireNoBlockedLines(cart);
+    const address = addressOf(user);
+
+    const confirmation_id = newId("cf");
+    const ack_reasons = acknowledgementReasons(cart.total, Math.min(user.default_budget ?? Infinity, budget ?? Infinity));
+    await db.insert(orderPreviews).values({
+      confirmation_id,
+      user_id: user.id,
+      cart_hash: cartHash(lines, user),
+      ack_reasons,
+      expires_at: new Date(now.getTime() + confirmTtlSeconds * 1000),
+    });
+    return previewOrderOutput.parse({
+      ...cart,
+      confirmation_id,
+      expires_in_s: confirmTtlSeconds,
+      address,
+      needs_acknowledgement: ack_reasons.length > 0,
+      acknowledgement_reasons: ack_reasons,
+    });
+  });
+}
+
+/** Places the previewed order, once. A refusal changes nothing, so the confirmation can be used again (D22). */
+export async function placeOrder(ctx: Context, input: unknown): Promise<z.output<typeof placeOrderOutput>> {
+  const { db, user, now } = ctx;
+  const { confirmation_id, acknowledge_total } = parse(placeOrderInput, input);
+  return logRefusal(ctx, "place_order", () =>
+    db.transaction(async (tx) => {
+      // Calls at once wait here for each other and for add_to_cart. Everything is read after this, so that a call that
+      // waited sees the order the first one placed.
+      const [cartRow] = await tx.select().from(carts).where(eq(carts.user_id, user.id)).for("update");
+
+      const [preview] = await tx
+        .select()
+        .from(orderPreviews)
+        .where(and(eq(orderPreviews.confirmation_id, confirmation_id), eq(orderPreviews.user_id, user.id)));
+      if (!preview) {
+        throw new AppError("CONFIRMATION_INVALID", "There is no such confirmation. Call preview_order to get one.");
+      }
+      const [existing] = await tx.select().from(orders).where(eq(orders.confirmation_id, confirmation_id));
+      if (existing) {
+        throw new AppError("CONFIRMATION_USED", `This confirmation already placed order ${existing.id}. Nothing was ordered again.`, {
+          order_id: existing.id,
+        });
+      }
+      if (now >= preview.expires_at) {
+        throw new AppError("CONFIRMATION_EXPIRED", "The confirmation has expired. Preview the order and ask the user again.");
+      }
+
+      // Without a cart row nothing is locked, so whatever another call adds meanwhile must not be ordered.
+      const lines = cartRow ? await linesOf(tx, user) : [];
+      if (!cartRow || cartHash(lines, user) !== preview.cart_hash) {
+        throw new AppError(
+          "CART_CHANGED",
+          "The cart, a price or the delivery address changed after the preview. Preview the order and ask the user again.",
+        );
+      }
+      const cart = describeCart(ctx, lines, await eaterOf(tx, user));
+      requireNoBlockedLines(cart);
+      if (preview.ack_reasons.length > 0 && acknowledge_total !== cart.total) {
+        throw new AppError(
+          "ACKNOWLEDGEMENT_REQUIRED",
+          `${preview.ack_reasons.join(" ")} Ask the user to agree to the exact total, ${rupees(cart.total)}. Once they do, call ` +
+            "again with the same confirmation_id and that total in acknowledge_total.",
+          { total: cart.total, reasons: preview.ack_reasons },
+        );
+      }
+
+      const { restaurant } = lines[0]!;
+      const order = {
+        id: newId("ord"),
+        user_id: user.id,
+        confirmation_id,
+        restaurant_id: restaurant.id,
+        total: cart.total,
+        address_text: addressOf(user),
+        prep_minutes: prepMinutes(lines),
+        travel_minutes: travelMin(restaurant, user),
+        placed_at: now,
+      };
+      await tx.insert(orders).values(order);
+      await tx
+        .insert(orderItems)
+        .values(cart.lines.map(({ dish_id, name, quantity, price }) => ({ order_id: order.id, dish_id, name, quantity, price })));
+      await tx.delete(carts).where(eq(carts.id, cartRow.id)); // takes its lines and exclusions with it
+      return placeOrderOutput.parse({
+        ...cart,
+        order_id: order.id,
+        status: "PLACED",
+        placed_at: now.toISOString(),
+        address: order.address_text,
+        warnings: [...cart.warnings, ...endedWarning(cart.exclusions)],
+      });
+    }),
+  );
+}
+
+const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
+
+const acknowledgementReasons = (total: number, budget: number) => [
+  ...(total > HIGH_TOTAL ? [`The total is above ${rupees(HIGH_TOTAL)}.`] : []),
+  ...(total > budget ? [`The total is above the user's budget of ${rupees(budget)}.`] : []),
+];
+
+function addressOf(user: User) {
+  const address = user.address_text?.trim();
+  if (address) return address;
+  throw new AppError("ADDRESS_REQUIRED", "The user has no delivery address. They must add one to their Twiggy profile first.");
+}
+
+/** Writes a refusal to the audit log. It does so after `run` has ended, so that a rollback can't erase the entry. */
+async function logRefusal<T>({ db, user, now, source }: Context, action: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof AppError) {
+      await db.insert(auditLog).values({
+        user_id: user.id,
+        source,
+        action,
+        decision: "blocked",
+        reason: `${error.code}: ${error.message}`,
+        created_at: now,
+      });
+    }
+    throw error;
+  }
+}

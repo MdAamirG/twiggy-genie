@@ -3,6 +3,7 @@ import { Client as ClientV2, StreamableHTTPClientTransport as TransportV2 } from
 import { Client as ClientV1 } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport as TransportV1 } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { openDb, seed } from "@twiggy/db";
+import { expect } from "vitest";
 import { createApp } from "./app.ts";
 
 const MCP_URL = new URL("http://api.test/mcp");
@@ -13,7 +14,7 @@ export async function startApi({ enforceOpenHours = false } = {}) {
   await seed(conn.db);
 
   const clock = { now: new Date("2026-12-22T12:00:00+05:30") };
-  const app = createApp({ db: conn.db, now: () => clock.now, enforceOpenHours });
+  const app = createApp({ db: conn.db, now: () => clock.now, enforceOpenHours, confirmTtlSeconds: 300 });
 
   const post = (path: string, body: unknown) =>
     app.request(path, {
@@ -60,5 +61,28 @@ export async function startApi({ enforceOpenHours = false } = {}) {
     },
   };
 
-  return { app, db: conn.db, clock, post, evalToken, connect, stop: () => conn.close() };
+  /** A new user with one connected client. `succeed` returns a tool's result; `fail` expects an error and returns it. */
+  const connectUser = async (profile: object = {}) => {
+    const token = await evalToken(profile);
+    const client = await connect["SDK v2 client"](token);
+    const call = async (name: string, args: object) => {
+      const result = await client.callTool({ name, arguments: { ...args } });
+      return { ...result, text: (result.content as { text: string }[])[0]!.text };
+    };
+    return {
+      token,
+      succeed: async <T>(name: string, args: object = {}) => {
+        const { isError, text, structuredContent } = await call(name, args);
+        expect(isError, text).toBeFalsy();
+        return structuredContent as T;
+      },
+      fail: async (name: string, args: object = {}) => {
+        const { isError, text } = await call(name, args);
+        expect(isError, text).toBe(true);
+        return (JSON.parse(text) as { error: { code: string; message: string; details?: Record<string, unknown> } }).error;
+      },
+    };
+  };
+
+  return { app, db: conn.db, clock, post, evalToken, connect, connectUser, stop: () => conn.close() };
 }

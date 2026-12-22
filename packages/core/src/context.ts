@@ -8,6 +8,8 @@ export type Context = {
   now: Date;
   /** Also require the current time to be inside `open_hours` (D8). Off by default. */
   enforceOpenHours: boolean;
+  /** How long a confirmation from `preview_order` can be used. */
+  confirmTtlSeconds: number;
   /** Where the call came from, for the audit log. */
   source: typeof auditLog.$inferSelect.source;
 };

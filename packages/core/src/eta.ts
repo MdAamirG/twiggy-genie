@@ -3,9 +3,12 @@ type Point = { lat: number; lng: number };
 const HANDOVER_MIN = 5;
 const MIN_PER_KM = 3; // about 20 km/h in city traffic
 
-/** Minutes until delivery, rounded up so that we never promise too early. */
-export const etaMin = (prepMinutes: number, restaurant: Point, user: Point) =>
-  Math.ceil(prepMinutes + HANDOVER_MIN + MIN_PER_KM * distanceKm(restaurant, user));
+/** Minutes from the kitchen to the user, rounded up so that we never promise too early. */
+export const travelMin = (restaurant: Point, user: Point) =>
+  Math.ceil(HANDOVER_MIN + MIN_PER_KM * distanceKm(restaurant, user));
+
+/** Minutes until delivery. */
+export const etaMin = (prepMinutes: number, restaurant: Point, user: Point) => prepMinutes + travelMin(restaurant, user);
 
 /** Great-circle distance (haversine). */
 function distanceKm(a: Point, b: Point) {

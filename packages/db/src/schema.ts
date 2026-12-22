@@ -110,6 +110,57 @@ export const cartItems = pgTable(
   (t) => [primaryKey({ columns: [t.cart_id, t.dish_id] })],
 );
 
+/** An order as the user was shown it. It is spent once an order with its id exists. */
+export const orderPreviews = pgTable("order_previews", {
+  confirmation_id: text().primaryKey(),
+  user_id: uuid()
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** The dishes, quantities, unit prices and address the user agreed to. */
+  cart_hash: text().notNull(),
+  /** Why the user must agree to the exact total. Empty when they needn't. */
+  ack_reasons: text().array().notNull(),
+  expires_at: timestamp({ withTimezone: true }).notNull(),
+});
+
+/** What was ordered, copied, so that later changes to the menu or profile don't alter it. */
+export const orders = pgTable(
+  "orders",
+  {
+    id: text().primaryKey(),
+    user_id: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** One confirmation, one order. */
+    confirmation_id: text().notNull().unique(),
+    restaurant_id: text()
+      .notNull()
+      .references(() => restaurants.id),
+    total: integer().notNull(),
+    address_text: text().notNull(),
+    prep_minutes: integer().notNull(),
+    travel_minutes: integer().notNull(),
+    placed_at: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index().on(t.user_id)],
+);
+
+export const orderItems = pgTable(
+  "order_items",
+  {
+    order_id: text()
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    dish_id: text()
+      .notNull()
+      .references(() => dishes.id),
+    name: text().notNull(),
+    quantity: integer().notNull(),
+    price: integer().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.order_id, t.dish_id] })],
+);
+
 export const auditLog = pgTable("audit_log", {
   id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
   user_id: uuid().references(() => users.id, { onDelete: "set null" }),

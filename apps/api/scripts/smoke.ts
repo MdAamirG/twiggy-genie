@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
 /** Every tool published so far. Names are fixed: add to this list, never edit it. */
-const TOOLS = ["get_menu", "search_restaurants", "add_to_cart", "view_cart"];
+const TOOLS = ["get_menu", "search_restaurants", "add_to_cart", "view_cart", "preview_order", "place_order"];
 
 const base = process.argv[2] ?? "http://localhost:8787";
 const url = (path: string) => new URL(path, base);
@@ -131,6 +131,35 @@ await check("an allergy said with one dish is enforced for the next", async () =
   const menu = await client.callTool({ name: "get_menu", arguments: { restaurant_id: "R001" } });
   const dish = (menu.structuredContent as { dishes: Dish[] }).dishes.find((d) => d.id === "D0003");
   assert.equal(dish?.safe_for_you, false, "get_menu must agree with add_to_cart");
+});
+
+const confirmation = await check("preview_order shows the exact order and gives a confirmation", async () => {
+  const result = await client.callTool({ name: "preview_order", arguments: {} });
+  assert.ok(!result.isError, JSON.stringify(result.content));
+  const preview = result.structuredContent as { confirmation_id: string; total: number; address: string };
+  assert.equal(preview.total, 343);
+  assert.equal(preview.address, "Test address, Bengaluru");
+  return preview.confirmation_id;
+});
+
+await check("place_order without that confirmation fails", async () => {
+  const missing = await client.callTool({ name: "place_order", arguments: {} });
+  assert.match(JSON.stringify(missing.content), /VALIDATION_ERROR/);
+  const invented = await client.callTool({ name: "place_order", arguments: { confirmation_id: "cf_invented" } });
+  assert.match(JSON.stringify(invented.content), /CONFIRMATION_INVALID/);
+});
+
+await check("place_order with it places the order and empties the cart", async () => {
+  const placed = await client.callTool({ name: "place_order", arguments: { confirmation_id: confirmation } });
+  assert.ok(!placed.isError, JSON.stringify(placed.content));
+  assert.equal((placed.structuredContent as { status: string }).status, "PLACED");
+  const viewed = await client.callTool({ name: "view_cart", arguments: {} });
+  assert.deepEqual((viewed.structuredContent as { lines: unknown[] }).lines, []);
+});
+
+await check("the same confirmation can't place a second order", async () => {
+  const again = await client.callTool({ name: "place_order", arguments: { confirmation_id: confirmation } });
+  assert.match(JSON.stringify(again.content), /CONFIRMATION_USED/);
 });
 
 await client.close();

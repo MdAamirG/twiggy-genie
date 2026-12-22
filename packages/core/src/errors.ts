@@ -13,7 +13,14 @@ export type ErrorCode =
   | "RESTAURANT_CLOSED"
   | "DIFFERENT_RESTAURANT"
   | "INVALID_QUANTITY"
-  | "CART_BLOCKED";
+  | "CART_BLOCKED"
+  | "CART_EMPTY"
+  | "ADDRESS_REQUIRED"
+  | "CONFIRMATION_INVALID"
+  | "CONFIRMATION_EXPIRED"
+  | "CONFIRMATION_USED"
+  | "CART_CHANGED"
+  | "ACKNOWLEDGEMENT_REQUIRED";
 
 /** A failure the caller should see. `message` is written for a model or a user to read. */
 export class AppError extends Error {

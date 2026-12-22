@@ -3,6 +3,9 @@ import { recordInjections } from "@twiggy/core";
 import { openConfiguredDb, seed } from "@twiggy/db";
 import { createApp } from "./app.ts";
 
+const confirmTtlSeconds = Number(process.env.CONFIRM_TTL_SECONDS || 300);
+if (!(confirmTtlSeconds > 0)) throw new Error("CONFIRM_TTL_SECONDS must be a number above 0");
+
 const started = performance.now();
 const { db, migrate } = await openConfiguredDb();
 // If any of these fails, the process exits here instead of serving a half-ready database.
@@ -14,6 +17,7 @@ console.log(`Database ready in ${Math.round(performance.now() - started)} ms, da
 const app = createApp({
   db,
   now: () => new Date(),
+  confirmTtlSeconds,
   enforceOpenHours: process.env.ENFORCE_OPEN_HOURS === "true",
 });
 

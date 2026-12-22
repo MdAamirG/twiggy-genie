@@ -18,38 +18,19 @@ type Cart = {
   warnings: string[];
 };
 
-/** A user with one connected client. `add` and `view` expect success; `refusal` expects an error. */
+/** A user with one connected client. `refusal` expects an error; the others expect success. */
 async function shopper(profile: object = {}, on = api) {
-  const token = await on.evalToken(profile);
-  const client = await on.connect["SDK v2 client"](token);
-  const call = async (name: string, args: object) => {
-    const result = await client.callTool({ name, arguments: { ...args } });
-    const text = (result.content as { text: string }[])[0]!.text;
-    return { failed: result.isError === true, text, cart: result.structuredContent as Cart };
-  };
-  const succeed = async (name: string, args: object) => {
-    const { failed, text, cart } = await call(name, args);
-    expect(failed, text).toBe(false);
-    return cart;
-  };
-  const read = async (name: string, args: object) => (await client.callTool({ name, arguments: { ...args } })).structuredContent;
+  const { token, succeed, fail } = await on.connectUser(profile);
   return {
     token,
-    search: async (query: string) =>
-      (await read("search_restaurants", { query })) as {
-        restaurants: object[];
-        excluded_summary: { reasons: { reason: string }[] };
-      },
+    search: (query: string) =>
+      succeed<{ restaurants: object[]; excluded_summary: { reasons: { reason: string }[] } }>("search_restaurants", { query }),
     menu: async (restaurant_id: string) =>
-      ((await read("get_menu", { restaurant_id })) as { dishes: { id: string; safe_for_you: boolean; blocked_reason?: string }[] })
+      (await succeed<{ dishes: { id: string; safe_for_you: boolean; blocked_reason?: string }[] }>("get_menu", { restaurant_id }))
         .dishes,
-    add: (dish_id: string, args: object = {}) => succeed("add_to_cart", { dish_id, ...args }),
-    view: () => succeed("view_cart", {}),
-    refusal: async (dish_id: unknown, args: object = {}) => {
-      const { failed, text } = await call("add_to_cart", { dish_id, ...args });
-      expect(failed, text).toBe(true);
-      return (JSON.parse(text) as { error: { code: string; message: string } }).error;
-    },
+    add: (dish_id: string, args: object = {}) => succeed<Cart>("add_to_cart", { dish_id, ...args }),
+    view: () => succeed<Cart>("view_cart"),
+    refusal: (dish_id: unknown, args: object = {}) => fail("add_to_cart", { dish_id, ...args }),
   };
 }
 const quantities = (cart: Cart) => cart.lines.map((line) => [line.dish_id, line.quantity]);
