@@ -7,7 +7,9 @@ const localRewrites = ["/api/:path*", "/mcp", "/health"].map((source) => ({
 }));
 
 const config: NextConfig = {
-  agentRules: false, // or `next dev` writes an AGENTS.md here
+  // Or `next dev` writes an AGENTS.md here.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   rewrites: () => Promise.resolve(process.env.VERCEL ? [] : localRewrites),
 };
 
