@@ -71,6 +71,7 @@ export async function startApi({ enforceOpenHours = false } = {}) {
     };
     return {
       token,
+      call,
       succeed: async <T>(name: string, args: object = {}) => {
         const { isError, text, structuredContent } = await call(name, args);
         expect(isError, text).toBeFalsy();

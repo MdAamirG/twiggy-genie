@@ -324,12 +324,12 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Every tool asks one function, `eaterOf`, what the user must avoid:** the profile, the cart's exclusions and anything said in
   this call. So `search_restaurants`, `get_menu` and the cart always agree on what is safe. The safety check doesn't compile
   without the exclusions, so a new tool can't forget them. An allergy said only in a search still isn't stored.
-- **Left for issue 11:** placing an order must end the exclusions, and `preview_order` returns `CART_BLOCKED`.
+- **Placing an order** ends the exclusions too, and `preview_order` returns `CART_BLOCKED` for a line they block (D43).
 
 ### D43 · Preview and place details (extends D12, D22) ✅ 22 Dec
 - **Order of checks when placing:** the id is the user's own, unused, unexpired, the cart is the same, no line is blocked, the
   total is acknowledged. "Used" comes before "expired", so a client that lost its connection still gets its `order_id` later.
-- **The cart row is the lock.** Placing takes the same lock as `add_to_cart` and reads everything after it, so of several calls
+- **The cart row is the lock.** Placing takes the same lock as `add_to_cart` and reads everything after it, the profile included, so of several calls
   at once the first places the order and the rest see it. `orders.confirmation_id` is also unique. As in D41, the tests can't prove
   this, because their database runs one transaction at a time; it has to be checked on the live API.
 - **Used isn't stored:** a confirmation is used when an order has its id. One fact in one place can't disagree with itself.

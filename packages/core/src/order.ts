@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, auditLog, carts, eq, orderItems, orderPreviews, orders } from "@twiggy/db";
+import { and, auditLog, carts, eq, orderItems, orderPreviews, orders, users } from "@twiggy/db";
 import { z } from "zod";
 import { cartOutput, describeCart, endedWarning, type Line, linesOf, prepMinutes, requireNoBlockedLines } from "./cart.ts";
 import type { Context } from "./context.ts";
@@ -89,13 +89,16 @@ export async function previewOrder(ctx: Context, input: unknown): Promise<z.outp
 
 /** Places the previewed order, once. A refusal changes nothing, so the confirmation can be used again (D22). */
 export async function placeOrder(ctx: Context, input: unknown): Promise<z.output<typeof placeOrderOutput>> {
-  const { db, user, now } = ctx;
+  const { db, now } = ctx;
   const { confirmation_id, acknowledge_total } = parse(placeOrderInput, input);
   return logRefusal(ctx, "place_order", () =>
     db.transaction(async (tx) => {
       // Calls at once wait here for each other and for add_to_cart. Everything is read after this, so that a call that
       // waited sees the order the first one placed.
-      const [cartRow] = await tx.select().from(carts).where(eq(carts.user_id, user.id)).for("update");
+      const [cartRow] = await tx.select().from(carts).where(eq(carts.user_id, ctx.user.id)).for("update");
+      // The profile too: an allergy or address may have been saved while this call waited.
+      const [saved] = await tx.select().from(users).where(eq(users.id, ctx.user.id));
+      const user = saved!;
 
       const [preview] = await tx
         .select()
@@ -122,7 +125,7 @@ export async function placeOrder(ctx: Context, input: unknown): Promise<z.output
           "The cart, a price or the delivery address changed after the preview. Preview the order and ask the user again.",
         );
       }
-      const cart = describeCart(ctx, lines, await eaterOf(tx, user));
+      const cart = describeCart({ ...ctx, user }, lines, await eaterOf(tx, user));
       requireNoBlockedLines(cart);
       if (preview.ack_reasons.length > 0 && acknowledge_total !== cart.total) {
         throw new AppError(

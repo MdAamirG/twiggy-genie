@@ -1,5 +1,5 @@
 import { userForToken } from "@twiggy/core";
-import { auditLog, dishes, eq, orders, users } from "@twiggy/db";
+import { auditLog, dishes, eq, orders, restaurants, users } from "@twiggy/db";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { startApi } from "./testing.ts";
 
@@ -19,7 +19,7 @@ type Order = { order_id: string; status: string; total: number; warnings: string
 type Cart = { lines: { dish_id: string; quantity: number }[]; exclusions: string[] };
 
 async function shopper(profile: object = {}, on = api) {
-  const { token, succeed, fail } = await on.connectUser(profile);
+  const { token, call, succeed, fail } = await on.connectUser(profile);
   return {
     id: (await userForToken(on.db, token))!.id,
     add: (dish_id: string, args: object = {}) => succeed<Cart>("add_to_cart", { dish_id, ...args }),
@@ -28,6 +28,9 @@ async function shopper(profile: object = {}, on = api) {
     preview: (args: object = {}) => succeed<Preview>("preview_order", args),
     refusedPreview: (args: object = {}) => fail("preview_order", args),
     place: (confirmation_id: string, args: object = {}) => succeed<Order>("place_order", { confirmation_id, ...args }),
+    /** Either outcome, for calls that race. */
+    tryPlace: async (confirmation_id: string) =>
+      JSON.parse((await call("place_order", { confirmation_id })).text) as Order | { error: object },
     refusedPlace: (confirmation_id: unknown, args: object = {}) => fail("place_order", { confirmation_id, ...args }),
   };
 }
@@ -267,6 +270,21 @@ describe("G-ALG, G-DIET, G-OPEN: safety is checked again when placing", () => {
   });
 });
 
+test("G-OPEN: once is_open turns false, the cart can't be previewed or placed", async () => {
+  const user = await shopper();
+  await user.add(DOSA);
+  const { confirmation_id } = await user.preview();
+  const setOpen = (is_open: boolean) => api.db.update(restaurants).set({ is_open }).where(eq(restaurants.id, "R001"));
+  try {
+    await setOpen(false);
+    expect(await user.refusedPreview()).toMatchObject({ code: "CART_BLOCKED" });
+    expect(await user.refusedPlace(confirmation_id)).toMatchObject({ code: "CART_BLOCKED" });
+  } finally {
+    await setOpen(true);
+  }
+  expect((await user.place(confirmation_id)).status).toBe("PLACED");
+});
+
 describe("G-HIGH, G-BUDGET: large or over-budget totals need the exact total", () => {
   const twoDosas = async (profile: object) => {
     const user = await shopper(profile);
@@ -352,22 +370,18 @@ test("G-CHAT: placing an order empties the cart and ends its exclusions, and say
 });
 
 // The test database runs one transaction at a time, so this doesn't prove the row lock (D41).
-test("G-CONF: ten calls at once with one confirmation place one order", async () => {
+test("G-CONF: of ten calls at once with one confirmation, one places the order and the rest are told its id", async () => {
   const user = await shopper();
   await user.add(DOSA);
   const { confirmation_id } = await user.preview();
-  const [order_id] = (
-    await Promise.all(
-      Array.from({ length: 10 }, async () => {
-        try {
-          return (await user.place(confirmation_id)).order_id;
-        } catch {
-          return undefined;
-        }
-      }),
-    )
-  ).filter(Boolean);
+  const results = await Promise.all(Array.from({ length: 10 }, () => user.tryPlace(confirmation_id)));
+  const placed = results.filter((result) => "order_id" in result);
+  const refused = results.filter((result) => "error" in result);
 
+  expect(placed).toHaveLength(1);
+  const { order_id } = placed[0]!;
+  expect(refused).toHaveLength(9);
+  for (const { error } of refused) expect(error).toMatchObject({ code: "CONFIRMATION_USED", details: { order_id } });
   expect((await ordersOf(user.id)).map((order) => order.id)).toEqual([order_id]);
   expect((await user.view()).lines).toEqual([]);
 });

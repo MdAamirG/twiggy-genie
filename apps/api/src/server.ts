@@ -4,7 +4,7 @@ import { openConfiguredDb, seed } from "@twiggy/db";
 import { createApp } from "./app.ts";
 
 const confirmTtlSeconds = Number(process.env.CONFIRM_TTL_SECONDS || 300);
-if (!(confirmTtlSeconds > 0)) throw new Error("CONFIRM_TTL_SECONDS must be a number above 0");
+if (!(confirmTtlSeconds > 0 && Number.isFinite(confirmTtlSeconds))) throw new Error("CONFIRM_TTL_SECONDS must be a number above 0");
 
 const started = performance.now();
 const { db, migrate } = await openConfiguredDb();
