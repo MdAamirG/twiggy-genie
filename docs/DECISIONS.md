@@ -569,7 +569,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   | Render directly | 76 of 76, each on its own | 13 / 310 ms | 76 s |
 
 - **Decision:** Genie's chat goes through the web address like everything else, and the limit of 75 seconds per turn stands (D56).
-- **Still to check:** the same through the Next.js app, once it replaces the placeholder (issue 20).
+- **The same through the Next.js app:** checked on its preview, see D62.
 
 ### D61 · Models can be switched in the middle of a turn; OpenRouter uses Nemotron 3 Ultra (details of D35, D56) ✅ 22 Dec
 - **Checked with real keys** and our own `/mcp`. A turn started on 3.5 Flash-Lite, searched, then got a forced 429 on every later
@@ -587,3 +587,20 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   with a warning in the log. Saved chats must keep the provider details of each tool call.
 - **Not checked:** a model that fails after part of its reply has already been streamed. Issue 30 has to cover that.
 - **Trade-off:** free OpenRouter models come and go. The model is a setting, so replacing it needs no code.
+
+### D62 · How the web app is built and forwards the API (details of D6, D14) ✅ 22 Dec
+- **`vercel.json` holds only the framework and the rewrites** for `/api`, `/mcp` and `/health`, the same ones the placeholder used.
+  `next.config.ts` repeats them for local use, pointing at `localhost:8787`, and does nothing on Vercel.
+- **The trade-off:** the three paths are written twice. In exchange, the live forwarding stayed exactly as it was tested.
+- **The first builds failed on Vercel** although the app compiled. The placeholder's Output Directory setting in the Vercel project made
+  it look for the build in the wrong folder. Clearing that setting fixed it.
+- **Checked on the preview:** the whole smoke test passes. A public live stream, forwarded by a throwaway rewrite, stayed open for the
+  78 seconds measured:
+
+  | Path | Events | Longest gap | Age of an event on arrival, median / 95% |
+  |---|---|---|---|
+  | Through Next.js on Vercel | 2,486 | 963 ms | 502 / 985 ms |
+  | Directly | 2,514 | 365 ms | 108 / 424 ms |
+
+  So the forwarding adds less than half a second to a typical piece, and doesn't hold a reply back until it is complete.
+- **Visitors are still limited one by one:** logins with a made-up `X-Forwarded-For` were counted as one visitor and refused after 10.

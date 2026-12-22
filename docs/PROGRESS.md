@@ -21,7 +21,7 @@ live link.
 
 ### Day 3 · Wed 23 Dec: Genie
 - [x] Design settled (D35, D49 to D59)
-- [x] Risk checks: streaming through Vercel (D60), switching models mid-turn (D61)
+- [x] Risk checks: streaming through Vercel (D60), switching models mid-turn (D61), Next.js in place of the placeholder (D62)
 - [ ] Agent loop (AI SDK + MCP client on own `/mcp`), ask-vs-act policy, consent gate on `place_order`
 - [ ] Streaming chat UI with tool-call cards + live cart panel (G1)
 - [ ] Multi-turn edits: make it two, swap for less spicy, change restaurant
