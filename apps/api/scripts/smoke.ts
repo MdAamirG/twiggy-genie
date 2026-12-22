@@ -164,7 +164,7 @@ await check("the same confirmation can't place a second order", async () => {
   assert.match(JSON.stringify(again.content), /CONFIRMATION_USED/);
 });
 
-type Tracked = { order_id: string; status: string; eta_minutes_remaining: number; timeline: { status: string }[]; simulation_note?: string };
+type Tracked = { order_id: string; status: string; eta_minutes_remaining: number; timeline: { status: string }[]; expected_delivery_at?: string; simulation_note?: string };
 
 await check("track_order finds it as the latest order, with a timeline and the time the preview showed", async () => {
   const result = await client.callTool({ name: "track_order", arguments: {} });
@@ -176,6 +176,7 @@ await check("track_order finds it as the latest order, with a timeline and the t
   assert.ok(left <= eta && left >= eta - 5, `preview said ${eta} minutes, tracking says ${left}`); // a slow network costs a few
   console.log(`      ${left} minutes left, preview said ${eta}. ${order.simulation_note ?? "Real time."}`);
   assert.equal(placed.simulation_note, order.simulation_note);
+  assert.equal(placed.expected_delivery_at, order.expected_delivery_at);
   const minutes = (Date.parse(placed.expected_delivery_at) - Date.now()) / 60_000;
   assert.ok(minutes > 0 && (minutes < eta - 5 || !order.simulation_note), `arrives in ${minutes} real minutes`);
   console.log(`      It really arrives at ${placed.expected_delivery_at}, in ${Math.round(minutes)} minutes.`);

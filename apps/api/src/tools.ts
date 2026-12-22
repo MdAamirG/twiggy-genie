@@ -98,7 +98,7 @@ export const TOOLS = {
   track_order: {
     description:
       "See where an order is: its status, the minutes left until delivery and when each stage happens. Without an " +
-      "order_id it is the user's latest order. If there is a simulation_note, tell the user.",
+      "order_id it is the user's latest order. For a clock time, use expected_delivery_at. If there is a simulation_note, tell the user.",
     input: trackOrderInput,
     output: trackOrderOutput,
     annotations: { readOnlyHint: true },

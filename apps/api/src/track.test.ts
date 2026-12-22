@@ -16,6 +16,7 @@ type Order = {
   total: number;
   address: string;
   eta_minutes_remaining?: number;
+  expected_delivery_at?: string;
   timeline: { status: string; minute: number; reached: boolean; at?: string }[];
   simulation_note?: string;
 };
@@ -64,6 +65,7 @@ describe("tracking", () => {
       total: 343,
       address: "Test address, Bengaluru",
       eta_minutes_remaining: 40,
+      expected_delivery_at: "2026-12-22T12:40:00+05:30",
       timeline: [
         { status: "PLACED", minute: 0, reached: true, at: NOON.toISOString() },
         { status: "ACCEPTED", minute: 1, reached: false },
@@ -250,7 +252,7 @@ describe("cancelling", () => {
 
 });
 
-describe("placing says when the order really arrives", () => {
+describe("placing and tracking say when the order really arrives", () => {
   type Placed = { order_id: string; placed_at: string; eta_min: number; expected_delivery_at: string; simulation_note?: string };
   async function place(on: typeof api) {
     on.clock.now = NOON;
@@ -269,9 +271,15 @@ describe("placing says when the order really arrives", () => {
     expect(placed).toMatchObject({ eta_min: 40, expected_delivery_at: expected });
 
     on.clock.now = new Date(Date.parse(expected) - 1000);
-    expect((await track()).status).toBe("OUT_FOR_DELIVERY");
+    expect(await track()).toMatchObject({ status: "OUT_FOR_DELIVERY", expected_delivery_at: expected });
     on.clock.now = new Date(expected);
-    expect((await track()).status).toBe("DELIVERED");
+    expect(await track()).toMatchObject({ status: "DELIVERED", expected_delivery_at: expected });
+  });
+
+  test("a cancelled order has no arrival time", async () => {
+    const user = await customer();
+    expect(await user.cancel(await user.order())).not.toHaveProperty("expected_delivery_at");
+    expect(await user.track()).not.toHaveProperty("expected_delivery_at");
   });
 
   test("with the same simulation note as tracking, and none in real time", async () => {

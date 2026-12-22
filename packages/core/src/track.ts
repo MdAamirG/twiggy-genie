@@ -2,9 +2,9 @@ import { and, asc, type Db, desc, eq, orderItems, orders, restaurants } from "@t
 import { z } from "zod";
 import type { Context } from "./context.ts";
 import { AppError, idText, parse } from "./errors.ts";
-import { logRefusal, orderOutput, simulation_note } from "./order.ts";
+import { expected_delivery_at, logRefusal, orderOutput, simulation_note } from "./order.ts";
 import { publicRestaurant } from "./restaurant.ts";
-import { realTime, simulationNote } from "./simulation.ts";
+import { arrivalOf, realTime, simulationNote } from "./simulation.ts";
 
 const STATUSES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"] as const;
 
@@ -21,6 +21,7 @@ export const trackOrderOutput = orderOutput.omit({ eta_min: true, warnings: true
   status: z.enum(STATUSES),
   placed_at: z.string().describe("ISO 8601, UTC"),
   eta_minutes_remaining: z.number().optional().describe("Minutes until delivery, counting down from the preview's eta_min. Missing when the order is cancelled"),
+  expected_delivery_at: expected_delivery_at.optional(),
   timeline: z.array(
     z.object({
       status: z.enum(STATUSES),
@@ -122,7 +123,10 @@ async function describeOrder(db: Db, order: Order, clock: Clock): Promise<z.outp
     lines: items.map((item) => ({ ...item, line_total: item.price * item.quantity })),
     total: order.total,
     address: order.address_text,
-    ...(!order.cancelled_at && { eta_minutes_remaining: Math.max(0, minutesLeft) }),
+    ...(!order.cancelled_at && {
+      eta_minutes_remaining: Math.max(0, minutesLeft),
+      expected_delivery_at: arrivalOf(order, clock.simSpeed),
+    }),
     timeline: timeline.map(({ at, ...stage }) => ({ ...stage, ...(stage.reached && { at: at.toISOString() }) })),
     ...simulationNote(clock.simSpeed),
   });

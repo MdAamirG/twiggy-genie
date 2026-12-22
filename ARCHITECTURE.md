@@ -114,7 +114,7 @@ schemas exported from core and published as JSON Schema (`inputSchema` + `output
 | `view_cart` | none | restaurant, lines (`blocked_reason` if no longer orderable), exclusions, total, `eta_min`, `warnings` | Order of checks and details: D41 |
 | `preview_order` | `budget?` | `confirmation_id`, `expires_in_s`, lines, total, ETA, address, `needs_acknowledgement`, `acknowledgement_reasons` | Re-validates everything. `budget` can only lower the profile's limit |
 | `place_order` | `confirmation_id, acknowledge_total?` | `order_id`, `status`, `placed_at`, `expected_delivery_at`, lines, total, ETA, address, `warnings`, `simulation_note` | See G-CONF in GUARDRAILS.md, D22 and D43 |
-| `track_order` | `order_id?` | status, `eta_minutes_remaining`, timeline, lines, total, address, `simulation_note` | Latest order if omitted (D44) |
+| `track_order` | `order_id?` | status, `eta_minutes_remaining`, `expected_delivery_at`, timeline, lines, total, address, `simulation_note` | Latest order if omitted (D44) |
 | `cancel_order` | `order_id` | the order, as in `track_order` | Only before OUT_FOR_DELIVERY; repeating it is harmless (D31) |
 
 Errors are returned with `isError: true` and one JSON text block holding a machine code and a sentence the model can
