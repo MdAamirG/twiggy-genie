@@ -36,7 +36,8 @@ Read before working: `ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/GUARDRAILS.md
 
 ```
 pnpm i              # install
-pnpm dev            # api on :8787, restarts on change
+pnpm dev            # web on :3000 and api on :8787, both reload on change
+pnpm build          # build the web app
 pnpm start          # api as production runs it
 pnpm db:migrate     # apply migrations
 pnpm db:seed        # load data/*.json; skipped if unchanged
@@ -47,8 +48,7 @@ pnpm lint
 pnpm typecheck
 ```
 
-Planned, not built yet: `pnpm evals`, and the web app on :3000 in `pnpm dev`. Move each
-one up when it works.
+Planned, not built yet: `pnpm evals`. Move it up when it works.
 
 ## How to work
 

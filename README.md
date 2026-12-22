@@ -29,14 +29,14 @@ Needs Node 24.7 or later and pnpm (`corepack enable`).
 ```bash
 pnpm i
 cp .env.example .env              # leave DATABASE_URL empty to use an embedded database
-pnpm dev                          # api on http://localhost:8787; sets up the database on first start
+pnpm dev                          # web on http://localhost:3000, api on http://localhost:8787; sets up the database on first start
 ```
 
 Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`. With the API running, `pnpm smoke [base-url]` checks its public
 contract the way a grader would; it defaults to the local server. So far the API has accounts, test tokens and all
 eight MCP tools, from search to tracking and cancelling an order. On the live link an order is delivered in about 15
 minutes, because the simulation runs 3× faster than real time. The same tools are available
-over REST, documented at [`/api/docs`](https://twiggy-genie-web-beta.vercel.app/api/docs). The web app is not built yet.
+over REST, documented at [`/api/docs`](https://twiggy-genie-web-beta.vercel.app/api/docs). The web app is only a start page so far.
 
 ## Get a test token (for MCP clients and automated tests)
 
