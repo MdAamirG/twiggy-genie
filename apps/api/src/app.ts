@@ -18,6 +18,9 @@ import {
 import { type Context as Call, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { handleMcp } from "./mcp.ts";
+import { DOCS_PAGE, openApi } from "./openapi.ts";
+import { REST_ROUTES } from "./rest.ts";
+import { type Tool, TOOLS } from "./tools.ts";
 
 const STATUS: Record<ErrorCode, 400 | 401 | 404 | 409 | 500> = {
   VALIDATION_ERROR: 400,
@@ -52,6 +55,8 @@ const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: "Lax", path: "/
 
 /** Undefined when the body isn't JSON, which core then refuses in our error format. */
 const jsonBody = (c: Call): Promise<unknown> => c.req.json().catch(() => undefined);
+/** For routes where every field can be left out, and so the body too. */
+const optionalBody = async (c: Call): Promise<unknown> => ((await c.req.text()) ? jsonBody(c) : {});
 
 type Options = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds" | "simSpeed"> & { now: () => Date };
 
@@ -72,7 +77,7 @@ export function createApp({ now, ...settings }: Options) {
     c.json({
       name: "Twiggy API",
       description: "Order food from any AI assistant. Connect an MCP client to /mcp with a bearer token.",
-      links: { health: "/health", mcp: "/mcp", web: "https://twiggy-genie-web-beta.vercel.app" },
+      links: { health: "/health", mcp: "/mcp", docs: "/api/docs", web: "https://twiggy-genie-web-beta.vercel.app" },
       test_token: {
         method: "POST",
         path: "/api/eval/token",
@@ -84,8 +89,7 @@ export function createApp({ now, ...settings }: Options) {
 
   app.post("/api/eval/token", async (c) => {
     // An empty body means every field is missing, so they all get their defaults (D26).
-    const body: unknown = (await c.req.text()) ? await jsonBody(c) : {};
-    const userId = await createEvalUser(db, now(), body);
+    const userId = await createEvalUser(db, now(), await optionalBody(c));
     const { token } = await issueToken(db, now(), userId, { kind: "eval" });
     return c.json({ token });
   });
@@ -109,11 +113,15 @@ export function createApp({ now, ...settings }: Options) {
     return c.body(null, 204);
   });
 
+  const sessionUser = async (c: Call) => {
+    const session = getCookie(c, SESSION_COOKIE);
+    return session ? userForToken(db, now(), session, "session") : undefined;
+  };
+
   /** The logged-in user. Assistants' tokens don't count, wherever they are sent, or one could weaken a profile (D24). */
   const loggedIn = async (c: Call) => {
     c.header("Cache-Control", "no-store");
-    const session = getCookie(c, SESSION_COOKIE);
-    const user = session && (await userForToken(db, now(), session, "session"));
+    const user = await sessionUser(c);
     if (!user) throw new AppError("UNAUTHORIZED", "Log in first. Tokens for assistants can only shop.");
     return user;
   };
@@ -122,19 +130,38 @@ export function createApp({ now, ...settings }: Options) {
   app.put("/api/profile", async (c) => c.json(await updateProfile(db, await loggedIn(c), await jsonBody(c))));
 
   app.post("/api/tokens", async (c) => c.json(await createToken(db, now(), await loggedIn(c), await jsonBody(c)), 201));
-  app.get("/api/tokens", async (c) => c.json({ tokens: await listTokens(db, await loggedIn(c)) }));
+  app.get("/api/tokens", async (c) => c.json(await listTokens(db, await loggedIn(c))));
   app.delete("/api/tokens/:id", async (c) => {
     await revokeToken(db, await loggedIn(c), c.req.param("id"));
     return c.body(null, 204);
   });
 
-  app.all("/mcp", async (c) => {
+  const bearerUser = async (c: Call) => {
     const token = /^Bearer (\S+)$/i.exec(c.req.header("authorization") ?? "")?.[1];
     const user = token && (await userForToken(db, now(), token));
-    if (!user) {
-      c.header("WWW-Authenticate", `Bearer realm="twiggy"${token ? ', error="invalid_token"' : ""}`);
-      throw new AppError("UNAUTHORIZED", "Send a valid token in the header: Authorization: Bearer <token>.");
-    }
+    if (user) return user;
+    c.header("WWW-Authenticate", `Bearer realm="twiggy"${token ? ', error="invalid_token"' : ""}`);
+    throw new AppError("UNAUTHORIZED", "Send a valid token in the header: Authorization: Bearer <token>.");
+  };
+
+  for (const { method, path, tool, status = 200 } of REST_ROUTES) {
+    const { run }: Tool = TOOLS[tool];
+    app.on(method, path, async (c) => {
+      c.header("Cache-Control", "no-store");
+      // A bearer token, if sent, is the one that counts: a bad one must not fall back to someone's session.
+      const user = (!c.req.header("authorization") && (await sessionUser(c))) || (await bearerUser(c));
+      const params: Record<string, string> = c.req.param();
+      const input = method === "GET" || Object.keys(params).length > 0 ? params : await optionalBody(c);
+      return c.json(await run({ ...settings, user, now: now(), source: "rest" }, input), status);
+    });
+  }
+
+  const spec = openApi(SESSION_COOKIE);
+  app.get("/api/openapi.json", (c) => c.json(spec));
+  app.get("/api/docs", (c) => c.html(DOCS_PAGE));
+
+  app.all("/mcp", async (c) => {
+    const user = await bearerUser(c);
     return handleMcp({ ...settings, user, now: now(), source: "mcp" }, c.req.raw);
   });
 

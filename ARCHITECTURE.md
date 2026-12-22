@@ -122,6 +122,18 @@ relay (`{"error": {"code": "ALLERGEN_BLOCKED", "message": "…", "details": {…
 looping. They carry no `structuredContent`: SDK clients would reject it against the tool's output schema (D18).
 REST uses the same body with an HTTP status.
 
+**The same tools over REST** (D46), with a login session or a bearer token. Accounts, profile and tokens have routes too. All of
+them are documented at `/api/docs`, from the specification at `/api/openapi.json`.
+
+| Route | Tool |
+|---|---|
+| `POST /api/search` | `search_restaurants` |
+| `GET /api/restaurants/:restaurant_id/menu` | `get_menu` |
+| `GET /api/cart`, `POST /api/cart/items` | `view_cart`, `add_to_cart` |
+| `POST /api/orders/preview`, `POST /api/orders` | `preview_order`, `place_order` |
+| `GET /api/orders/latest`, `GET /api/orders/:order_id` | `track_order` |
+| `POST /api/orders/:order_id/cancel` | `cancel_order` |
+
 **Error codes.** Append-only: never rename or remove one (D33).
 
 | Area | Codes |

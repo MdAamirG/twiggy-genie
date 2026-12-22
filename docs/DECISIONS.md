@@ -388,3 +388,15 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   - A pin with lat and lng swapped was accepted, which gave ETAs of thousands of minutes. Hence the 50 km rule.
   - Changing only the city kept the old address, so an order would have gone there. Hence the rule on moving.
   - Another site's form could log a visitor in to its own account. Hence the JSON rule at login.
+
+### D46 · REST shopping routes and API docs ✅ 22 Dec
+- **One table (`apps/api/src/tools.ts`) defines the eight tools:** description, input, output and the core function to run. MCP, the
+  REST routes and the documentation are all made from it, so a rule or a field can't be in one and not in another.
+- **Search is `POST /api/search`** with the tool's own JSON. Rejected: `GET` with query parameters. Numbers and lists would need
+  parsing outside core, and allergies would end up in URLs, which get logged.
+- **Sign-in:** a bearer token or the login session. If both are sent the token counts, and a bad one is a 401: it doesn't fall back
+  to the session. An assistant's token still can't be used as the session cookie (D24).
+- **Docs:** an OpenAPI 3.1 file made from the Zod schemas, shown by Swagger UI at `/api/docs`. Swagger UI comes from a CDN at a
+  fixed version with integrity hashes, because the page shares an origin with the session cookie. Rejected: an npm package for
+  it, which would add a dependency for one static page.
+- **Trade-off:** the descriptions are written for models, so some read oddly to a developer.

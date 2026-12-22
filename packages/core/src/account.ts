@@ -10,12 +10,12 @@ export const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const email = z.string().trim().toLowerCase().max(254);
 const password = z.string().max(200);
 
-const signUpInput = profileInput.required({ name: true, city: true }).extend({
+export const signUpInput = profileInput.required({ name: true, city: true }).extend({
   email: email.pipe(z.email()),
   password: password.min(8),
 });
 
-const logInInput = z.object({ email, password });
+export const logInInput = z.object({ email, password });
 
 export async function signUp(db: Db, now: Date, input: unknown) {
   const { email, password, ...profile } = parse(signUpInput, input);

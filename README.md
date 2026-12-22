@@ -35,7 +35,8 @@ pnpm dev                          # api on http://localhost:8787; sets up the da
 Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`. With the API running, `pnpm smoke [base-url]` checks its public
 contract the way a grader would; it defaults to the local server. So far the API has accounts, test tokens and all
 eight MCP tools, from search to tracking and cancelling an order. On the live link an order is delivered in about 15
-minutes, because the simulation runs 3× faster than real time. The web app is not built yet.
+minutes, because the simulation runs 3× faster than real time. The same tools are available
+over REST, documented at [`/api/docs`](https://twiggy-genie-web-beta.vercel.app/api/docs). The web app is not built yet.
 
 ## Get a test token (for MCP clients and automated tests)
 

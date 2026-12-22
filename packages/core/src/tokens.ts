@@ -36,22 +36,26 @@ export async function userForToken(db: Db, now: Date, token: string, kind?: Kind
 export const endSession = (db: Db, token: string) =>
   db.delete(authTokens).where(and(eq(authTokens.token_hash, hash(token)), eq(authTokens.kind, "session")));
 
-const createTokenInput = z.strictObject({ name: typedText(100) });
+export const createTokenInput = z.strictObject({ name: typedText(100) });
+
+const tokenOutput = z.object({ id: z.string(), name: z.string().nullable(), created_at: z.string().describe("ISO 8601, UTC") });
+export const listTokensOutput = z.object({ tokens: z.array(tokenOutput) });
+export const createTokenOutput = tokenOutput.extend({ token: z.string().describe("Shown only this once") });
 
 /** A token for an assistant. It can shop, and nothing else (D24). */
-export async function createToken(db: Db, now: Date, user: User, input: unknown) {
+export async function createToken(db: Db, now: Date, user: User, input: unknown): Promise<z.output<typeof createTokenOutput>> {
   const { name } = parse(createTokenInput, input);
   const { id, token } = await issueToken(db, now, user.id, { kind: "mcp", name });
   return { id, name, created_at: now.toISOString(), token };
 }
 
-export async function listTokens(db: Db, user: User) {
+export async function listTokens(db: Db, user: User): Promise<z.output<typeof listTokensOutput>> {
   const rows = await db
     .select({ id: authTokens.id, name: authTokens.name, created_at: authTokens.created_at })
     .from(authTokens)
     .where(and(eq(authTokens.user_id, user.id), eq(authTokens.kind, "mcp")))
     .orderBy(asc(authTokens.created_at), asc(authTokens.id));
-  return rows.map((row) => ({ ...row, created_at: row.created_at.toISOString() }));
+  return { tokens: rows.map((row) => ({ ...row, created_at: row.created_at.toISOString() })) };
 }
 
 /** Deletes the token, so it stops working at once. */

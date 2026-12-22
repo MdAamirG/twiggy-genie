@@ -1,0 +1,157 @@
+import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
+import {
+  createTokenInput,
+  createTokenOutput,
+  evalInput,
+  evalOutput,
+  listTokensOutput,
+  logInInput,
+  profileInput,
+  profileOutput,
+  signUpInput,
+} from "@twiggy/core";
+import { REST_ROUTES } from "./rest.ts";
+import { type Tool, TOOLS } from "./tools.ts";
+
+type Documented = {
+  method: string;
+  path: string;
+  tag: string;
+  summary: string;
+  description?: string;
+  input?: StandardSchemaWithJSON;
+  output?: StandardSchemaWithJSON;
+  status?: number;
+  security: Record<string, string[]>[];
+};
+
+const SESSION = { session: [] };
+const BEARER = { bearer: [] };
+
+const ACCOUNT_ROUTES: Documented[] = [
+  {
+    ...{ method: "POST", path: "/api/eval/token", tag: "Test tokens", security: [], input: evalInput, output: evalOutput },
+    summary: "Create a test user and get their token",
+    description: "Every field is optional. The token works on /mcp and on the shopping routes.",
+  },
+  {
+    ...{ method: "POST", path: "/api/auth/signup", tag: "Account", security: [], input: signUpInput, output: profileOutput },
+    ...{ summary: "Create an account", description: "Doesn't log in.", status: 201 },
+  },
+  {
+    ...{ method: "POST", path: "/api/auth/login", tag: "Account", security: [], input: logInInput, output: profileOutput },
+    ...{ summary: "Log in", description: "Sets a session cookie that lasts 30 days." },
+  },
+  { method: "POST", path: "/api/auth/logout", tag: "Account", security: [], summary: "End the session", status: 204 },
+  { method: "GET", path: "/api/profile", tag: "Account", security: [SESSION], summary: "Read the profile", output: profileOutput },
+  {
+    ...{ method: "PUT", path: "/api/profile", tag: "Account", security: [SESSION], input: profileInput, output: profileOutput },
+    summary: "Change the profile",
+    description:
+      "Fields left out keep their value; null clears the address, map pin or budget. Moving to another city clears the address and " +
+      "pin, unless new ones are given.",
+  },
+  {
+    ...{ method: "POST", path: "/api/tokens", tag: "Assistant tokens", security: [SESSION] },
+    ...{ input: createTokenInput, output: createTokenOutput, status: 201 },
+    ...{ summary: "Create a token for an assistant", description: "The token is shown only this once. It can only shop." },
+  },
+  {
+    ...{ method: "GET", path: "/api/tokens", tag: "Assistant tokens", security: [SESSION] },
+    ...{ summary: "List your tokens", output: listTokensOutput },
+  },
+  {
+    ...{ method: "DELETE", path: "/api/tokens/:id", tag: "Assistant tokens", security: [SESSION] },
+    ...{ summary: "Revoke a token, at once", status: 204 },
+  },
+];
+
+const shopping = REST_ROUTES.map(({ tool, ...route }): Documented => {
+  const { description, input, output }: Tool = TOOLS[tool];
+  return { ...route, tag: "Shopping", security: [SESSION, BEARER], description, input, output };
+});
+
+type JsonSchema = { properties?: Record<string, { description?: string }>; required?: string[] };
+const jsonSchema = (schema: StandardSchemaWithJSON, side: "input" | "output"): JsonSchema => {
+  const { $schema: _, ...rest } = schema["~standard"].jsonSchema[side]({ target: "draft-2020-12" });
+  return rest;
+};
+const json = (schema: object) => ({ content: { "application/json": { schema } } });
+
+function operation({ method, path, tag, summary, description, input, output, status = 200, security }: Documented) {
+  const given = input && jsonSchema(input, "input");
+  const parameters = [...path.matchAll(/:(\w+)/g)].map(([, name = ""]) => ({
+    ...{ name, in: "path", required: true, schema: { type: "string" } },
+    description: given?.properties?.[name]?.description,
+  }));
+  const hasBody = given && method !== "GET" && parameters.length === 0;
+  return {
+    ...{ tags: [tag], summary, description, security },
+    ...(parameters.length > 0 && { parameters }),
+    ...(hasBody && { requestBody: { required: (given.required ?? []).length > 0, ...json(given) } }),
+    responses: {
+      [status]: { description: "Done", ...(output && json(jsonSchema(output, "output"))) },
+      default: { description: "Refused. `code` says why, and `message` can be shown to the user", ...json({ $ref: "#/components/schemas/Error" }) },
+    },
+  };
+}
+
+function pathsOf(routes: Documented[]) {
+  const paths: Record<string, Record<string, object>> = {};
+  for (const route of routes) {
+    const path = route.path.replaceAll(/:(\w+)/g, "{$1}");
+    paths[path] = { ...paths[path], [route.method.toLowerCase()]: operation(route) };
+  }
+  return paths;
+}
+
+/** Made from the schemas the API checks its input with, so the two can't disagree. */
+export const openApi = (sessionCookie: string) => ({
+  openapi: "3.1.0",
+  info: {
+    title: "Twiggy API",
+    version: "1.0.0",
+    description:
+      "Order food over REST, with the same rules and errors as the MCP tools on `/mcp`. To try it, get a token from " +
+      "`POST /api/eval/token` and put it in **Authorize**, or log in. All prices are in rupees.",
+  },
+  paths: pathsOf([...shopping, ...ACCOUNT_ROUTES]),
+  components: {
+    securitySchemes: {
+      bearer: { type: "http", scheme: "bearer", description: "A test token, or one made with POST /api/tokens" },
+      session: { type: "apiKey", in: "cookie", name: sessionCookie, description: "Set by POST /api/auth/login" },
+    },
+    schemas: {
+      Error: {
+        type: "object",
+        required: ["error"],
+        properties: {
+          error: {
+            type: "object",
+            required: ["code", "message"],
+            properties: { code: { type: "string" }, message: { type: "string" }, details: { type: "object" } },
+          },
+        },
+      },
+    },
+  },
+});
+
+const SWAGGER = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0";
+
+/** The hashes make the browser refuse a changed file: this page is on the same origin as the session cookie. */
+export const DOCS_PAGE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twiggy API</title>
+<link rel="stylesheet" href="${SWAGGER}/swagger-ui.css" integrity="sha256-frn1oSXkvJs/C3GGm2bRo9fFAfly9T1E75HCrmxb2l4=" crossorigin="anonymous">
+</head>
+<body>
+<div id="docs"></div>
+<script src="${SWAGGER}/swagger-ui-bundle.js" integrity="sha256-sWTFoiU15A2uCMACcWdKZ+Q37BlQmMVfzt+P+sesPIg=" crossorigin="anonymous"></script>
+<script>SwaggerUIBundle({ url: "/api/openapi.json", dom_id: "#docs" });</script>
+</body>
+</html>
+`;

@@ -26,7 +26,7 @@ export const profileInput = z.strictObject({
   budget: budget.nullable().optional(),
 });
 
-const profileOutput = z.object({
+export const profileOutput = z.object({
   name: z.string().nullable(),
   email: z.string().nullable(),
   city: z.string(),
@@ -90,7 +90,9 @@ export async function updateProfile(db: Db, user: User, input: unknown) {
   return profileOf(saved!);
 }
 
-const evalInput = z.object({
+export const evalOutput = z.object({ token: z.string() });
+
+export const evalInput = z.object({
   diet: z.string().nullish(),
   allergens: z.array(z.string()).nullish(),
   city: z.string().nullish(),

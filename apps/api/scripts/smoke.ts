@@ -191,6 +191,22 @@ await check("cancel_order cancels it, and cancelling again returns the same orde
 
 await client.close();
 
+await check("REST takes the same token, and gives the same answers and errors", async () => {
+  const headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+  const cart = await send("/api/cart", { headers });
+  assert.equal(cart.status, 200);
+  assert.deepEqual(((await cart.json()) as { lines: unknown[] }).lines, []);
+  const refused = await send("/api/orders/preview", { method: "POST", headers });
+  assert.equal(refused.status, 409);
+  assert.match(await refused.text(), /CART_EMPTY/);
+});
+
+await check("the API docs are served", async () => {
+  assert.match(await (await send("/api/docs")).text(), /openapi\.json/);
+  const { paths } = (await (await send("/api/openapi.json")).json()) as { paths: object };
+  assert.ok("/api/orders/preview" in paths);
+});
+
 // ---- A real account. Each run leaves one behind, because there is no way to delete an account.
 const account = { email: `smoke-${crypto.randomUUID()}@twiggy.test`, password: crypto.randomUUID() };
 const sendJson = (method: string, path: string, body?: object, headers: Record<string, string> = {}) =>
