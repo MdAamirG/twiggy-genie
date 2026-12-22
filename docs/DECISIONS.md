@@ -251,6 +251,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   use the same model, stay under 15 requests per minute, and record which model answered each turn.
 - **Why:** each step of a turn is a request, so 20 a day is about 4 ordering turns.
 - **Quotas reset at midnight Pacific time,** which is 1:30 PM in India in winter.
+- **Settings:** `LLM_MODEL`, `LLM_FALLBACK_MODEL` and `OPENROUTER_MODEL`, tried in that order.
 - **Lifetime:** Google has announced no shutdown for 3.5 Flash-Lite, and 7 May 2027 for 3.1 Flash-Lite. Both outlast the live link.
 - **Trade-off:** a smaller model than 3.6 Flash, so more of the behaviour has to be decided in code.
 
@@ -531,6 +532,8 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   change.
 - **Messages per visitor IP:** 10 a minute and 40 a day, told apart as in D47. A message is about 5 requests, and the two Gemini models
   give about 1,000 a day together. 150 a day was considered, but one visitor could then have used most of that.
+- **The daily limit is a setting,** `GENIE_DAILY_LIMIT`, 40 by default. A grader running all 40 sample intents through Genie from one
+  address would use it up, so it can be raised on Render without a code change.
 - **By IP, not by user,** because several people may share a demo account.
 - **Trade-off:** people behind one address share the 40.
 
