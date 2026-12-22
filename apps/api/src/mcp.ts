@@ -130,7 +130,7 @@ function buildServer(ctx: Context) {
     {
       description:
         "See where an order is: its status, the minutes left until delivery and when each stage happens. Without an " +
-        "order_id it is the user's latest order.",
+        "order_id it is the user's latest order. If there is a simulation_note, tell the user.",
       inputSchema: publishOnly(trackOrderInput),
       outputSchema: trackOrderOutput,
       annotations: { readOnlyHint: true },

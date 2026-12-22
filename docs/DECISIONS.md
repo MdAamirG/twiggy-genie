@@ -352,7 +352,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Every time a tool gives is in delivery minutes,** the dataset's scale: `eta_min`, `eta_minutes_remaining` and each stage's
   `minute`. So a preview that says 40 is followed by a track that says 40 and counts down.
   - Rejected: real minutes in `track_order`. It would say 14 right after the preview said 40.
-- **`SIM_SPEED` is how many delivery minutes pass in a real one.** When it isn't 1, `track_order` and `cancel_order` add a
+- **`SIM_SPEED` is how many delivery minutes pass in a real one.** When it is above 1, `track_order` and `cancel_order` add a
   `simulation_note` saying how much faster orders move, so nobody wonders why 40 minutes took 13. The one real time shown is
   `at`, when a stage happened; a stage still to come has none.
 - **`SIM_SPEED=3` in production** (set in Render; the default is 1). A typical order takes about 15 real minutes (the median

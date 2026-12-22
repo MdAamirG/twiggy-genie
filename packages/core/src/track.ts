@@ -42,7 +42,7 @@ export async function trackOrder(ctx: Context, input: unknown): Promise<z.output
     .where(and(eq(orders.user_id, ctx.user.id), order_id === undefined ? undefined : eq(orders.id, order_id)))
     .orderBy(desc(orders.placed_at))
     .limit(1);
-  if (!order) throw order_id === undefined ? new AppError("ORDER_NOT_FOUND", "The user has no orders yet.") : notFound(order_id);
+  if (!order) throw order_id === undefined ? new AppError("ORDER_NOT_FOUND", "The user has no orders yet.") : notFound();
   return describeOrder(ctx.db, order, ctx);
 }
 
@@ -57,7 +57,7 @@ export async function cancelOrder(ctx: Context, input: unknown): Promise<z.outpu
         .from(orders)
         .where(and(eq(orders.user_id, ctx.user.id), eq(orders.id, order_id)))
         .for("update");
-      if (!order) throw notFound(order_id);
+      if (!order) throw notFound();
       if (order.cancelled_at) return describeOrder(tx, order, ctx);
 
       const status = statusOf(timelineOf(order, ctx));
@@ -71,7 +71,8 @@ export async function cancelOrder(ctx: Context, input: unknown): Promise<z.outpu
   );
 }
 
-const notFound = (orderId: string) => new AppError("ORDER_NOT_FOUND", `There is no order with id ${orderId}.`);
+/** Leaves out the id: the message goes to the audit log, and the id can be any text of any size. */
+const notFound = () => new AppError("ORDER_NOT_FOUND", "There is no order with that id.");
 
 /**
  * Every stage, in the same delivery minutes as the ETA. `simSpeed` of them pass in a real one. Worked out from the order
@@ -122,7 +123,7 @@ async function describeOrder(db: Db, order: Order, clock: Clock): Promise<z.outp
     address: order.address_text,
     ...(!order.cancelled_at && { eta_minutes_remaining: Math.max(0, minutesLeft) }),
     timeline: timeline.map(({ at, ...stage }) => ({ ...stage, ...(stage.reached && { at: at.toISOString() }) })),
-    ...(clock.simSpeed !== 1 && {
+    ...(clock.simSpeed > 1 && {
       simulation_note: `This is a simulation: orders move ${clock.simSpeed}× faster than real time, so ${clock.simSpeed} of these minutes pass in one real minute.`,
     }),
   });

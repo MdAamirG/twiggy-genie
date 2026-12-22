@@ -5,7 +5,8 @@ import { startApi } from "./testing.ts";
 
 const api = await startApi();
 const fast = await startApi({ simSpeed: 3 });
-afterAll(() => Promise.all([api.stop(), fast.stop()]));
+const slow = await startApi({ simSpeed: 0.5 });
+afterAll(() => Promise.all([api.stop(), fast.stop(), slow.stop()]));
 
 type Order = {
   order_id: string;
@@ -119,6 +120,13 @@ describe("tracking", () => {
     expect(delivered.timeline.map((stage) => stage.at)).toEqual([0, 1 / 3, 2 / 3, 4, 40 / 3].map((m) => after(m).toISOString()));
   });
 
+  test("a simulation slower than real time isn't called faster", async () => {
+    const user = await customer(slow);
+    const order_id = await user.order();
+
+    expect(await user.track(order_id)).not.toHaveProperty("simulation_note");
+  });
+
   test("without an id it is the latest order", async () => {
     const user = await customer();
     const first = await user.order();
@@ -146,7 +154,7 @@ test("G-ISO: another user's order is refused like one that doesn't exist, for tr
   const hidden = [await stranger.refusedTrack({ order_id }), await stranger.refusedCancel({ order_id })];
   const unknown = [await stranger.refusedTrack({ order_id: "ord_x" }), await stranger.refusedCancel({ order_id: "ord_x" })];
   expect(hidden.map((e) => e.code)).toEqual(["ORDER_NOT_FOUND", "ORDER_NOT_FOUND"]);
-  expect(hidden.map((e) => e.message.replace(order_id, "ord_x"))).toEqual(unknown.map((e) => e.message));
+  expect(hidden).toEqual(unknown);
   expect((await owner.track(order_id)).status).toBe("PLACED");
 });
 
@@ -226,6 +234,14 @@ describe("cancelling", () => {
     const second = await user.order("D0005");
     expect((await user.track(second)).status).toBe("PLACED");
     expect((await user.track(order_id)).status).toBe("CANCELLED");
+  });
+
+  test("an unknown id is refused without copying it into the audit log, whatever its size", async () => {
+    const user = await customer();
+    await user.refusedCancel({ order_id: "x".repeat(100_000) });
+    const [entry] = await api.db.select().from(auditLog).where(eq(auditLog.user_id, user.id));
+
+    expect(entry?.reason).toMatch(/^ORDER_NOT_FOUND: .{1,100}$/);
   });
 
   test("needs an order id", async () => {
