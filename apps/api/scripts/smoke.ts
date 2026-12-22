@@ -149,14 +149,14 @@ await check("place_order without that confirmation fails", async () => {
   assert.match(JSON.stringify(invented.content), /CONFIRMATION_INVALID/);
 });
 
-const orderId = await check("place_order with it places the order and empties the cart", async () => {
+const { order_id: orderId, ...placed } = await check("place_order with it places the order and empties the cart", async () => {
   const placed = await client.callTool({ name: "place_order", arguments: { confirmation_id: confirmation } });
   assert.ok(!placed.isError, JSON.stringify(placed.content));
-  const order = placed.structuredContent as { order_id: string; status: string };
+  const order = placed.structuredContent as { order_id: string; status: string; expected_delivery_at: string; simulation_note?: string };
   assert.equal(order.status, "PLACED");
   const viewed = await client.callTool({ name: "view_cart", arguments: {} });
   assert.deepEqual((viewed.structuredContent as { lines: unknown[] }).lines, []);
-  return order.order_id;
+  return order;
 });
 
 await check("the same confirmation can't place a second order", async () => {
@@ -175,6 +175,10 @@ await check("track_order finds it as the latest order, with a timeline and the t
   const left = order.eta_minutes_remaining;
   assert.ok(left <= eta && left >= eta - 5, `preview said ${eta} minutes, tracking says ${left}`); // a slow network costs a few
   console.log(`      ${left} minutes left, preview said ${eta}. ${order.simulation_note ?? "Real time."}`);
+  assert.equal(placed.simulation_note, order.simulation_note);
+  const minutes = (Date.parse(placed.expected_delivery_at) - Date.now()) / 60_000;
+  assert.ok(minutes > 0 && (minutes < eta - 5 || !order.simulation_note), `arrives in ${minutes} real minutes`);
+  console.log(`      It really arrives at ${placed.expected_delivery_at}, in ${Math.round(minutes)} minutes.`);
   assert.deepEqual(
     order.timeline.map((stage) => stage.status),
     ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"],

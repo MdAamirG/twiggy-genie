@@ -14,9 +14,9 @@ live link.
 
 ### Day 2 · Tue 22 Dec: commerce + MCP, deployed
 - [x] First hour: MCP SDK v2 serves both a v1 and a v2 client; if anything fails, fall back to v1 (D32)
-- [ ] core: search, menu, cart, preview/confirm, orders, simulator (tests for every GUARDRAILS row)
-- [ ] `apps/api`: auth (signup/login/profile), REST, `POST /api/eval/token`, `/mcp` with the 8 tools, OpenAPI docs
-- [ ] Verified in MCP Inspector and Claude Desktop
+- [x] core: search, menu, cart, preview/confirm, orders, simulator (tests for every GUARDRAILS row)
+- [x] `apps/api`: auth (signup/login/profile), REST, `POST /api/eval/token`, `/mcp` with the 8 tools, OpenAPI docs
+- [x] Verified in MCP Inspector and Claude Desktop
 - [x] Deployed: Neon + Render + UptimeRobot; Vercel placeholder with rewrites; check `/mcp` through the rewrite
 
 ### Day 3 · Wed 23 Dec: Genie
@@ -67,4 +67,5 @@ live link.
 - Issue 14: the shopping tools over REST, and API docs at `/api/docs`.
 - Issue 15: rate limits, and the cleanup of idle test users and smoke-test accounts.
 - Issue 16, the live check: smoke test on both addresses, a full order with MCP Inspector, and two visitors through Vercel with
-  separate login limits. The README explains how to connect a client. Still open: an order in the Claude Desktop app.
+  separate login limits. The README explains how to connect a client. An order in the Claude Desktop app passed too.
+- **Milestone 1 is done.** From the Claude Desktop test: every tool now has annotations, and `place_order` gives the real arrival time.

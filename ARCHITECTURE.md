@@ -113,7 +113,7 @@ schemas exported from core and published as JSON Schema (`inputSchema` + `output
 | `add_to_cart` | `dish_id, quantity=1, mode=add\|set, replace_cart=false, exclude_allergens?` | the cart, as in `view_cart` | Rejects unsafe dishes, closed restaurants, other-restaurant carts unless `replace_cart`. `set` with 0 removes. Exclusions stay on the cart (D42). Another city's dish is accepted with a warning (D20) |
 | `view_cart` | none | restaurant, lines (`blocked_reason` if no longer orderable), exclusions, total, `eta_min`, `warnings` | Order of checks and details: D41 |
 | `preview_order` | `budget?` | `confirmation_id`, `expires_in_s`, lines, total, ETA, address, `needs_acknowledgement`, `acknowledgement_reasons` | Re-validates everything. `budget` can only lower the profile's limit |
-| `place_order` | `confirmation_id, acknowledge_total?` | `order_id`, `status`, `placed_at`, lines, total, ETA, address, `warnings` | See G-CONF in GUARDRAILS.md, D22 and D43 |
+| `place_order` | `confirmation_id, acknowledge_total?` | `order_id`, `status`, `placed_at`, `expected_delivery_at`, lines, total, ETA, address, `warnings`, `simulation_note` | See G-CONF in GUARDRAILS.md, D22 and D43 |
 | `track_order` | `order_id?` | status, `eta_minutes_remaining`, timeline, lines, total, address, `simulation_note` | Latest order if omitted (D44) |
 | `cancel_order` | `order_id` | the order, as in `track_order` | Only before OUT_FOR_DELIVERY; repeating it is harmless (D31) |
 

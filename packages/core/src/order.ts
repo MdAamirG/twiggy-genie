@@ -6,7 +6,9 @@ import type { Context } from "./context.ts";
 import { eaterOf } from "./eater.ts";
 import { AppError, idText, parse } from "./errors.ts";
 import { travelMin } from "./eta.ts";
+import { istTime } from "./hours.ts";
 import { restaurantOutput } from "./restaurant.ts";
+import { realTime, simulationNote } from "./simulation.ts";
 import type { User } from "./tokens.ts";
 
 /** Above this, the user must agree to the exact total. Fixed here, so that no setting can switch the check off. */
@@ -41,10 +43,16 @@ export const placeOrderInput = z.object({
     .describe("The exact total in rupees, once the user has agreed to it. Needed when needs_acknowledgement was true"),
 });
 
+export const simulation_note = z.string().optional().describe("Present when orders move faster than real time. Tell the user");
+
 export const placeOrderOutput = orderOutput.extend({
   order_id: z.string(),
   status: z.literal("PLACED"),
   placed_at: z.string().describe("ISO 8601, UTC"),
+  expected_delivery_at: z
+    .string()
+    .describe("When it really arrives, ISO 8601, India time. Tell the user this time. Don't work one out from eta_min"),
+  simulation_note,
 });
 
 const newId = (prefix: string) => `${prefix}_${randomBytes(16).toString("base64url")}`;
@@ -169,6 +177,8 @@ export async function placeOrder(ctx: Context, input: unknown): Promise<z.output
         order_id: order.id,
         status: "PLACED",
         placed_at: now.toISOString(),
+        expected_delivery_at: istTime(realTime(now, order.prep_minutes + order.travel_minutes, ctx.simSpeed)),
+        ...simulationNote(ctx.simSpeed),
         address: order.address_text,
         warnings: [...cart.warnings, ...endedWarning(cart.exclusions)],
       });

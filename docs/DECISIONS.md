@@ -426,3 +426,14 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **A failed cleanup is logged,** and the API keeps serving. The next one is a day later or at the next start.
 - **Trade-off:** counts are in memory, so a restart clears them and a second server would count separately. Locally there are
   no proxy headers, so there is no limit per IP. The audit log keeps the entries of deleted users, without their id.
+
+### D48 · Real arrival time in `place_order`, and annotations on every tool (extends D44) ✅ 22 Dec
+- **Found by** ordering in Claude Desktop: it announced 9:13 PM for an order that would arrive at about 8:55. It had added `eta_min`,
+  which is in delivery minutes, to the clock.
+- **`place_order` returns `expected_delivery_at`,** the real time at the current `SIM_SPEED`, and the same `simulation_note` as
+  `track_order`. The order becomes DELIVERED at exactly that time.
+- **It is in India time** (`+05:30`), unlike the other times, which are UTC. It is there to be read out, and every city is in
+  India, so an assistant has nothing to convert.
+- **Annotations:** the tools that only look are `readOnlyHint: true`. `add_to_cart` and `preview_order` change something but aren't
+  destructive. `place_order` and `cancel_order` are, so that clients ask the user first. These are hints: the server's own checks
+  don't depend on them (D12).

@@ -80,6 +80,7 @@ describe("from preview to order", () => {
       order_id: expect.stringMatching(/^ord_.+/) as string,
       status: "PLACED",
       placed_at: api.clock.now.toISOString(),
+      expected_delivery_at: expect.any(String) as string,
     });
     expect((await user.view()).lines).toEqual([]);
   });

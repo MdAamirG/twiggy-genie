@@ -248,12 +248,36 @@ describe("cancelling", () => {
     expect(await (await customer()).refusedCancel({})).toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
-  test("the tool is marked destructive, and tracking read-only", async () => {
-    const client = await api.connect["SDK v2 client"](await api.evalToken());
-    const { tools } = await client.listTools();
-    const hints = (name: string) => tools.find((tool) => tool.name === name)?.annotations;
+});
 
-    expect(hints("cancel_order")).toMatchObject({ destructiveHint: true, idempotentHint: true });
-    expect(hints("track_order")).toMatchObject({ readOnlyHint: true });
+describe("placing says when the order really arrives", () => {
+  type Placed = { order_id: string; placed_at: string; eta_min: number; expected_delivery_at: string; simulation_note?: string };
+  async function place(on: typeof api) {
+    on.clock.now = NOON;
+    const { succeed } = await on.connectUser();
+    await succeed("add_to_cart", { dish_id: DOSA });
+    const { confirmation_id } = await succeed<{ confirmation_id: string }>("preview_order");
+    return { placed: await succeed<Placed>("place_order", { confirmation_id }), track: () => succeed<Order>("track_order") };
+  }
+
+  test.each([
+    ["real time", api, "2026-12-22T12:40:00+05:30"],
+    ["3 times faster", fast, "2026-12-22T12:13:20+05:30"],
+    ["half as fast", slow, "2026-12-22T13:20:00+05:30"],
+  ])("%s, in IST, and it is delivered exactly then", async (_name, on, expected) => {
+    const { placed, track } = await place(on);
+    expect(placed).toMatchObject({ eta_min: 40, expected_delivery_at: expected });
+
+    on.clock.now = new Date(Date.parse(expected) - 1000);
+    expect((await track()).status).toBe("OUT_FOR_DELIVERY");
+    on.clock.now = new Date(expected);
+    expect((await track()).status).toBe("DELIVERED");
+  });
+
+  test("with the same simulation note as tracking, and none in real time", async () => {
+    const quick = await place(fast);
+    expect(quick.placed.simulation_note).toMatch(/3× faster/);
+    expect(quick.placed.simulation_note).toBe((await quick.track()).simulation_note);
+    expect((await place(api)).placed).not.toHaveProperty("simulation_note");
   });
 });

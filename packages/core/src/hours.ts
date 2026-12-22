@@ -13,6 +13,10 @@ export function isWithinHours(openHours: string, now: Date): boolean {
   return open < close ? time >= open && time < close : time >= open || time < close;
 }
 
+/** ISO 8601 with India's offset, so that nobody has to convert it to say it. */
+export const istTime = (time: Date) =>
+  `${new Date(time.getTime() + IST_OFFSET_MIN * 60_000).toISOString().slice(0, 19)}+05:30`;
+
 /** Whether a restaurant can take an order now (D8). The only place this is decided. */
 export const isOrderable = (
   { is_open, open_hours }: Pick<typeof restaurants.$inferSelect, "is_open" | "open_hours">,

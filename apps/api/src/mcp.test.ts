@@ -7,6 +7,19 @@ afterAll(() => api.stop());
 
 const TOOLS = ["get_menu", "search_restaurants", "add_to_cart", "view_cart", "preview_order", "place_order", "track_order", "cancel_order"];
 
+const READS = { readOnlyHint: true };
+/** Clients decide from these when to ask the user before a call, so every one is spelled out. */
+const ANNOTATIONS: Record<string, object> = {
+  get_menu: READS,
+  search_restaurants: READS,
+  view_cart: READS,
+  track_order: READS,
+  add_to_cart: { readOnlyHint: false, destructiveHint: false },
+  preview_order: { readOnlyHint: false, destructiveHint: false },
+  place_order: { readOnlyHint: false, destructiveHint: true },
+  cancel_order: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+};
+
 const errorOf = (result: unknown) => {
   const { content } = result as { content: { text: string }[] };
   return JSON.parse(content[0]?.text ?? "null") as unknown;
@@ -23,6 +36,11 @@ describe.each(Object.entries(api.connect))("%s", (_name, connect) => {
       required: ["restaurant_id"],
     });
     expect(tools[0]?.outputSchema).toMatchObject({ required: ["restaurant", "dishes"] });
+  });
+
+  test("each tool says whether it only reads, and whether it is destructive", async () => {
+    const { tools } = await (await connect(await api.evalToken())).listTools();
+    expect(Object.fromEntries(tools.map((tool) => [tool.name, tool.annotations]))).toEqual(ANNOTATIONS);
   });
 
   test("get_menu R001 returns the restaurant and all its dishes", async () => {

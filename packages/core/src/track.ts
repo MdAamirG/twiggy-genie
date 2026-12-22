@@ -2,8 +2,9 @@ import { and, asc, type Db, desc, eq, orderItems, orders, restaurants } from "@t
 import { z } from "zod";
 import type { Context } from "./context.ts";
 import { AppError, idText, parse } from "./errors.ts";
-import { logRefusal, orderOutput } from "./order.ts";
+import { logRefusal, orderOutput, simulation_note } from "./order.ts";
 import { publicRestaurant } from "./restaurant.ts";
+import { realTime, simulationNote } from "./simulation.ts";
 
 const STATUSES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"] as const;
 
@@ -28,7 +29,7 @@ export const trackOrderOutput = orderOutput.omit({ eta_min: true, warnings: true
       at: z.string().optional().describe("When it really happened, ISO 8601, UTC. Missing until it is reached"),
     }),
   ),
-  simulation_note: z.string().optional().describe("Present when orders move faster than real time. Tell the user"),
+  simulation_note,
 });
 
 type Order = typeof orders.$inferSelect;
@@ -85,7 +86,7 @@ function timelineOf(order: Order, { now, simSpeed }: Clock) {
     status,
     minute,
     reached: minute <= passed,
-    at: new Date(placed_at.getTime() + (minute * 60_000) / simSpeed),
+    at: realTime(placed_at, minute, simSpeed),
   });
   const stages = [
     stage("PLACED", 0),
@@ -123,8 +124,6 @@ async function describeOrder(db: Db, order: Order, clock: Clock): Promise<z.outp
     address: order.address_text,
     ...(!order.cancelled_at && { eta_minutes_remaining: Math.max(0, minutesLeft) }),
     timeline: timeline.map(({ at, ...stage }) => ({ ...stage, ...(stage.reached && { at: at.toISOString() }) })),
-    ...(clock.simSpeed > 1 && {
-      simulation_note: `This is a simulation: orders move ${clock.simSpeed}× faster than real time, so ${clock.simSpeed} of these minutes pass in one real minute.`,
-    }),
+    ...simulationNote(clock.simSpeed),
   });
 }
