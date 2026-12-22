@@ -19,7 +19,10 @@ const REPLACED: Record<string, string> = {
   R118: "Healthy restaurant in Hyderabad.",
 };
 
-const menus = await api.menus();
+const client = await api.connect["SDK v2 client"](await api.evalToken());
+const menus = await Promise.all(
+  restaurantRows.map(({ id }) => client.callTool({ name: "get_menu", arguments: { restaurant_id: id } })),
+);
 const served = menus.map(
   (menu) =>
     (menu.structuredContent as { restaurant: { id: string; is_open: boolean; description: string } }).restaurant,

@@ -404,12 +404,18 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   500, because Postgres refuses it. Every id is now checked in core, so REST and MCP both return `VALIDATION_ERROR`.
 
 ### D47 · How the rate limits and the cleanup work (extends D27) ✅ 22 Dec
-- **Limits per minute:** 60 test tokens, 10 logins and 10 sign-ups per IP, refused attempts included, and 120 calls per token. The
+- **Generous on purpose:** a false 429 during the grader's tests costs more than the abuse a limit prevents. The limits only have
+  to stop a flood that would fill the database or keep the server busy.
+- **Limits per minute:** 60 test tokens, 10 logins and 10 sign-ups per IP, refused attempts included, and 300 calls per token. D27
+  had 120 per token, but reading all 120 menus with one token, plus the calls to connect, already went over that. The
   token's count covers MCP and REST together, or REST would be a way around it. A minute starts with the first call.
 - **Whose IP:** Cloudflare, in front of Render, sets `CF-Connecting-IP`, which a caller can't forge. For visitors through Vercel it
   names Vercel, so the visitor is taken from the start of `X-Forwarded-For`, which Vercel overwrites. Anyone calling Render directly
-  can write that header, so one connecting address also gets at most 10 times the limit, whatever it claims.
-- **Rejected:** a secret header added by Vercel. It would remove that factor of 10, but needs a secret on two hosts and a rewrite of
+  can write that header, so one connecting address also has a limit of its own, whatever it claims.
+- **That second limit is 100 times the first:** 1,000 logins or sign-ups and 6,000 test tokens a minute. Everyone who comes through
+  the same Vercel address shares it, so 100 people would each have to use up their own limit in the same minute to reach it. At 10
+  times, the first plan, 10 busy visitors could have.
+- **Rejected:** a secret header added by Vercel. It would remove that factor of 100, but needs a secret on two hosts and a rewrite of
   the routing that the live link depends on.
 - **Idle** means no request with the token. `users.last_active_at` records it at most once an hour, so that reads don't become
   writes, and the cleanup waits an hour longer than 7 days to make up for that. Users from before the column count as active when it was

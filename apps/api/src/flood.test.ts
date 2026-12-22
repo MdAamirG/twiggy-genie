@@ -65,8 +65,14 @@ describe("G-FLOOD: limits per IP", () => {
     expect((await logIn(throughVercel("3.3.3.4"))).status).toBe(400);
   });
 
-  test("forging the forwarded address helps only up to ten times the limit", async () => {
-    for (let n = 0; n < 100; n++) expect((await logIn(forged("4.4.4.4", `9.9.9.${n}`))).status).toBe(400);
+  test("50 visitors through one Vercel address can all use their whole limit in the same minute", async () => {
+    for (let n = 0; n < 500; n++) expect((await logIn(throughVercel(`6.6.6.${n % 50}`))).status).toBe(400);
+    expect((await logIn(throughVercel("6.6.6.0"))).status).toBe(429);
+    expect((await logIn(throughVercel("6.6.7.0"))).status).toBe(400);
+  });
+
+  test("forging the forwarded address helps only up to a hundred times the limit", async () => {
+    for (let n = 0; n < 1000; n++) expect((await logIn(forged("4.4.4.4", `9.9.${n >> 8}.${n & 255}`))).status).toBe(400);
     expect((await logIn(forged("4.4.4.4", "9.9.9.200"))).status).toBe(429);
     expect((await logIn(direct("4.4.4.5"))).status).toBe(400);
   });
@@ -77,7 +83,7 @@ describe("G-FLOOD: limits per IP", () => {
   });
 });
 
-describe("G-FLOOD: 120 calls a minute per token", () => {
+describe("G-FLOOD: 300 calls a minute per token", () => {
   test("over MCP and REST together, whatever the IP; another token isn't affected", async () => {
     const [token, other] = [await api.evalToken(), await api.evalToken()];
     const cart = (bearer: string) => api.send("GET", "/api/cart", { bearer });
@@ -87,7 +93,7 @@ describe("G-FLOOD: 120 calls a minute per token", () => {
         headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${token}` },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
       });
-    for (let n = 0; n < 60; n++) {
+    for (let n = 0; n < 150; n++) {
       expect((await cart(token)).status).toBe(200);
       expect((await mcp()).status).toBe(200);
     }

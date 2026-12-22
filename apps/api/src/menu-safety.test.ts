@@ -20,8 +20,11 @@ type Row = (typeof dishRows)[number];
 const rows = new Map(dishRows.map((row) => [row.id, row]));
 
 /** Every dish of the given restaurants, as this user sees it. Defaults to all 3,000. */
-async function menuFor(profile: object, restaurantIds?: string[]) {
-  const menus = await api.menus(profile, restaurantIds);
+async function menuFor(profile: object, restaurantIds = restaurantRows.map((r) => r.id)) {
+  const client = await api.connect["SDK v2 client"](await api.evalToken(profile));
+  const menus = await Promise.all(
+    restaurantIds.map((restaurant_id) => client.callTool({ name: "get_menu", arguments: { restaurant_id } })),
+  );
   return menus.flatMap((menu) => (menu.structuredContent as { dishes: MenuDish[] }).dishes);
 }
 
