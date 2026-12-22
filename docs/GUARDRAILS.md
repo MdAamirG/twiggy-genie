@@ -24,7 +24,7 @@ applies identically to REST, MCP (any assistant) and Genie. Each has a test; the
 | G-AUTH | `/mcp` without a valid bearer → 401 + `WWW-Authenticate` | API middleware | unauthenticated calls | `mcp.test.ts`, "G-AUTH"; revoked tokens and session cookies: `account.test.ts`, "G-AUTH"; REST: `rest.test.ts`, "G-AUTH" |
 | G-SCOPE | MCP and eval tokens can only shop; editing the profile and creating or revoking tokens need a login session | API middleware | an assistant removing the user's allergy or changing the address through REST | `account.test.ts`, "G-SCOPE" |
 | G-CARRY | Genie keeps every allergy mentioned in the conversation and passes all of them on every search and add. Saving one to the profile needs the user, in the web session | agent loop | an allergy mentioned ten messages ago and forgotten by the model | _TBD_ |
-| G-FLOOD | Eval tokens are rate-limited, and eval users inactive for 7 days are deleted with their carts and orders | API + startup and daily cleanup | the unauthenticated endpoint filling the free database | _TBD_ |
+| G-FLOOD | Test tokens, logins and sign-ups are limited per IP, and calls per token; test users idle for 7 days are deleted with their carts and orders | API + startup and daily cleanup | the unauthenticated endpoint filling the free database; a forged `X-Forwarded-For` | `flood.test.ts`, "G-FLOOD" |
 | G-CONSENT | Genie only exposes `place_order` to the model when a preview is pending and the user's last message is an explicit yes | agent loop | model ordering on its own | _TBD_ |
 | G-GROUP | In group orders, each item is checked against the person who adds it | `add_to_cart` (group) | a friend adding peanuts to the host's order for themselves is fine; for the host it isn't | _TBD_ |
 

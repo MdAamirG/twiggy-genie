@@ -1,11 +1,13 @@
 export { logIn, logInInput, logOut, signUp, signUpInput } from "./account.ts";
 export { addToCart, addToCartInput, cartOutput, viewCart, viewCartInput } from "./cart.ts";
+export { deleteIdleUsers } from "./cleanup.ts";
 export type { Context } from "./context.ts";
 export { DEMO_USERS, ensureDemoUsers } from "./demo.ts";
 export { AppError, type ErrorCode, toAppError } from "./errors.ts";
 export { getMenu, getMenuInput, getMenuOutput } from "./menu.ts";
 export { placeOrder, placeOrderInput, placeOrderOutput, previewOrder, previewOrderInput, previewOrderOutput } from "./order.ts";
 export { createEvalUser, evalInput, evalOutput, profileInput, profileOf, profileOutput, updateProfile } from "./profile.ts";
+export { createLimiter } from "./limiter.ts";
 export { recordInjections } from "./sanitiser.ts";
 export { searchInput, searchOutput, searchRestaurants } from "./search.ts";
 export { cancelOrder, cancelOrderInput, trackOrder, trackOrderInput, trackOrderOutput } from "./track.ts";

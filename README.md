@@ -52,6 +52,9 @@ as "Vegetarian", "nuts" or "Bangalore". An unknown word returns 400 with the acc
 
 A test token stops working after 7 days without use. Request a new one at any time.
 
+Limits, per minute: 60 test tokens, 10 logins and 10 sign-ups per IP address, and 120 calls per token. Over a limit the API
+answers 429 with the code `RATE_LIMITED`, and `Retry-After` says how many seconds to wait.
+
 For a token of your own account, or of a [test login](#test-logins), log in and create one. It doesn't expire, and it can only shop:
 
 ```bash

@@ -65,3 +65,4 @@ live link.
 - Issue 12: `track_order` and `cancel_order`, so all 8 tools exist. Orders take about 15 real minutes in production.
 - Issue 13: accounts, sessions, profiles, tokens for assistants, and three demo users.
 - Issue 14: the shopping tools over REST, and API docs at `/api/docs`.
+- Issue 15: rate limits, and the cleanup of idle test users and smoke-test accounts.

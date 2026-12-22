@@ -15,3 +15,4 @@ every line shipped is understood.
 | 22 Dec | Claude Code | Built issue 12, tests first: tracking, cancelling and the order simulator | _To be filled in by me after review_ |
 | 22 Dec | Claude Code | Built issue 13, tests first: accounts, sessions, profiles, tokens and demo users | _To be filled in by me after review_ |
 | 22 Dec | Claude Code | Built issue 14, tests first: REST shopping routes and API docs | _To be filled in by me after review_ |
+| 22 Dec | Claude Code | Built issue 15, tests first: rate limits and cleanup of test users | _To be filled in by me after review_ |

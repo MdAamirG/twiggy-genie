@@ -1,0 +1,169 @@
+import { DEMO_USERS, deleteIdleUsers, ensureDemoUsers } from "@twiggy/core";
+import { auditLog, authTokens, carts, eq, orderPreviews, orders, users } from "@twiggy/db";
+import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import { startApi } from "./testing.ts";
+
+const api = await startApi();
+afterAll(() => api.stop());
+
+const START = new Date("2026-12-22T12:00:00+05:30");
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const after = (ms: number) => new Date(START.getTime() + ms);
+
+/** Every test starts in a minute of its own, so that they don't use up each other's limits. */
+let minute = 0;
+beforeEach(() => {
+  api.clock.now = after(++minute * MINUTE);
+});
+
+/** What Render sees: Cloudflare names whoever connected, and every proxy adds to the forwarded list. */
+const direct = (ip: string) => ({ "cf-connecting-ip": ip, "x-forwarded-for": `${ip}, 10.0.0.1` });
+const throughVercel = (ip: string) => ({ "cf-connecting-ip": "76.76.21.9", "x-forwarded-for": `${ip}, 76.76.21.9, 10.0.0.1` });
+const forged = (ip: string, claimed: string) => ({ "cf-connecting-ip": ip, "x-forwarded-for": `${claimed}, ${ip}` });
+
+const post = (path: string, headers: Record<string, string>, body: object = {}) =>
+  api.app.request(path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+const wrongLogin = { email: "nobody@example.com", password: "wrong horse" };
+const logIn = (headers: Record<string, string>) => post("/api/auth/login", headers, wrongLogin);
+
+async function expectLimited(res: Response, seconds: number) {
+  expect(res.status).toBe(429);
+  expect(res.headers.get("retry-after")).toBe(String(seconds));
+  expect(await res.json()).toMatchObject({ error: { code: "RATE_LIMITED", details: { retry_after_s: seconds } } });
+}
+
+describe("G-FLOOD: limits per IP", () => {
+  test.each([
+    ["test tokens", 60, "/api/eval/token", {}, 200],
+    ["logins", 10, "/api/auth/login", wrongLogin, 401],
+    // Refused ones count too.
+    ["sign-ups", 10, "/api/auth/signup", {}, 400],
+  ])("%s: %i a minute", async (_name, limit, path, body, status) => {
+    for (let n = 0; n < limit; n++) expect((await post(path, direct("1.1.1.1"), body)).status).toBe(status);
+    api.clock.now = new Date(api.clock.now.getTime() + 20_500);
+    await expectLimited(await post(path, direct("1.1.1.1"), body), 40);
+
+    expect((await post(path, direct("1.1.1.2"), body)).status).toBe(status);
+    api.clock.now = new Date(api.clock.now.getTime() + 39_500);
+    expect((await post(path, direct("1.1.1.1"), body)).status).toBe(status);
+  });
+
+  test("each has its own count", async () => {
+    for (let n = 0; n < 10; n++) await logIn(direct("2.2.2.2"));
+    expect((await logIn(direct("2.2.2.2"))).status).toBe(429);
+    expect((await post("/api/auth/signup", direct("2.2.2.2"))).status).toBe(400);
+    expect((await post("/api/eval/token", direct("2.2.2.2"))).status).toBe(200);
+  });
+
+  test("visitors through Vercel don't share a limit, and one visitor has the same limit on both addresses", async () => {
+    for (let n = 0; n < 10; n++) expect((await logIn(throughVercel("3.3.3.3"))).status).toBe(401);
+    expect((await logIn(throughVercel("3.3.3.3"))).status).toBe(429);
+    expect((await logIn(direct("3.3.3.3"))).status).toBe(429);
+    expect((await logIn(throughVercel("3.3.3.4"))).status).toBe(401);
+  });
+
+  test("forging the forwarded address helps only up to ten times the limit", async () => {
+    for (let n = 0; n < 100; n++) expect((await logIn(forged("4.4.4.4", `9.9.9.${n}`))).status).toBe(401);
+    expect((await logIn(forged("4.4.4.4", "9.9.9.200"))).status).toBe(429);
+    expect((await logIn(direct("4.4.4.5"))).status).toBe(401);
+  });
+
+  test("a forwarded address that isn't one is ignored", async () => {
+    for (let n = 0; n < 10; n++) await logIn(forged("5.5.5.5", `unknown-${n}`));
+    expect((await logIn(forged("5.5.5.5", "unknown-x"))).status).toBe(429);
+  });
+});
+
+describe("G-FLOOD: 120 calls a minute per token", () => {
+  test("over MCP and REST together, whatever the IP; another token isn't affected", async () => {
+    const [token, other] = [await api.evalToken(), await api.evalToken()];
+    const cart = (bearer: string) => api.send("GET", "/api/cart", { bearer });
+    const mcp = () =>
+      api.app.request("/mcp", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      });
+    for (let n = 0; n < 60; n++) {
+      expect((await cart(token)).status).toBe(200);
+      expect((await mcp()).status).toBe(200);
+    }
+    await expectLimited(await mcp(), 60);
+    await expectLimited(await cart(token), 60);
+    expect((await cart(other)).status).toBe(200);
+
+    api.clock.now = new Date(api.clock.now.getTime() + MINUTE);
+    expect((await mcp()).status).toBe(200);
+  });
+});
+
+describe("G-FLOOD: cleanup", () => {
+  const remaining = async () => (await api.db.select({ id: users.id }).from(users)).map(({ id }) => id);
+  const idOf = async (email: string) => (await api.db.select().from(users).where(eq(users.email, email)))[0]?.id;
+  const newest = async (known: string[]) => (await remaining()).find((id) => !known.includes(id))!;
+
+  async function evalUser() {
+    const known = await remaining();
+    const bearer = await api.evalToken();
+    return { bearer, id: await newest(known) };
+  }
+  const signUp = (email: string) => post("/api/auth/signup", {}, { name: "Asha", city: "Pune", email, password: "correct horse" });
+
+  test("a test user idle for 7 days goes, with everything of theirs", async () => {
+    const created = api.clock.now.getTime();
+    const { bearer, id } = await evalUser();
+    const buy = async () => {
+      await api.send("POST", "/api/cart/items", { bearer, body: { dish_id: "D0001" } });
+      const res = await api.send("POST", "/api/orders/preview", { bearer });
+      return ((await res.json()) as { confirmation_id: string }).confirmation_id;
+    };
+    expect((await api.send("POST", "/api/orders", { bearer, body: { confirmation_id: await buy() } })).status).toBe(201);
+    await buy();
+    await api.send("POST", "/api/orders", { bearer, body: { confirmation_id: "cf_x" } });
+
+    await deleteIdleUsers(api.db, new Date(created + 7 * DAY));
+    expect(await remaining()).toContain(id);
+    await deleteIdleUsers(api.db, new Date(created + 7 * DAY + HOUR + 1));
+    expect(await remaining()).not.toContain(id);
+
+    for (const table of [authTokens, carts, orderPreviews, orders]) {
+      expect(await api.db.select().from(table).where(eq(table.user_id, id))).toEqual([]);
+    }
+    // The audit log outlives the user, without naming them.
+    expect((await api.db.select().from(auditLog)).filter(({ source }) => source === "rest")).toMatchObject([{ user_id: null }]);
+    expect((await api.send("GET", "/api/cart", { bearer })).status).toBe(401);
+  });
+
+  test("one who only looks around is active, and is never idle for less than 7 full days", async () => {
+    const created = api.clock.now.getTime();
+    const { bearer, id } = await evalUser();
+    const lookAt = async (time: number) => {
+      api.clock.now = new Date(created + time);
+      expect((await api.send("POST", "/api/search", { bearer })).status).toBe(200);
+    };
+    await lookAt(6 * DAY);
+    await lookAt(6 * DAY + HOUR - 1);
+
+    await deleteIdleUsers(api.db, new Date(created + 13 * DAY + HOUR - 1));
+    expect(await remaining()).toContain(id);
+    await deleteIdleUsers(api.db, new Date(created + 13 * DAY + HOUR + 1));
+    expect(await remaining()).not.toContain(id);
+  });
+
+  test("smoke-test accounts go after 24 hours; real accounts and demo users never do", async () => {
+    const created = api.clock.now.getTime();
+    const keep = ["asha@example.com", "smoke-1@example.com", "asha@twiggy.test", "xsmoke-1@twiggy.test"];
+    await ensureDemoUsers(api.db, api.clock.now);
+    for (const email of [...keep, "smoke-1@twiggy.test"]) expect((await signUp(email)).status).toBe(201);
+
+    await deleteIdleUsers(api.db, new Date(created + DAY));
+    expect(await idOf("smoke-1@twiggy.test")).toBeDefined();
+    await deleteIdleUsers(api.db, new Date(created + DAY + 1));
+    expect(await idOf("smoke-1@twiggy.test")).toBeUndefined();
+
+    await deleteIdleUsers(api.db, new Date(created + 1000 * DAY));
+    for (const email of [...keep, ...DEMO_USERS.map((user) => user.email)]) expect(await idOf(email), email).toBeDefined();
+  });
+});

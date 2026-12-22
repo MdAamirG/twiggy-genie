@@ -207,7 +207,7 @@ await check("the API docs are served", async () => {
   assert.ok("/api/orders/preview" in paths);
 });
 
-// ---- A real account. Each run leaves one behind, because there is no way to delete an account.
+// ---- A real account. Each run leaves one behind; the API deletes it after 24 hours, going by its address.
 const account = { email: `smoke-${crypto.randomUUID()}@twiggy.test`, password: crypto.randomUUID() };
 const sendJson = (method: string, path: string, body?: object, headers: Record<string, string> = {}) =>
   send(path, { method, headers: { "content-type": "application/json", ...headers }, body: body && JSON.stringify(body) });

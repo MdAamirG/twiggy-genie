@@ -211,7 +211,8 @@ with overnight ranges like 18:00–02:00 handled.
 - MCP auth: `Authorization: Bearer`; 401 with `WWW-Authenticate` for missing or invalid tokens. OAuth 2.1
   (PKCE + dynamic client registration) on top, for connectors.
 - Eval users inactive for 7 days are deleted on startup and daily, with their carts and orders (D27).
-- Rate limiting per token and per IP (D27); request ids in structured logs; CORS restricted to the web origin.
+- Smoke-test accounts (`smoke-…@twiggy.test`) are deleted after 24 hours, by the same cleanup (D47).
+- Rate limiting per token and per IP, in memory (D27, D47); request ids in structured logs; CORS restricted to the web origin.
 
 ## 7. Deployment
 

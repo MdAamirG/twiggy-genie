@@ -50,6 +50,13 @@
       "when": 1797943113098,
       "tag": "0006_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797948465653,
+      "tag": "0007_idle_users",
+      "breakpoints": true
     }
   ]
 }

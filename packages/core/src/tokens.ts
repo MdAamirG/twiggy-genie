@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, asc, authTokens, type Db, eq, users } from "@twiggy/db";
 import { z } from "zod";
+import { noteActivity } from "./cleanup.ts";
 import { AppError, parse, typedText } from "./errors.ts";
 
 export type User = typeof users.$inferSelect;
@@ -30,7 +31,9 @@ export async function userForToken(db: Db, now: Date, token: string, kind?: Kind
     .from(authTokens)
     .innerJoin(users, eq(users.id, authTokens.user_id))
     .where(and(eq(authTokens.token_hash, hash(token)), kind && eq(authTokens.kind, kind)));
-  return row && (!row.expires_at || now < row.expires_at) ? row.user : undefined;
+  if (!row || (row.expires_at && now >= row.expires_at)) return undefined;
+  await noteActivity(db, now, row.user);
+  return row.user;
 }
 
 export const endSession = (db: Db, token: string) =>

@@ -1,0 +1,30 @@
+import { and, type Db, eq, like, lt, or, users } from "@twiggy/db";
+import type { User } from "./tokens.ts";
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+/** Records that a test user is in use, at most once an hour, so that reading a menu isn't a write each time. */
+export async function noteActivity(db: Db, now: Date, user: User) {
+  if (user.is_eval && now.getTime() - user.last_active_at.getTime() >= HOUR) {
+    await db.update(users).set({ last_active_at: now }).where(eq(users.id, user.id));
+  }
+}
+
+/**
+ * Deletes test users who did nothing for 7 days, and the accounts `pnpm smoke` signed up more than 24 hours ago, with
+ * their tokens, carts and orders (D27). Returns how many. The extra hour is for activity that wasn't recorded.
+ */
+export async function deleteIdleUsers(db: Db, now: Date) {
+  const before = (ms: number) => new Date(now.getTime() - ms);
+  const deleted = await db
+    .delete(users)
+    .where(
+      or(
+        and(eq(users.is_eval, true), lt(users.last_active_at, before(7 * DAY + HOUR))),
+        and(like(users.email, "smoke-%@twiggy.test"), lt(users.created_at, before(DAY))),
+      ),
+    )
+    .returning({ id: users.id });
+  return deleted.length;
+}

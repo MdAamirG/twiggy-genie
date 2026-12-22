@@ -1,7 +1,9 @@
+import { isIP } from "node:net";
 import {
   AppError,
   type Context,
   createEvalUser,
+  createLimiter,
   createToken,
   type ErrorCode,
   issueToken,
@@ -22,7 +24,7 @@ import { DOCS_PAGE, openApi } from "./openapi.ts";
 import { REST_ROUTES } from "./rest.ts";
 import { type Tool, TOOLS } from "./tools.ts";
 
-const STATUS: Record<ErrorCode, 400 | 401 | 404 | 409 | 500> = {
+const STATUS: Record<ErrorCode, 400 | 401 | 404 | 409 | 429 | 500> = {
   VALIDATION_ERROR: 400,
   UNAUTHORIZED: 401,
   RESTAURANT_NOT_FOUND: 404,
@@ -46,6 +48,7 @@ const STATUS: Record<ErrorCode, 400 | 401 | 404 | 409 | 500> = {
   EMAIL_TAKEN: 409,
   INVALID_CREDENTIALS: 401,
   TOKEN_NOT_FOUND: 404,
+  RATE_LIMITED: 429,
   INTERNAL_ERROR: 500,
 };
 
@@ -63,9 +66,25 @@ type Options = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds" | "
 export function createApp({ now, ...settings }: Options) {
   const { db } = settings;
   const app = new Hono();
+  const limit = createLimiter(now);
+
+  /**
+   * Cloudflare, in front of Render, names whoever connected, and that can't be forged. Through Vercel that is Vercel, and the
+   * visitor is first in the forwarded list. Anyone can write that list when calling Render directly, so what one connection
+   * can do is limited too, more loosely. Neither header exists locally, and then there is no limit per IP.
+   */
+  const limitIp = (c: Call, action: string, perMinute: number) => {
+    const connected = c.req.header("cf-connecting-ip");
+    if (!connected) return;
+    const claimed = c.req.header("x-forwarded-for")?.split(",")[0]!.trim() ?? "";
+    const visitor = isIP(claimed) ? claimed : connected;
+    limit(`${action} ${visitor}`, perMinute);
+    if (visitor !== connected) limit(`${action} via ${connected}`, perMinute * 10);
+  };
 
   app.onError((thrown, c) => {
     const error = toAppError(thrown);
+    if (error.code === "RATE_LIMITED") c.header("Retry-After", String(error.details!.retry_after_s));
     return c.json(error.toJSON(), STATUS[error.code]);
   });
 
@@ -88,15 +107,20 @@ export function createApp({ now, ...settings }: Options) {
   );
 
   app.post("/api/eval/token", async (c) => {
+    limitIp(c, "eval token", 60);
     // An empty body means every field is missing, so they all get their defaults (D26).
     const userId = await createEvalUser(db, now(), await optionalBody(c));
     const { token } = await issueToken(db, now(), userId, { kind: "eval" });
     return c.json({ token });
   });
 
-  app.post("/api/auth/signup", async (c) => c.json(await signUp(db, now(), await jsonBody(c)), 201));
+  app.post("/api/auth/signup", async (c) => {
+    limitIp(c, "signup", 10);
+    return c.json(await signUp(db, now(), await jsonBody(c)), 201);
+  });
 
   app.post("/api/auth/login", async (c) => {
+    limitIp(c, "login", 10);
     // Another site's form can't send this type, so it can't log a visitor in to an account of its own.
     if (!c.req.header("content-type")?.startsWith("application/json")) {
       throw new AppError("VALIDATION_ERROR", "Send JSON, with the header Content-Type: application/json.");
@@ -139,7 +163,11 @@ export function createApp({ now, ...settings }: Options) {
   const bearerUser = async (c: Call) => {
     const token = /^Bearer (\S+)$/i.exec(c.req.header("authorization") ?? "")?.[1];
     const user = token && (await userForToken(db, now(), token));
-    if (user) return user;
+    if (user) {
+      // Only real tokens are counted, so made-up ones can't fill the memory.
+      limit(`token ${token}`, 120);
+      return user;
+    }
     c.header("WWW-Authenticate", `Bearer realm="twiggy"${token ? ', error="invalid_token"' : ""}`);
     throw new AppError("UNAUTHORIZED", "Send a valid token in the header: Authorization: Bearer <token>.");
   };

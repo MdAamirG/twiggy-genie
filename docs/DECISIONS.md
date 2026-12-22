@@ -402,3 +402,19 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Trade-off:** the descriptions are written for models, so some read oddly to a developer.
 - **Found by `/code-review` before merging,** and fixed with tests: an id with a NUL character, such as `/api/orders/%00`, gave a
   500, because Postgres refuses it. Every id is now checked in core, so REST and MCP both return `VALIDATION_ERROR`.
+
+### D47 · How the rate limits and the cleanup work (extends D27) ✅ 22 Dec
+- **Limits per minute:** 60 test tokens, 10 logins and 10 sign-ups per IP, refused attempts included, and 120 calls per token. The
+  token's count covers MCP and REST together, or REST would be a way around it. A minute starts with the first call.
+- **Whose IP:** Cloudflare, in front of Render, sets `CF-Connecting-IP`, which a caller can't forge. For visitors through Vercel it
+  names Vercel, so the visitor is taken from the start of `X-Forwarded-For`, which Vercel overwrites. Anyone calling Render directly
+  can write that header, so one connecting address also gets at most 10 times the limit, whatever it claims.
+- **Rejected:** a secret header added by Vercel. It would remove that factor of 10, but needs a secret on two hosts and a rewrite of
+  the routing that the live link depends on.
+- **Idle** means no request with the token. `users.last_active_at` records it at most once an hour, so that reads don't become
+  writes, and the cleanup waits an hour longer than 7 days to make up for that. Users from before the column count as active when it was
+  added.
+- **Smoke-test accounts** are known by their address, `smoke-…@twiggy.test`. `.test` is reserved, so no real person has one.
+- **A failed cleanup is logged,** and the API keeps serving. The next one is a day later or at the next start.
+- **Trade-off:** counts are in memory, so a restart clears them and a second server would count separately. Locally there are
+  no proxy headers, so there is no limit per IP. The audit log keeps the entries of deleted users, without their id.

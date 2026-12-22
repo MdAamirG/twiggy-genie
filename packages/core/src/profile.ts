@@ -124,4 +124,5 @@ export const newUser = (columns: ReturnType<typeof profileColumns>, now: Date) =
   diet: columns.diet ?? ("nonveg" as const),
   allergens: columns.allergens ?? [],
   created_at: now,
+  last_active_at: now,
 });
