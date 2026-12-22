@@ -19,7 +19,7 @@ export const previewOrderInput = z.object({
     .describe("The most the user wants to spend on this order, in rupees. Can only lower the limit in their profile"),
 });
 
-const orderOutput = cartOutput.omit({ exclusions: true }).extend({
+export const orderOutput = cartOutput.omit({ exclusions: true }).extend({
   restaurant: restaurantOutput,
   eta_min: z.number().describe("Minutes until delivery"),
   address: z.string().describe("Where it is delivered. Comes from the user's profile and can't be changed here"),
@@ -193,7 +193,7 @@ function addressOf(user: User) {
 }
 
 /** Writes a refusal to the audit log. It does so after `run` has ended, so that a rollback can't erase the entry. */
-async function logRefusal<T>({ db, user, now, source }: Context, action: string, run: () => Promise<T>): Promise<T> {
+export async function logRefusal<T>({ db, user, now, source }: Context, action: string, run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {

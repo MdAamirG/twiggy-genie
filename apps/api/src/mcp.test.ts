@@ -5,7 +5,7 @@ import { startApi } from "./testing.ts";
 const api = await startApi();
 afterAll(() => api.stop());
 
-const TOOLS = ["get_menu", "search_restaurants", "add_to_cart", "view_cart", "preview_order", "place_order"];
+const TOOLS = ["get_menu", "search_restaurants", "add_to_cart", "view_cart", "preview_order", "place_order", "track_order", "cancel_order"];
 
 const errorOf = (result: unknown) => {
   const { content } = result as { content: { text: string }[] };

@@ -3,8 +3,14 @@ import { recordInjections } from "@twiggy/core";
 import { openConfiguredDb, seed } from "@twiggy/db";
 import { createApp } from "./app.ts";
 
-const confirmTtlSeconds = Number(process.env.CONFIRM_TTL_SECONDS || 300);
-if (!(confirmTtlSeconds > 0 && Number.isFinite(confirmTtlSeconds))) throw new Error("CONFIRM_TTL_SECONDS must be a number above 0");
+/** Refuses to start with a bad value, rather than fail on every call later. */
+function positiveSetting(name: string, fallback: number) {
+  const value = Number(process.env[name] || fallback);
+  if (value > 0 && Number.isFinite(value)) return value;
+  throw new Error(`${name} must be a number above 0`);
+}
+const confirmTtlSeconds = positiveSetting("CONFIRM_TTL_SECONDS", 300);
+const simSpeed = positiveSetting("SIM_SPEED", 1);
 
 const started = performance.now();
 const { db, migrate } = await openConfiguredDb();
@@ -18,6 +24,7 @@ const app = createApp({
   db,
   now: () => new Date(),
   confirmTtlSeconds,
+  simSpeed,
   enforceOpenHours: process.env.ENFORCE_OPEN_HOURS === "true",
 });
 

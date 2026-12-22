@@ -17,7 +17,7 @@ const contextFor = async (db: Db): Promise<Context> => {
   const now = new Date("2026-12-22T12:00:00+05:30");
   const id = await createEvalUser(db, now, {});
   const [user] = await db.select().from(users).where(eq(users.id, id));
-  return { db, user: user!, now, enforceOpenHours: false, confirmTtlSeconds: 300, source: "mcp" };
+  return { db, user: user!, now, enforceOpenHours: false, confirmTtlSeconds: 300, simSpeed: 1, source: "mcp" };
 };
 
 // The same context is used throughout, like a call that was signed in before the change and then had to wait.

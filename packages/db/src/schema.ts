@@ -141,6 +141,7 @@ export const orders = pgTable(
     prep_minutes: integer().notNull(),
     travel_minutes: integer().notNull(),
     placed_at: timestamp({ withTimezone: true }).notNull(),
+    cancelled_at: timestamp({ withTimezone: true }),
   },
   (t) => [index().on(t.user_id)],
 );

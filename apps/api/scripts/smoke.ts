@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
 /** Every tool published so far. Names are fixed: add to this list, never edit it. */
-const TOOLS = ["get_menu", "search_restaurants", "add_to_cart", "view_cart", "preview_order", "place_order"];
+const TOOLS = ["get_menu", "search_restaurants", "add_to_cart", "view_cart", "preview_order", "place_order", "track_order", "cancel_order"];
 
 const base = process.argv[2] ?? "http://localhost:8787";
 const url = (path: string) => new URL(path, base);
@@ -149,17 +149,43 @@ await check("place_order without that confirmation fails", async () => {
   assert.match(JSON.stringify(invented.content), /CONFIRMATION_INVALID/);
 });
 
-await check("place_order with it places the order and empties the cart", async () => {
+const orderId = await check("place_order with it places the order and empties the cart", async () => {
   const placed = await client.callTool({ name: "place_order", arguments: { confirmation_id: confirmation } });
   assert.ok(!placed.isError, JSON.stringify(placed.content));
-  assert.equal((placed.structuredContent as { status: string }).status, "PLACED");
+  const order = placed.structuredContent as { order_id: string; status: string };
+  assert.equal(order.status, "PLACED");
   const viewed = await client.callTool({ name: "view_cart", arguments: {} });
   assert.deepEqual((viewed.structuredContent as { lines: unknown[] }).lines, []);
+  return order.order_id;
 });
 
 await check("the same confirmation can't place a second order", async () => {
   const again = await client.callTool({ name: "place_order", arguments: { confirmation_id: confirmation } });
   assert.match(JSON.stringify(again.content), /CONFIRMATION_USED/);
+});
+
+type Tracked = { order_id: string; status: string; eta_minutes_remaining?: number; timeline: { status: string }[] };
+
+await check("track_order finds it as the latest order, with a timeline", async () => {
+  const result = await client.callTool({ name: "track_order", arguments: {} });
+  assert.ok(!result.isError, JSON.stringify(result.content));
+  const order = result.structuredContent as Tracked;
+  assert.equal(order.order_id, orderId);
+  assert.match(order.status, /^(PLACED|ACCEPTED|PREPARING)$/); // moments after placing, at any sensible SIM_SPEED
+  assert.ok(order.eta_minutes_remaining! > 0);
+  console.log(`      delivery in ${order.eta_minutes_remaining} real minutes`);
+  assert.deepEqual(
+    order.timeline.map((stage) => stage.status),
+    ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"],
+  );
+});
+
+await check("cancel_order cancels it, and cancelling again returns the same order", async () => {
+  const cancel = () => client.callTool({ name: "cancel_order", arguments: { order_id: orderId } });
+  const first = await cancel();
+  assert.ok(!first.isError, JSON.stringify(first.content));
+  assert.equal((first.structuredContent as Tracked).status, "CANCELLED");
+  assert.deepEqual((await cancel()).structuredContent, first.structuredContent);
 });
 
 await client.close();

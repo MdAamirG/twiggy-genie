@@ -8,7 +8,7 @@ import { migrate as migratePglite } from "drizzle-orm/pglite/migrator";
 import { Pool } from "pg";
 
 // Re-exported so that every package shares one copy of drizzle; two copies have incompatible types.
-export { and, asc, eq, notInArray } from "drizzle-orm";
+export { and, asc, desc, eq, notInArray } from "drizzle-orm";
 export * from "./schema.ts";
 export { seed } from "./seed.ts";
 

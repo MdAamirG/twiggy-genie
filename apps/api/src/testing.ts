@@ -8,13 +8,13 @@ import { createApp } from "./app.ts";
 
 const MCP_URL = new URL("http://api.test/mcp");
 
-export async function startApi({ enforceOpenHours = false } = {}) {
+export async function startApi({ enforceOpenHours = false, simSpeed = 1 } = {}) {
   const conn = await openDb("memory://");
   await conn.migrate();
   await seed(conn.db);
 
   const clock = { now: new Date("2026-12-22T12:00:00+05:30") };
-  const app = createApp({ db: conn.db, now: () => clock.now, enforceOpenHours, confirmTtlSeconds: 300 });
+  const app = createApp({ db: conn.db, now: () => clock.now, enforceOpenHours, confirmTtlSeconds: 300, simSpeed });
 
   const post = (path: string, body: unknown) =>
     app.request(path, {

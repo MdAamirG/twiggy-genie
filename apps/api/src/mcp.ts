@@ -8,6 +8,8 @@ import {
 import {
   addToCart,
   addToCartInput,
+  cancelOrder,
+  cancelOrderInput,
   cartOutput,
   type Context,
   getMenu,
@@ -23,6 +25,9 @@ import {
   searchOutput,
   searchRestaurants,
   toAppError,
+  trackOrder,
+  trackOrderInput,
+  trackOrderOutput,
   viewCart,
   viewCartInput,
 } from "@twiggy/core";
@@ -118,6 +123,31 @@ function buildServer(ctx: Context) {
       outputSchema: placeOrderOutput,
     },
     (args) => respond(() => placeOrder(ctx, args)),
+  );
+
+  server.registerTool(
+    "track_order",
+    {
+      description:
+        "See where an order is: its status, the minutes left until delivery and when each stage happens. Without an " +
+        "order_id it is the user's latest order.",
+      inputSchema: publishOnly(trackOrderInput),
+      outputSchema: trackOrderOutput,
+      annotations: { readOnlyHint: true },
+    },
+    (args) => respond(() => trackOrder(ctx, args)),
+  );
+
+  server.registerTool(
+    "cancel_order",
+    {
+      description:
+        "Cancel an order, only when the user asks for it. Works until it is out for delivery. The cart isn't refilled.",
+      inputSchema: publishOnly(cancelOrderInput),
+      outputSchema: trackOrderOutput,
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    (args) => respond(() => cancelOrder(ctx, args)),
   );
 
   return server;

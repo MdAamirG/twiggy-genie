@@ -20,7 +20,9 @@ export type ErrorCode =
   | "CONFIRMATION_EXPIRED"
   | "CONFIRMATION_USED"
   | "CART_CHANGED"
-  | "ACKNOWLEDGEMENT_REQUIRED";
+  | "ACKNOWLEDGEMENT_REQUIRED"
+  | "ORDER_NOT_FOUND"
+  | "CANNOT_CANCEL";
 
 /** A failure the caller should see. `message` is written for a model or a user to read. */
 export class AppError extends Error {

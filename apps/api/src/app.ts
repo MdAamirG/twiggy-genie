@@ -21,12 +21,15 @@ const STATUS: Record<ErrorCode, 400 | 401 | 404 | 409 | 500> = {
   CONFIRMATION_USED: 409,
   CART_CHANGED: 409,
   ACKNOWLEDGEMENT_REQUIRED: 409,
+  ORDER_NOT_FOUND: 404,
+  CANNOT_CANCEL: 409,
   INTERNAL_ERROR: 500,
 };
 
-type Options = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds"> & { now: () => Date };
+type Options = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds" | "simSpeed"> & { now: () => Date };
 
-export function createApp({ db, enforceOpenHours, confirmTtlSeconds, now }: Options) {
+export function createApp({ now, ...settings }: Options) {
+  const { db } = settings;
   const app = new Hono();
 
   app.onError((thrown, c) => {
@@ -66,7 +69,7 @@ export function createApp({ db, enforceOpenHours, confirmTtlSeconds, now }: Opti
       c.header("WWW-Authenticate", `Bearer realm="twiggy"${token ? ', error="invalid_token"' : ""}`);
       throw new AppError("UNAUTHORIZED", "Send a valid token in the header: Authorization: Bearer <token>.");
     }
-    return handleMcp({ db, user, now: now(), enforceOpenHours, confirmTtlSeconds, source: "mcp" }, c.req.raw);
+    return handleMcp({ ...settings, user, now: now(), source: "mcp" }, c.req.raw);
   });
 
   return app;

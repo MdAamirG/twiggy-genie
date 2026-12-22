@@ -6,4 +6,5 @@ export { placeOrder, placeOrderInput, placeOrderOutput, previewOrder, previewOrd
 export { createEvalUser } from "./profile.ts";
 export { recordInjections } from "./sanitiser.ts";
 export { searchInput, searchOutput, searchRestaurants } from "./search.ts";
+export { cancelOrder, cancelOrderInput, trackOrder, trackOrderInput, trackOrderOutput } from "./track.ts";
 export { issueToken, type User, userForToken } from "./tokens.ts";
