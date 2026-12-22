@@ -558,3 +558,31 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **`track_order` gets an optional list of the user's other active orders** (id, restaurant and status). Today it shows only the
   latest, so no assistant can tell that there are several.
 - **Trade-off:** one more field in the tool's result. Nothing is renamed or removed.
+
+### D60 · Replies stream through Vercel, so the design stays (settles the open question in D6) ✅ 22 Dec
+- **Checked** with a temporary route that sent one piece a second for 75 seconds, with a POST and an event stream like Genie's chat.
+
+  | Address | Pieces | Delay per piece, median / longest | Total |
+  |---|---|---|---|
+  | Vercel | 76 of 76, each on its own | 236 / 658 ms | 77 s |
+  | Render directly | 76 of 76, each on its own | 13 / 310 ms | 76 s |
+
+- **Decision:** Genie's chat goes through the web address like everything else, and the limit of 75 seconds per turn stands (D56).
+- **Still to check:** the same through the Next.js app, once it replaces the placeholder (issue 20).
+
+### D61 · Models can be switched in the middle of a turn; OpenRouter uses Nemotron 3 Ultra (details of D35, D56) ✅ 22 Dec
+- **Checked with real keys** and our own `/mcp`. A turn started on 3.5 Flash-Lite, searched, then got a forced 429 on every later
+  request. The next model added the dish, previewed it and replied. No tool call was repeated. On the next message, 3.5 Flash-Lite
+  carried on from the other model's messages.
+- **Works:** `gemini-3.1-flash-lite`, `nvidia/nemotron-3-ultra-550b-a55b:free` and `nvidia/nemotron-3.5-super-vl:free`.
+- **Rate-limited by their own providers when tried:** `z-ai/glm-5.3:free`, `google/gemma-4-31b-it:free` and
+  `prime-intellect/intellect-4:free`.
+- **Decision:** `OPENROUTER_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free`. Both Nvidia models finished 2 turns of 2; this one took 13
+  and 20 seconds, the other 18 and 22.
+- **3.1 Flash-Lite is often overloaded.** It returned 503 to 3 of 6 first requests, and one more hung for 40 seconds. So a 503 or a
+  timeout must move on to the next model just like a 429, and OpenRouter will be needed more often than quotas suggest.
+- **An exhausted model must be skipped for the rest of the turn.** Otherwise every step asks it again first.
+- **Gemini's thought signatures** belong to its own tool calls. The AI SDK replaces missing ones, so another model's calls are accepted,
+  with a warning in the log. Saved chats must keep the provider details of each tool call.
+- **Not checked:** a model that fails after part of its reply has already been streamed. Issue 30 has to cover that.
+- **Trade-off:** free OpenRouter models come and go. The model is a setting, so replacing it needs no code.

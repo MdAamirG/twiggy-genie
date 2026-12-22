@@ -19,7 +19,6 @@ import {
 } from "@twiggy/core";
 import { type Context as Call, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { stream } from "hono/streaming";
 import { handleMcp } from "./mcp.ts";
 import { DOCS_PAGE, openApi } from "./openapi.ts";
 import { REST_ROUTES } from "./rest.ts";
@@ -185,20 +184,6 @@ export function createApp({ now, ...settings }: Options) {
       return c.json(await run({ ...settings, user, now: now(), source: "rest" }, input), status);
     });
   }
-
-  // Temporary, for issue 18: the same method and headers as Genie's chat, one piece a second for as long as a turn may last.
-  app.post("/api/stream-check", (c) => {
-    limitIp(c, "stream check", 6);
-    c.header("Content-Type", "text/event-stream");
-    c.header("Cache-Control", "no-cache");
-    c.header("X-Accel-Buffering", "no");
-    return stream(c, async (out) => {
-      for (let second = 0; second <= 75 && !out.aborted; second++) {
-        await out.write(`data: ${second}\n\n`);
-        await out.sleep(1000);
-      }
-    });
-  });
 
   const spec = openApi(SESSION_COOKIE);
   app.get("/api/openapi.json", (c) => c.json(spec));
