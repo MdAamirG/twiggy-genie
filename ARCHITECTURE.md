@@ -91,8 +91,8 @@ orders           id 'ord_…', user_id, restaurant_id, total, address_text,
 order_items      order_id, dish_id, name, quantity, price, PK(order_id, dish_id)
                  planned, for group orders: added_by_user_id
 
-conversations    id, user_id, created_at                     (Genie threads)
-messages         id, conversation_id, role, content jsonb (AI SDK UI message parts), created_at
+conversations    id, user_id, mentioned allergies, dish in focus, pending preview, created_at   (Genie threads; planned)
+messages         id, conversation_id, role, content jsonb (AI SDK UI message parts), created_at   (planned)
 metadata         key (PK), value                              (hash of the last dataset loaded)
 audit_log        id, user_id null, source (seed|mcp|rest|genie), action, decision (blocked|allowed|flagged),
                  reason, subject_id, created_at
@@ -175,8 +175,8 @@ sequenceDiagram
    restaurant that does not exist. Asking is a tool, `ask_user`, that ends the turn and is removed for the next one (D50).
 2. **Act** otherwise: pick the best match for the stated constraints, state any assumption in the preview
    ("2 × Chicken Biryani, for two") so the user can correct it.
-3. **Never order without consent.** `place_order` is not even offered to the model unless a preview is pending and
-   the user's latest message is an explicit yes to it (D49). The server's confirmation id is the second, independent lock.
+3. **Never order without consent.** The model never gets `place_order`. Code calls it, through `/mcp`, only when a preview is
+   pending and the user's latest message is an explicit yes to it (D49, D53). The server's confirmation id is the second, independent lock.
 4. Impossible requests are refused with the reason and the closest safe alternative.
 
 ### 5.3 ETA

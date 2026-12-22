@@ -460,6 +460,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   preview could create a new one and place it unseen.
 - **Above ₹2,000 or the budget,** the first yes brings a second question that code writes, with the exact total. Only a second yes
   places the order.
+- **After consent,** code places the order itself (D53).
 - **Rejected:** letting a model judge consent. A missed yes costs one message; a wrong one places an order nobody agreed to.
 
 ### D50 · Genie asks through a tool of its own, at most once (details of ARCHITECTURE 5.2) ✅ 22 Dec
@@ -485,3 +486,57 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   finish, the user gets a friendly message and can retry.
 - **Pages:** log in (with one-click demo users), sign up (with address, diet and allergies, because a preview needs an address), and
   the chat with the cart beside it. Home, menus, checkout, orders and the full profile page are Milestone 3.
+
+### D53 · Code places the order after consent, not the model (changes G-CONSENT) ✅ 22 Dec
+- **Options:** offer `place_order` to the model once the user has said yes; or let code call it.
+- **Decision:** the model never gets `place_order`. When the gate (D49) opens, code calls it through `/mcp` with the pending
+  confirmation id, and with `acknowledge_total` after a second yes. The call still shows as a tool card.
+- **The reply is a template,** in English and in Hinglish. It gives the arrival time from `expected_delivery_at`, and the
+  `simulation_note` if there is one (D48).
+- **Why:** the model can't order on its own whatever it reads. It saves about two requests per order, and an order still goes through
+  when Gemini's quota has run out.
+- **Trade-off:** the reply after an order always reads the same.
+
+### D54 · How Genie follows a conversation (extends D9, D51) ✅ 22 Dec
+- **Each turn starts with a short summary that code writes for the model:** the cart, the dish in focus with its spice level, the
+  mentioned allergies and any pending preview. A small model shouldn't have to work these out from the chat history.
+- **The dish in focus** is the one last added or changed in this chat; otherwise the only dish in the cart, even if it was added
+  elsewhere. If there is neither, Genie asks.
+- **"Something less spicy"** is a safe dish from the same restaurant with a lower spice level than the current one, in the same
+  quantity. The new dish is added before the old one is removed, because emptying the cart ends its exclusions. If there is none,
+  Genie says so and offers another dish.
+- **"Change restaurant"** replaces the cart without asking again, because the user asked for it. A cart left from earlier is mentioned,
+  and Genie asks before replacing it.
+- **Allergies come from two sources, and either is enough:** code reads each message with search's parser, extended with Hinglish
+  ("mat", "nahi", "bina", "se allergy"), and any allergy the model passes to a tool is kept too. The parser alone misses "peanuts make me
+  sick". A question such as "does this have peanuts?" isn't an allergy.
+- **Something we can't check,** like kiwi: Genie says so, and never calls a dish safe for it.
+- **Offer to save:** a card with "Save to profile" and "Not now", once per allergy. The browser saves it with the login session (D24).
+  Eval users don't see it. It isn't a text question, because a "yes" to it could be taken as consent to an order.
+
+### D55 · Streaming, saved chats and the Yes button ✅ 22 Dec
+- **Stream:** the AI SDK's UI message stream. Each tool call is a card with a plain label that opens to show details, and the cart panel
+  updates after every cart change.
+- **The server keeps the history.** The browser sends only the chat id and the new message, so it can't forge tool results or an
+  earlier yes. The model sees about the last 20 messages, with old tool results shortened.
+- **A dropped connection** doesn't stop the turn: it finishes on the server and appears on reload. A chat runs one turn at a time.
+- **The latest chat reopens,** with a "New chat" button. A list of old chats isn't part of Milestone 2.
+- **The Yes button** sends "Yes, place it" with the confirmation id of its own preview, so an old card can't approve a newer one. It
+  switches off when that preview expires or is replaced. For the second yes, it reads "Place it for ₹2,840".
+
+### D56 · Genie's timeouts, errors and quota (details of D35, D52; extends D47) ✅ 22 Dec
+- **Timeouts:** 20 seconds per step, 10 per tool call, 75 per turn. The 8th step has no tools, so a turn always ends with a reply.
+- **On a 429 or a model error,** Genie goes straight to the next model, and skips an exhausted one until it recovers.
+- **If every model fails:** "Genie is busy right now. Your cart is safe.", with a Retry button. A retry never repeats a finished cart
+  change.
+- **Messages per visitor IP:** 10 a minute and 40 a day, told apart as in D47. A message is about 5 requests, and the two Gemini models
+  give about 1,000 a day together. 150 a day was considered, but one visitor could then have used most of that.
+- **By IP, not by user,** because several people may share a demo account.
+- **Trade-off:** people behind one address share the 40.
+
+### D57 · How the evals drive Genie (details of D16) ✅ 22 Dec
+- **The same endpoint as the web chat,** which also accepts a bearer eval token. A scripted user says yes only after a preview was shown.
+- **Recorded per turn:** the model that answered, steps, tokens and time.
+- **Full runs use a local API** that spaces its Gemini requests to about 12 a minute. A run is about 350 requests and 30 minutes
+  (estimates). About five cases then run on the live link.
+- **Full runs happen shortly before 1:30 PM India time.** They share the live link's quota, which resets then.
