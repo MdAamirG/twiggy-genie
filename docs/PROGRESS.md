@@ -59,3 +59,6 @@ live link.
 - Issue 8: `search_restaurants`. All 40 example orders were run through it as written.
 - Issue 9: the cart, with `add_to_cart` and `view_cart`.
 - Issue 10: allergies said in chat stay on the cart, and lines that can't be ordered any more say why.
+
+### 22 Dec
+- Issue 11: `preview_order` and `place_order`. `GET /` on the API describes the service. Handoffs now live in `docs/handoffs/`.

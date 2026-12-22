@@ -11,3 +11,4 @@ every line shipped is understood.
 | 21 Dec | Claude Code | Built issues 5 and 6: setup on boot, smoke test and live links; dish safety, delivery times and profile words | _To be filled in by me after review_ |
 | 21 Dec | Claude Code | Built issues 7 and 8: description sanitiser, seed skip, search | _To be filled in by me after review_ |
 | 21 Dec | Claude Code | Built issues 9 and 10: the cart, and allergies said in chat | _To be filled in by me after review_ |
+| 22 Dec | Claude Code | Built issue 11, tests first: preview and place, with confirmations and acknowledgements | _To be filled in by me after review_ |

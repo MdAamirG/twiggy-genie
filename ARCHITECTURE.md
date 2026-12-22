@@ -82,12 +82,14 @@ cart_items       cart_id, dish_id, quantity, PK(cart_id, dish_id)
 group_orders     id, code (share link), host_user_id, cart_id, status (open|locked|ordered), expires_at
 group_members    group_id, user_id, joined_at
 
-order_previews   confirmation_id 'cf_…' (PK), user_id, cart_hash, total, budget_used,
-                 needs_ack bool, ack_reasons text[], expires_at, used_at null
-orders           id 'ord_…', user_id, restaurant_id, total, address_text, lat, lng,
-                 prep_minutes, travel_minutes, placed_at, cancelled_at null,
-                 confirmation_id (unique: one confirmation, one order), group_id null
-order_items      order_id, dish_id, name, qty, unit_price, added_by_user_id
+order_previews   confirmation_id 'cf_…' (PK), user_id, cart_hash, ack_reasons text[] (empty: no
+                 acknowledgement needed), expires_at          (used once an order has its id, D43)
+orders           id 'ord_…', user_id, restaurant_id, total, address_text,
+                 prep_minutes, travel_minutes, placed_at,
+                 confirmation_id (unique: one confirmation, one order)
+                 planned: cancelled_at null, group_id null
+order_items      order_id, dish_id, name, quantity, price, PK(order_id, dish_id)
+                 planned, for group orders: added_by_user_id
 
 conversations    id, user_id, created_at                     (Genie threads)
 messages         id, conversation_id, role, content jsonb (AI SDK UI message parts), created_at
@@ -111,7 +113,7 @@ schemas exported from core and published as JSON Schema (`inputSchema` + `output
 | `add_to_cart` | `dish_id, quantity=1, mode=add\|set, replace_cart=false, exclude_allergens?` | the cart, as in `view_cart` | Rejects unsafe dishes, closed restaurants, other-restaurant carts unless `replace_cart`. `set` with 0 removes. Exclusions stay on the cart (D42). Another city's dish is accepted with a warning (D20) |
 | `view_cart` | none | restaurant, lines (`blocked_reason` if no longer orderable), exclusions, total, `eta_min`, `warnings` | Order of checks and details: D41 |
 | `preview_order` | `budget?` | `confirmation_id`, `expires_in_s`, lines, total, ETA, address, `needs_acknowledgement`, `acknowledgement_reasons` | Re-validates everything. `budget` can only lower the profile's limit |
-| `place_order` | `confirmation_id, acknowledge_total?` | order with status | See G-CONF in GUARDRAILS.md and D22 |
+| `place_order` | `confirmation_id, acknowledge_total?` | `order_id`, `status`, `placed_at`, lines, total, ETA, address, `warnings` | See G-CONF in GUARDRAILS.md, D22 and D43 |
 | `track_order` | `order_id?` | status, ETA remaining, timeline | Latest order if omitted |
 | `cancel_order` | `order_id` | order | Only before OUT_FOR_DELIVERY; repeating it is harmless (D31) |
 
