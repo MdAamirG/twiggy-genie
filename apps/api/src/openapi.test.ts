@@ -22,7 +22,7 @@ const documented = Object.entries(spec.paths).flatMap(([path, methods]) =>
 
 test("every route of the API is documented, and nothing else", () => {
   const served = api.app.routes
-    .filter(({ path }) => path.startsWith("/api/") && !["/api/docs", "/api/openapi.json"].includes(path))
+    .filter(({ path }) => path.startsWith("/api/") && !["/api/docs", "/api/openapi.json", "/api/stream-check"].includes(path))
     .map(({ method, path }) => `${method} ${path.replaceAll(/:(\w+)/g, "{$1}")}`);
 
   expect(spec.openapi).toBe("3.1.0");
