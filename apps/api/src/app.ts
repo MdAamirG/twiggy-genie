@@ -70,8 +70,9 @@ export function createApp({ now, ...settings }: Options) {
 
   /**
    * Cloudflare, in front of Render, names whoever connected, and that can't be forged. Through Vercel that is Vercel, and the
-   * visitor is first in the forwarded list. Anyone can write that list when calling Render directly, so what one connection
-   * can do is limited too, more loosely. Neither header exists locally, and then there is no limit per IP.
+   * visitor is first in the forwarded list. Anyone can write that list when calling Render directly, so one connection
+   * has a limit too, too high for visitors who share a Vercel address to notice (D47). Neither header exists locally, and then
+   * there is no limit per IP.
    */
   const limitIp = (c: Call, action: string, perMinute: number) => {
     const connected = c.req.header("cf-connecting-ip");
@@ -79,7 +80,7 @@ export function createApp({ now, ...settings }: Options) {
     const claimed = c.req.header("x-forwarded-for")?.split(",")[0]!.trim() ?? "";
     const visitor = isIP(claimed) ? claimed : connected;
     limit(`${action} ${visitor}`, perMinute);
-    if (visitor !== connected) limit(`${action} via ${connected}`, perMinute * 10);
+    if (visitor !== connected) limit(`${action} via ${connected}`, perMinute * 100);
   };
 
   app.onError((thrown, c) => {
@@ -165,7 +166,7 @@ export function createApp({ now, ...settings }: Options) {
     const user = token && (await userForToken(db, now(), token));
     if (user) {
       // Only real tokens are counted, so made-up ones can't fill the memory.
-      limit(`token ${token}`, 120);
+      limit(`token ${token}`, 300);
       return user;
     }
     c.header("WWW-Authenticate", `Bearer realm="twiggy"${token ? ', error="invalid_token"' : ""}`);

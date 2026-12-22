@@ -4,7 +4,6 @@ import { Client as ClientV1 } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport as TransportV1 } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { openDb, seed } from "@twiggy/db";
 import { expect } from "vitest";
-import restaurantRows from "../../../data/restaurants.json" with { type: "json" };
 import { createApp } from "./app.ts";
 
 const MCP_URL = new URL("http://api.test/mcp");
@@ -94,14 +93,5 @@ export async function startApi({ enforceOpenHours = false, simSpeed = 1 } = {}) 
     };
   };
 
-  /** Menus as this kind of user sees them, all by default. Uses two tokens, because one is limited to 120 calls a minute. */
-  const menus = async (profile: object = {}, ids = restaurantRows.map(({ id }) => id)) => {
-    const halves = [ids.slice(0, 60), ids.slice(60)].map(async (half) => {
-      const client = await connect["SDK v2 client"](await evalToken(profile));
-      return Promise.all(half.map((restaurant_id) => client.callTool({ name: "get_menu", arguments: { restaurant_id } })));
-    });
-    return (await Promise.all(halves)).flat();
-  };
-
-  return { app, db: conn.db, clock, post, send, evalToken, connect, connectUser, menus, stop: () => conn.close() };
+  return { app, db: conn.db, clock, post, send, evalToken, connect, connectUser, stop: () => conn.close() };
 }
