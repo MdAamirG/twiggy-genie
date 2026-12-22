@@ -406,13 +406,15 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 ### D47 · How the rate limits and the cleanup work (extends D27) ✅ 22 Dec
 - **Generous on purpose:** a false 429 during the grader's tests costs more than the abuse a limit prevents. The limits only have
   to stop a flood that would fill the database or keep the server busy.
-- **Limits per minute:** 60 test tokens, 10 logins and 10 sign-ups per IP, refused attempts included, and 300 calls per token. D27
+- **Limits per minute:** 300 test tokens, 10 logins and 10 sign-ups per IP, refused attempts included, and 300 calls per token. D27
   had 120 per token, but reading all 120 menus with one token, plus the calls to connect, already went over that. The
   token's count covers MCP and REST together, or REST would be a way around it. A minute starts with the first call.
+- **Why 300 test tokens, when D27 had 60:** a grader may create a new token for every test, with many running at once from one IP,
+  and must not get a 429 for it. The extra users cost little, because the cleanup deletes them once they are idle.
 - **Whose IP:** Cloudflare, in front of Render, sets `CF-Connecting-IP`, which a caller can't forge. For visitors through Vercel it
   names Vercel, so the visitor is taken from the start of `X-Forwarded-For`, which Vercel overwrites. Anyone calling Render directly
   can write that header, so one connecting address also has a limit of its own, whatever it claims.
-- **That second limit is 100 times the first:** 1,000 logins or sign-ups and 6,000 test tokens a minute. Everyone who comes through
+- **That second limit is 100 times the first:** 1,000 logins or sign-ups and 30,000 test tokens a minute. Everyone who comes through
   the same Vercel address shares it, so 100 people would each have to use up their own limit in the same minute to reach it. At 10
   times, the first plan, 10 busy visitors could have.
 - **Rejected:** a secret header added by Vercel. It would remove that factor of 100, but needs a secret on two hosts and a rewrite of

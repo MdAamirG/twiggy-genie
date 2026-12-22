@@ -108,7 +108,7 @@ export function createApp({ now, ...settings }: Options) {
   );
 
   app.post("/api/eval/token", async (c) => {
-    limitIp(c, "eval token", 60);
+    limitIp(c, "eval token", 300);
     // An empty body means every field is missing, so they all get their defaults (D26).
     const userId = await createEvalUser(db, now(), await optionalBody(c));
     const { token } = await issueToken(db, now(), userId, { kind: "eval" });

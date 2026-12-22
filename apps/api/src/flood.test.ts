@@ -37,7 +37,7 @@ async function expectLimited(res: Response, seconds: number) {
 
 describe("G-FLOOD: limits per IP", () => {
   test.each([
-    ["test tokens", 60, "/api/eval/token", {}, 200],
+    ["test tokens", 300, "/api/eval/token", {}, 200],
     ["logins", 10, "/api/auth/login", wrongLogin, 401],
     // Refused ones count too.
     ["sign-ups", 10, "/api/auth/signup", {}, 400],
