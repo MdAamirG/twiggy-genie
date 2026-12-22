@@ -11,7 +11,7 @@ export const travelMin = (restaurant: Point, user: Point) =>
 export const etaMin = (prepMinutes: number, restaurant: Point, user: Point) => prepMinutes + travelMin(restaurant, user);
 
 /** Great-circle distance (haversine). */
-function distanceKm(a: Point, b: Point) {
+export function distanceKm(a: Point, b: Point) {
   const rad = (degrees: number) => (degrees * Math.PI) / 180;
   const h =
     Math.sin(rad(b.lat - a.lat) / 2) ** 2 +

@@ -27,7 +27,7 @@ export async function startApi({ enforceOpenHours = false, simSpeed = 1 } = {}) 
   const send = (method: string, path: string, { cookie, bearer, body }: { cookie?: string; bearer?: string; body?: unknown } = {}) =>
     app.request(path, {
       method,
-      headers: { ...(cookie && { cookie }), ...(bearer && { authorization: `Bearer ${bearer}` }) },
+      headers: { "content-type": "application/json", ...(cookie && { cookie }), ...(bearer && { authorization: `Bearer ${bearer}` }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
 

@@ -43,10 +43,13 @@ export class AppError extends Error {
   }
 }
 
-/** Turns anything thrown into an AppError. Unexpected errors are logged, and their text is not exposed. */
+/**
+ * Turns anything thrown into an AppError. Unexpected errors are logged, and their text is not exposed. A failed query is
+ * logged by its cause, because its own message holds the values, such as a password hash.
+ */
 export function toAppError(error: unknown): AppError {
   if (error instanceof AppError) return error;
-  console.error(error);
+  console.error(error instanceof Error && error.cause ? error.cause : error);
   return new AppError("INTERNAL_ERROR", "Something went wrong on our side. Please try again.");
 }
 

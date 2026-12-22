@@ -78,6 +78,7 @@ test("stores only a hash of the token", async () => {
 test.each([
   ["not JSON", "{"],
   ["allergens that aren't a list", { ...profile, allergens: "peanut" }],
+  ["a budget too large to store", { ...profile, budget: 3_000_000_000 }],
   ["a negative budget", { ...profile, budget: -5 }],
 ])("rejects %s", async (_name, body) => {
   const res = await api.post("/api/eval/token", body);

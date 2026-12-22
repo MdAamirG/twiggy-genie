@@ -115,6 +115,8 @@ describe("sign-up", () => {
     ["an unknown diet", { diet: "vegan" }],
     ["half a map pin", { lat: 12.9 }],
     ["a map pin off the map", { lat: 91, lng: 77 }],
+    ["a map pin with lat and lng swapped", { lat: 77.5946, lng: 12.9716 }],
+    ["a budget too large to store", { budget: 2_147_483_648 }],
     ["an enormous address", { address: "x".repeat(501) }],
     ["a NUL character", { name: "a\0b" }],
     ["a misspelled field, which might be an allergy", { allergies: ["peanut"] }],
@@ -159,6 +161,18 @@ describe("sessions", () => {
 
     expect(wrong).toMatchObject({ status: 401, code: "INVALID_CREDENTIALS" });
     expect(await errorOf(logIn("nobody@example.com"))).toEqual(wrong);
+  });
+
+  test("another site's form can't log a visitor in, because forms can't send JSON", async () => {
+    const { email } = await member();
+    const res = await api.app.request("/api/auth/login", {
+      method: "POST",
+      headers: { "content-type": "text/plain" },
+      body: JSON.stringify({ email, password: PASSWORD }),
+    });
+
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(await errorOf(res)).toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
   });
 
   test("a session ends after 30 days", async () => {
@@ -229,6 +243,23 @@ describe("the profile", () => {
     expect(await user.profile()).toMatchObject({ city: "Pune", lat: 18.5204, lng: 73.8567 });
     await user.save({ city: "Delhi", lat: 28.6, lng: 77.2 });
     expect(await user.profile()).toMatchObject({ city: "Delhi", lat: 28.6, lng: 77.2 });
+  });
+
+  test("moving to another city clears the old address, unless a new one is given", async () => {
+    const user = await member({ address: "1 Hill Road, Bengaluru" });
+    await user.save({ city: "Bangalore" });
+    expect(await user.profile()).toMatchObject({ address: "1 Hill Road, Bengaluru" });
+    await user.save({ city: "Pune" });
+    expect(await user.profile()).toMatchObject({ city: "Pune", address: null });
+    await user.save({ city: "Delhi", address: "2 Ring Road, Delhi" });
+    expect(await user.profile()).toMatchObject({ city: "Delhi", address: "2 Ring Road, Delhi" });
+  });
+
+  test("a pin is checked against the city it is for", async () => {
+    const user = await member();
+    const pune = { lat: 18.6, lng: 73.8 };
+    expect(await errorOf(user.save(pune))).toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+    expect((await user.save({ city: "Pune", ...pune })).status).toBe(200);
   });
 
   test.each([

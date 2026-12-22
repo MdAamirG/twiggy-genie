@@ -93,6 +93,10 @@ export function createApp({ now, ...settings }: Options) {
   app.post("/api/auth/signup", async (c) => c.json(await signUp(db, now(), await jsonBody(c)), 201));
 
   app.post("/api/auth/login", async (c) => {
+    // Another site's form can't send this type, so it can't log a visitor in to an account of its own.
+    if (!c.req.header("content-type")?.startsWith("application/json")) {
+      throw new AppError("VALIDATION_ERROR", "Send JSON, with the header Content-Type: application/json.");
+    }
     const { session, maxAge, profile } = await logIn(db, now(), await jsonBody(c));
     setCookie(c, SESSION_COOKIE, session, { ...COOKIE_OPTIONS, maxAge });
     return c.json(profile);

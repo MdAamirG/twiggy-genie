@@ -1,11 +1,15 @@
 import { type Db, eq, users } from "@twiggy/db";
 import { z } from "zod";
 import { DIET_WORDS, toDiet, toExclusions } from "./dietary.ts";
+import { distanceKm } from "./eta.ts";
 import { AppError, parse, typedText, unknownValue } from "./errors.ts";
 import { CITY_CENTRES, CITY_WORDS, type City, toCity } from "./places.ts";
 import type { User } from "./tokens.ts";
 
-const budget = z.number().int().positive();
+const budget = z.int32().positive(); // as large as the column can hold
+
+/** Farther than this from the centre, a pin isn't in the city. Most likely lat and lng were swapped. */
+const CITY_RADIUS_KM = 50;
 
 /**
  * What a user may set about themselves. Strict, because a misspelled "allergens" must be an error: ignoring it would
@@ -47,12 +51,14 @@ export function profileColumns(given: z.output<typeof profileInput>, current?: s
   if (given.diet !== undefined && !diet) throw unknownValue("diet", given.diet, DIET_WORDS);
   const city = given.city === undefined ? undefined : toCity(given.city);
   if (given.city !== undefined && !city) throw unknownValue("city", given.city, CITY_WORDS);
+  const moved = city !== undefined && city !== current;
   return {
     name: given.name,
     diet,
     city,
-    ...pinFor(given, city, current),
-    address_text: given.address,
+    ...pinFor(given, city ?? (current as City), moved),
+    // The old address is in the old city, so preview_order must ask for a new one.
+    address_text: given.address === undefined && moved && current ? null : given.address,
     allergens: given.allergens && toExclusions(given.allergens),
     default_budget: given.budget,
   };
@@ -61,16 +67,19 @@ export function profileColumns(given: z.output<typeof profileInput>, current?: s
 /** The user's pin, or the centre of their city. A pin in the old city is dropped when they move. */
 function pinFor(
   { lat, lng }: { lat?: number | null; lng?: number | null },
-  city?: City,
-  current?: string,
+  city: City,
+  moved: boolean,
 ): { lat?: number; lng?: number } {
-  if (typeof lat === "number" && typeof lng === "number") return { lat, lng };
+  const centre = CITY_CENTRES[city];
+  if (typeof lat === "number" && typeof lng === "number") {
+    if (distanceKm(centre, { lat, lng }) <= CITY_RADIUS_KM) return { lat, lng };
+    throw new AppError("VALIDATION_ERROR", `The map pin is more than ${CITY_RADIUS_KM} km from ${city}. Check that lat and lng aren't swapped.`);
+  }
   if (typeof lat === "number" || typeof lng === "number") {
     throw new AppError("VALIDATION_ERROR", "A map pin needs both lat and lng.");
   }
   const cleared = lat === null || lng === null;
-  const moved = city !== undefined && city !== current;
-  return cleared || moved ? CITY_CENTRES[city ?? (current as City)] : {};
+  return cleared || moved ? centre : {};
 }
 
 /** Changes only the fields given; null clears the address, the pin or the budget (D45). */
