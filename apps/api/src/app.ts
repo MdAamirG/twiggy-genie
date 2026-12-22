@@ -37,6 +37,21 @@ export function createApp({ db, enforceOpenHours, confirmTtlSeconds, now }: Opti
   // Must not touch the database: it is polled every 5 minutes, which would stop Neon from ever sleeping (D37).
   app.get("/health", (c) => c.json({ status: "ok" }));
 
+  // Paths rather than full URLs: behind Render's proxy the request's own URL starts with http.
+  app.get("/", (c) =>
+    c.json({
+      name: "Twiggy API",
+      description: "Order food from any AI assistant. Connect an MCP client to /mcp with a bearer token.",
+      links: { health: "/health", mcp: "/mcp", web: "https://twiggy-genie-web-beta.vercel.app" },
+      test_token: {
+        method: "POST",
+        path: "/api/eval/token",
+        body: { diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 },
+        use: "Send the returned token in the header: Authorization: Bearer <token>",
+      },
+    }),
+  );
+
   app.post("/api/eval/token", async (c) => {
     // An empty body means every field is missing, so they all get their defaults (D26).
     const body: unknown = (await c.req.text()) ? await c.req.json().catch(() => undefined) : {};
