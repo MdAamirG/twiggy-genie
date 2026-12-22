@@ -18,11 +18,20 @@ _Avoid_: Allowed, suitable
 An allergen the user rules out in conversation, for the current cart only. It adds to the allergens in their profile.
 _Avoid_: Filter, temporary allergy
 
+**Mentioned allergy**:
+An allergen the user brought up in a conversation with Genie. It holds until that conversation ends, and becomes an exclusion on every
+cart in it. It is not saved in the profile unless the user chooses to.
+_Avoid_: Chat allergy, session allergy
+
 **Blocked line**:
 A cart line that could be ordered when it was added but no longer can be.
 _Avoid_: Invalid item, stale item
 
 ### Agreeing to an order
+
+**Consent**:
+The user's explicit yes to a preview they have already seen. A yes with a change is an edit, not consent.
+_Avoid_: Approval, go-ahead
 
 **Preview**:
 The exact order shown to the user before they agree: dishes, quantities, prices, total, address and ETA.

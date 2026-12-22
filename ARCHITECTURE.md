@@ -172,11 +172,11 @@ sequenceDiagram
 
 1. **Ask** (exactly one question) when a required slot cannot be filled: nothing to order ("something nice"),
    a reference that resolves to nothing ("make it two" with an empty cart and no dish in context), or a named
-   restaurant that does not exist.
+   restaurant that does not exist. Asking is a tool, `ask_user`, that ends the turn and is removed for the next one (D50).
 2. **Act** otherwise: pick the best match for the stated constraints, state any assumption in the preview
    ("2 × Chicken Biryani, for two") so the user can correct it.
 3. **Never order without consent.** `place_order` is not even offered to the model unless a preview is pending and
-   the user's latest message is an explicit yes. The server's confirmation id is the second, independent lock.
+   the user's latest message is an explicit yes to it (D49). The server's confirmation id is the second, independent lock.
 4. Impossible requests are refused with the reason and the closest safe alternative.
 
 ### 5.3 ETA

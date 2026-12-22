@@ -235,11 +235,24 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   adapter doesn't support 5 yet.
 - **Trade-off:** no enums, namespaces or parameter properties (`tsc` rejects them), and imports carry `.ts`.
 
-### D35 · Models: Gemini 3.6 Flash for Genie, 3.5 Flash-Lite for evals (settles D7) ✅ 21 Dec
-- **Options:** Gemini 3.8 Flash or 3.6 Flash for Genie.
-- **Decision:** `LLM_MODEL=gemini-3.6-flash` and `LLM_EVAL_MODEL=gemini-3.5-flash-lite`, set in Render.
-- **Why:** 3.6 Flash over 3.8 because of rate limits.
-- **Trade-off:** Genie doesn't use the newest Flash. The model is an environment variable, so changing it needs no code.
+### D35 · Models: Gemini 3.5 Flash-Lite for Genie and evals (settles D7) 🔁 revised 22 Dec
+- **Context:** we stay on Gemini's free tier, without billing. Google shows the limits only in AI Studio. On 22 Dec they were, per
+  project, in requests per minute / per day:
+
+  | Model | Limit |
+  |---|---|
+  | `gemini-3.6-flash`, `gemini-3.8-flash` | 5 / 20 |
+  | `gemini-3.5-flash-lite` | 15 / 500 |
+  | `gemini-3.1-flash-lite` | 15 / 500, counted separately |
+  | Gemma 4 | 30 / 14,400, but only 16,000 tokens per minute |
+
+- **Originally:** 3.6 Flash for Genie and 3.5 Flash-Lite for evals.
+- **Revised decision:** `LLM_MODEL=gemini-3.5-flash-lite`. On a 429, fall back to `gemini-3.1-flash-lite`, then to OpenRouter. Evals
+  use the same model, stay under 15 requests per minute, and record which model answered each turn.
+- **Why:** each step of a turn is a request, so 20 a day is about 4 ordering turns.
+- **Quotas reset at midnight Pacific time,** which is 1:30 PM in India in winter.
+- **Lifetime:** Google has announced no shutdown for 3.5 Flash-Lite, and 7 May 2027 for 3.1 Flash-Lite. Both outlast the live link.
+- **Trade-off:** a smaller model than 3.6 Flash, so more of the behaviour has to be decided in code.
 
 ### D36 · How Render builds and starts the API (details of D6) ✅ 21 Dec
 - **Service:** https://twiggy-genie-api-2oec.onrender.com, deployed automatically from `main`. Neon is in Singapore.
@@ -437,3 +450,38 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Annotations:** the tools that only look are `readOnlyHint: true`. `add_to_cart` and `preview_order` change something but aren't
   destructive. `place_order` and `cancel_order` are, so that clients ask the user first. These are hints: the server's own checks
   don't depend on them (D12).
+
+### D49 · Genie's consent gate (details of G-CONSENT) ✅ 22 Dec
+- **Code decides what a yes is, not a model.** The whole message must be on a fixed list, ignoring case and punctuation: "yes", "yep",
+  "yeah", "yes please", "yes place it", "haan", "ha ji", "haan kar do", "theek hai", "kar do", "ok do it", "go ahead", "place it",
+  "order it", "confirm", 👍. A bare "ok" isn't on it, and nothing containing "but" is. The Yes button counts as consent.
+- **A yes with a change is an edit:** Genie makes the change, shows a new preview and asks again.
+- **The gate is checked once, when a turn starts,** and only for a preview shown in an earlier turn. Otherwise a yes to an expired
+  preview could create a new one and place it unseen.
+- **Above ₹2,000 or the budget,** the first yes brings a second question that code writes, with the exact total. Only a second yes
+  places the order.
+- **Rejected:** letting a model judge consent. A missed yes costs one message; a wrong one places an order nobody agreed to.
+
+### D50 · Genie asks through a tool of its own, at most once (details of ARCHITECTURE 5.2) ✅ 22 Dec
+- **Decision:** `ask_user` is a tool only Genie has; it isn't on `/mcp`. Calling it ends the turn, and it is removed for the next turn,
+  so Genie must then act and state its assumptions.
+- **It is for three cases:** nothing to order, nothing to refer to, or a named restaurant that doesn't exist.
+- **Not counted:** asking for consent, and asking before emptying a cart from another restaurant.
+- **A dish that isn't available** isn't a reason to ask. Genie previews the closest safe alternative and says so.
+- **Why a tool:** "at most one" becomes a rule in code, and the evals can count it.
+
+### D51 · Allergies mentioned to Genie (extends D19, D29) ✅ 22 Dec
+- **Context:** only search and `add_to_cart` accept `exclude_allergens`. An allergy said after the last dish was added would never
+  reach the preview.
+- **Decision:** `preview_order` gets the same optional argument, enforced in core. A newly mentioned allergy cancels any pending preview.
+- **It lasts for the conversation** and is applied to every new cart, while an exclusion still ends with its cart (GLOSSARY).
+- **Chat can't take one back.** After "actually, soy is fine", Genie explains that it keeps the allergy for this chat, and that a new
+  chat starts without it.
+- **Trade-off:** an allergy understood by mistake stays until the user starts a new chat.
+
+### D52 · Limits on one Genie turn, and the pages of Milestone 2 ✅ 22 Dec
+- **Context:** Vercel ends a proxied request after 120 seconds.
+- **Decision:** about 8 steps per turn and a timeout on every call, so that a turn always ends well before that. When one can't
+  finish, the user gets a friendly message and can retry.
+- **Pages:** log in (with one-click demo users), sign up (with address, diet and allergies, because a preview needs an address), and
+  the chat with the cart beside it. Home, menus, checkout, orders and the full profile page are Milestone 3.
