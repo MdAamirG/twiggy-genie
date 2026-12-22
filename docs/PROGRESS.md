@@ -66,3 +66,5 @@ live link.
 - Issue 13: accounts, sessions, profiles, tokens for assistants, and three demo users.
 - Issue 14: the shopping tools over REST, and API docs at `/api/docs`.
 - Issue 15: rate limits, and the cleanup of idle test users and smoke-test accounts.
+- Issue 16, the live check: smoke test on both addresses, a full order with MCP Inspector, and two visitors through Vercel with
+  separate login limits. The README explains how to connect a client. Still open: an order in the Claude Desktop app.
