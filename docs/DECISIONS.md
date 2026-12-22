@@ -382,3 +382,9 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **An unknown allergy is `UNKNOWN_ALLERGEN`** everywhere, `/api/eval/token` included (it was `VALIDATION_ERROR`). Still a 400.
 - **`place_order` locks the profile row** while it checks it, so an allergy can't be saved between the check and the order.
 - **Demo users** are public, so anyone can edit them. Every start restores their profiles; their tokens, carts and orders stay.
+- **What `/code-review` found before the merge,** all fixed, each with a test:
+  - A budget too large for its column gave a 500, and the failed query was logged with the email and password hash in it. It is
+    now refused, and `toAppError` logs a failed query by its cause, never its values.
+  - A pin with lat and lng swapped was accepted, which gave ETAs of thousands of minutes. Hence the 50 km rule.
+  - Changing only the city kept the old address, so an order would have gone there. Hence the rule on moving.
+  - Another site's form could log a visitor in to its own account. Hence the JSON rule at login.

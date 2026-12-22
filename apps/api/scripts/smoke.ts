@@ -192,7 +192,7 @@ await check("cancel_order cancels it, and cancelling again returns the same orde
 await client.close();
 
 // ---- A real account. Each run leaves one behind, because there is no way to delete an account.
-const account = { email: `smoke-${crypto.randomUUID()}@example.com`, password: crypto.randomUUID() };
+const account = { email: `smoke-${crypto.randomUUID()}@twiggy.test`, password: crypto.randomUUID() };
 const sendJson = (method: string, path: string, body?: object, headers: Record<string, string> = {}) =>
   send(path, { method, headers: { "content-type": "application/json", ...headers }, body: body && JSON.stringify(body) });
 
