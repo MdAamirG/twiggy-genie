@@ -716,7 +716,7 @@ Numbers D64 to D69 are left for Milestone 2, which was built at the same time.
 - **Visitors' orders on demo accounts are deleted after 24 hours** by the daily cleanup (extends D27), so that the usual and the orders list
   stay stable. The cleanup knows the past orders by their fixed ids, and a test locks in that it never touches them.
 - **The accounts are shared,** so visitors see each other's orders. The orders and profile pages say: "Shared demo account: don't enter
-  real details".
+  real details. Orders are cleared daily".
 - **Trade-off:** until the next cleanup, a visitor's orders can still change the usual. "Where's my food?" on a demo account with no new
   order now answers with an old delivered one.
 
