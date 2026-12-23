@@ -56,8 +56,14 @@ const STATUS: Record<ErrorCode, 400 | 401 | 404 | 409 | 429 | 500> = {
 };
 
 const SESSION_COOKIE = "twiggy_session";
-/** Not readable by scripts, not sent by other sites' forms. No domain, because the web app proxies the API (D6). */
-const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: "Lax", path: "/" } as const;
+/**
+ * Not readable by scripts, not sent by other sites' forms. No domain, because the web app proxies the API (D6). Secure only over
+ * HTTPS, because Safari drops a Secure cookie on http://localhost. Behind Render's proxy only the header knows how the visitor connected.
+ */
+const cookieOptions = (c: Call) => {
+  const protocol = c.req.header("x-forwarded-proto")?.split(",")[0]!.trim() ?? new URL(c.req.url).protocol.slice(0, -1);
+  return { httpOnly: true, secure: protocol === "https", sameSite: "Lax", path: "/" } as const;
+};
 
 /** Undefined when the body isn't JSON, which core then refuses in our error format. */
 const jsonBody = (c: Call): Promise<unknown> => c.req.json().catch(() => undefined);
@@ -134,14 +140,14 @@ export function createApp({ now, model, ...settings }: Options) {
       throw new AppError("VALIDATION_ERROR", "Send JSON, with the header Content-Type: application/json.");
     }
     const { session, maxAge, profile } = await logIn(db, now(), await jsonBody(c));
-    setCookie(c, SESSION_COOKIE, session, { ...COOKIE_OPTIONS, maxAge });
+    setCookie(c, SESSION_COOKIE, session, { ...cookieOptions(c), maxAge });
     return c.json(profile);
   });
 
   app.post("/api/auth/logout", async (c) => {
     const session = getCookie(c, SESSION_COOKIE);
     if (session) await logOut(db, session);
-    deleteCookie(c, SESSION_COOKIE, COOKIE_OPTIONS);
+    deleteCookie(c, SESSION_COOKIE, cookieOptions(c));
     return c.body(null, 204);
   });
 

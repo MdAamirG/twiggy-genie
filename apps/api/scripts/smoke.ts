@@ -241,7 +241,8 @@ const cookie = await check("login sets a session cookie that scripts can't read"
   const res = await sendJson("POST", "/api/auth/login", account);
   assert.equal(res.status, 200, await res.text());
   const [setCookie = ""] = res.headers.getSetCookie();
-  for (const attribute of ["HttpOnly", "Secure", "SameSite=Lax"]) assert.ok(setCookie.includes(attribute), `no ${attribute}`);
+  for (const attribute of ["HttpOnly", "SameSite=Lax"]) assert.ok(setCookie.includes(attribute), `no ${attribute}`);
+  assert.equal(setCookie.includes("Secure"), base.startsWith("https:"), "Secure over HTTPS, and only there");
   return setCookie.split(";")[0]!;
 });
 

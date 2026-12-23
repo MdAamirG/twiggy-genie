@@ -642,7 +642,12 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **The log gets only an error's message.** The AI SDK's errors hold the whole request, with what the user wrote.
 - **Trade-off:** in the audit log, Genie's calls look like any other MCP client's.
 
-Numbers D65 to D69 are left for Milestone 2, which is being built at the same time.
+### D66 · The session cookie is Secure only over HTTPS (changes D45) ✅ 23 Dec
+- **Context:** Safari drops a Secure cookie on `http://localhost`, so logging in locally did nothing there.
+- **Decision:** the visitor's protocol decides, from `X-Forwarded-Proto` behind a proxy. HttpOnly and SameSite=Lax are always set. The smoke
+  test checks that both live addresses still set Secure.
+
+Numbers D67 to D69 are left for Milestone 2, which is being built at the same time.
 
 ### D70 · Build order of the shop, and what is dropped first ✅ 23 Dec
 - **Order:** theme, header, home and menu; cart and checkout; live order page with status pushed to the chat (G3); "your usual" (G2);

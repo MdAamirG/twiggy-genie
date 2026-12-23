@@ -209,7 +209,7 @@ with overnight ranges like 18:00–02:00 handled.
 
 - Passwords: argon2id. Tokens: 256-bit random, stored as SHA-256, revocable, scoped by kind.
 - Per-user isolation: every query is scoped by the token's user id; ids from another user return "not found".
-- Web auth: httpOnly, Secure, SameSite=Lax session cookie on the web origin (API proxied, so no third-party cookies).
+- Web auth: httpOnly, SameSite=Lax session cookie, Secure over HTTPS, on the web origin (API proxied, so no third-party cookies).
 - Token powers (D24): `/mcp` takes any valid bearer token and never cookies; profile edits and token creation or
   revocation need a web login session.
 - MCP auth: `Authorization: Bearer`; 401 with `WWW-Authenticate` for missing or invalid tokens. OAuth 2.1

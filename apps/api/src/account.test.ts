@@ -230,8 +230,30 @@ describe("sessions", () => {
     const attributes = res.headers.get("set-cookie")!.split("; ").slice(1);
 
     expect(res.status).toBe(200);
-    expect(attributes.sort()).toEqual(["HttpOnly", "Max-Age=2592000", "Path=/", "SameSite=Lax", "Secure"]);
+    expect(attributes.sort()).toEqual(["HttpOnly", "Max-Age=2592000", "Path=/", "SameSite=Lax"]);
     expect(await json(res)).toMatchObject({ email });
+  });
+
+  test("the cookie is Secure over HTTPS only, because Safari drops a Secure one on http://localhost", async () => {
+    const { email } = await member();
+    const isSecure = async (path: string, url: string, headers: Record<string, string> = {}) => {
+      const res = await api.app.request(url + path, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify({ email, password: PASSWORD }),
+      });
+      const cookie = res.headers.get("set-cookie")!;
+      expect(cookie).toMatch(/HttpOnly/);
+      expect(cookie).toMatch(/SameSite=Lax/);
+      return /; Secure/.test(cookie);
+    };
+    for (const path of ["/api/auth/login", "/api/auth/logout"]) {
+      expect(await isSecure(path, "http://localhost:8787")).toBe(false);
+      expect(await isSecure(path, "https://api.test")).toBe(true);
+      // What Render sees: the visitor's connection was HTTPS, and the last hop to us is HTTP.
+      expect(await isSecure(path, "http://api.test", { "x-forwarded-proto": "https" })).toBe(true);
+      expect(await isSecure(path, "http://api.test", { "x-forwarded-proto": "https,http" })).toBe(true);
+    }
   });
 
   test("a wrong password and an unknown email get the same answer", async () => {
