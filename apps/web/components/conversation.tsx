@@ -21,7 +21,7 @@ type Question = {
   confirmation_id?: string;
   expires_at?: string;
 };
-type Message = UIMessage<{ chat_id: string }, { question: Question }>;
+type Message = UIMessage<{ chat_id: string }, { question: Question; retry: object }>;
 
 /** Each finds something safe for all three demo users: Mumbai has no sweets and no dosa that a Jain user can eat. */
 const EXAMPLES = ["Something spicy under ₹300", "Ek plate rice mangwa do", "Whatever delivers fastest"];
@@ -33,7 +33,7 @@ const transport = new DefaultChatTransport<Message>({
     body: {
       ...body,
       chat_id: messages.findLast((message) => message.metadata)?.metadata?.chat_id,
-      message: textOf(messages.at(-1)!),
+      message: textOf(messages.findLast(({ role }) => role === "user")!), // on a retry, the last one is Genie's
     },
   }),
   fetch: async (url, init) => {
@@ -113,6 +113,9 @@ export function Conversation() {
     void sendMessage({ text: message }, { body: { confirmation_id } });
   }
 
+  /** Only if the server says that the turn stopped. After a lost connection it may still be going on. */
+  const canRetry = error && messages.at(-1)?.parts.at(-1)?.type === "data-retry";
+
   const summary = cart && (cart.lines.length > 0 ? `Cart: ${cart.lines.map((line) => `${line.quantity} × ${line.name}`).join(", ")}, ${rupees(cart.total)}` : "Cart: empty");
   return (
     <div className="grid flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -171,6 +174,12 @@ export function Conversation() {
             </p>
           )}
           <FieldError>{error && (error instanceof TypeError ? "The connection dropped. Send a message to go on." : error.message)}</FieldError>
+          {canRetry && (
+            // Without a message of its own, the reply goes on where it stopped.
+            <Button variant="outline" className="h-11 self-start" onClick={() => void sendMessage(undefined, { body: { retry: true } })}>
+              Retry
+            </Button>
+          )}
         </div>
         <div className="sticky bottom-0 space-y-2 bg-background py-4">
           {cart && (

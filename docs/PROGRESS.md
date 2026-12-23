@@ -26,6 +26,7 @@ live link.
 - [x] Ask Genie for food: streamed replies, tool cards, saved messages (issue 23, D64)
 - [x] Preview card, live cart panel and orders after a yes (issue 24)
 - [x] Message limits per visitor (issue 32, D68)
+- [x] Next model after a failure, and Retry (issue 30, D69)
 - [ ] Agent loop (AI SDK + MCP client on own `/mcp`), ask-vs-act policy, consent gate on `place_order`
 - [ ] Streaming chat UI with tool-call cards + live cart panel (G1)
 - [ ] Multi-turn edits: make it two, swap for less spicy, change restaurant

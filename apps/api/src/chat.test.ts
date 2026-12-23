@@ -1,8 +1,9 @@
 import { ensureDemoUsers, userForToken } from "@twiggy/core";
 import { eq, messages, orders, users } from "@twiggy/db";
-import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
+import { withFallback } from "./models.ts";
 import type { Question } from "./question.ts";
-import { chunksOf, startApi } from "./testing.ts";
+import { chunksOf, scriptedModel, startApi } from "./testing.ts";
 
 const api = await startApi();
 await ensureDemoUsers(api.db, api.clock.now);
@@ -124,6 +125,128 @@ describe("one turn", () => {
 
     genie.script.push({ text: "I'm back." });
     expect((await say(user, "hello?", chat_id)).text).toBe("I'm back.");
+  });
+});
+
+describe("when models fail (issue 30)", () => {
+  const add = ["add_to_cart", { dish_id: "D0001" }] as [string, object];
+  let log: MockInstance;
+  beforeEach(() => {
+    log = vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => void log.mockRestore());
+
+  const retry = async (user: Sender, chat_id: string, message = "one dosa") => {
+    const res = await api.send("POST", "/api/chat", { ...user, body: { chat_id, message, retry: true } });
+    return { res, chunks: res.ok ? await chunksOf(res.clone()) : [] };
+  };
+  const toolCalls = (chunks: Awaited<ReturnType<typeof chunksOf>>) => chunks.flatMap((chunk) => (chunk.type === "tool-input-available" ? [chunk.toolName] : []));
+
+  test("the next model goes on with the turn: nothing is done twice, and a call that was cut off is never run", async () => {
+    const [a, b] = [scriptedModel("a"), scriptedModel("b")];
+    const two = await startApi({ model: withFallback([a.model, b.model]) });
+    const user = { bearer: await two.evalToken() };
+    a.script.push({ calls: [add] }, { calls: [["add_to_cart", { dish_id: "D0002" }]], breaks: true });
+    b.script.push({ calls: [["preview_order", {}]] }, { text: "One dosa." });
+    const chunks = await chunksOf(await two.send("POST", "/api/chat", { ...user, body: { message: "one dosa" } }));
+
+    expect(toolCalls(chunks)).toEqual(["add_to_cart", "preview_order"]);
+    const { lines } = (await (await two.send("GET", "/api/cart", user)).json()) as { lines: object[] };
+    expect(lines).toMatchObject([{ dish_id: "D0001", quantity: 1 }]);
+    const { turn, chat_id } = Object.assign({}, ...chunks.map((chunk) => ("messageMetadata" in chunk ? chunk.messageMetadata : {}))) as { turn: object; chat_id: string };
+    expect(turn).toEqual({ models: ["a", "b"], steps: 3, input_tokens: 3, output_tokens: 3, ms: expect.any(Number) as number });
+    expect(chat_id).toBeTruthy();
+    await two.stop();
+  });
+
+  test("a retry goes on from where the turn stopped, and repeats no finished cart change", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [add] }, { error: new Error("down") });
+    const failed = await say(user, "one dosa");
+    expect(failed.chunks.slice(-2)).toEqual([{ type: "data-retry", data: {} }, { type: "error", errorText: "Genie is busy right now. Your cart is safe." }]);
+
+    genie.requests.length = 0;
+    genie.script.push({ calls: [["preview_order", {}]] }, { text: "Here it is." });
+    const { chunks } = await retry(user, failed.chat_id);
+    expect(toolCalls(chunks)).toEqual(["preview_order"]);
+    expect(chunks.some((chunk) => chunk.type === "data-question")).toBe(true);
+    expect((await cartOf(user)).lines).toMatchObject([{ quantity: 1 }]);
+
+    const prompt = genie.requests[0]!.prompt;
+    expect(prompt.map(({ role }) => role)).toEqual(["system", "user", "assistant", "tool"]); // the message is there once, then what was done
+    expect(instructionsOf(genie.requests[0])).toMatch(/don't repeat/);
+    const saved = await api.db.select().from(messages).where(eq(messages.conversation_id, failed.chat_id)).orderBy(messages.id);
+    expect(saved.map(({ role }) => role)).toEqual(["user", "assistant", "assistant"]);
+    // The chat goes on as usual, and the yes answers the question of the retried turn.
+    await say(user, "yes", failed.chat_id);
+    expect((await cartOf(user)).lines).toEqual([]);
+  });
+
+  test("a retry can fail too, and be retried", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [add] }, { error: new Error("down") });
+    const { chat_id } = await say(user, "one dosa");
+    genie.script.push({ error: new Error("still down") });
+    expect((await retry(user, chat_id)).chunks.at(-1)).toMatchObject({ type: "error" });
+    genie.script.push({ text: "One dosa is in your cart." });
+    expect(JSON.stringify((await retry(user, chat_id)).chunks)).toContain("One ");
+    expect((await cartOf(user)).lines).toMatchObject([{ quantity: 1 }]);
+  });
+
+  test("a retry keeps the user's yes to replace the cart, but only for a change that wasn't made yet", async () => {
+    const other = ["add_to_cart", { dish_id: "D2114" }] as [string, object];
+    for (const script of [[{ error: new Error("down") }], [{ calls: [other] }, { error: new Error("down") }]]) {
+      const user = await newUser();
+      genie.script.push({ calls: [add] }, { text: "." });
+      const { chat_id } = await say(user, "a masala dosa");
+      genie.script.push({ calls: [other] });
+      await say(user, "a mysore masala dosa from the other place", chat_id);
+      genie.script.push(...script);
+      await say(user, "yes", chat_id);
+      genie.requests.length = 0;
+      genie.script.push(...(script.length === 1 ? [{ calls: [other] }] : []), { text: "Done." });
+      await retry(user, chat_id, "yes");
+      expect((await cartOf(user)).lines).toMatchObject([{ dish_id: "D2114", quantity: 1 }]);
+      expect(/Add it now/.test(instructionsOf(genie.requests[0]))).toBe(script.length === 1);
+    }
+  });
+
+  test("a change of restaurant that was made before the failure isn't permission for another one", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [add] }, { text: "." });
+    const { chat_id } = await say(user, "a masala dosa");
+    genie.script.push({ calls: [["add_to_cart", { dish_id: "D2114" }]] }, { error: new Error("down") });
+    await say(user, "change restaurant, get me a mysore masala dosa", chat_id);
+    genie.script.push({ calls: [add] });
+    await retry(user, chat_id);
+    expect((await cartOf(user)).lines).toMatchObject([{ dish_id: "D2114" }]);
+  });
+
+  test("there is nothing to retry after a turn that ended well, or in a new chat", async () => {
+    const user = await newUser();
+    const { chat_id } = await say(user, "hi");
+    const { res } = await retry(user, chat_id, "hi");
+    expect(await errorOf(res)).toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+    expect((await api.send("POST", "/api/chat", { ...user, body: { message: "hi", retry: true } })).status).toBe(400);
+  });
+
+  test("if they fail once the preview is made, code still asks for consent", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [add, ["preview_order", {}]] }, { error: new Error("down") });
+    const { text, question, chunks } = await say(user, "one dosa");
+    expect(text).toBe("Not ordered yet. Place this order for ₹343?");
+    expect(question?.kind).toBe("consent");
+    expect(chunks.at(-1)).toEqual({ type: "finish" });
+  });
+
+  test("a new message instead of a retry works as before", async () => {
+    const user = await newUser();
+    genie.script.push({ error: new Error("down") });
+    const { chat_id } = await say(user, "one dosa");
+    genie.requests.length = 0;
+    genie.script.push({ text: "Hello." });
+    expect((await say(user, "hello?", chat_id)).text).toBe("Hello.");
+    expect(genie.requests[0]!.prompt.every(({ content }) => content.length > 0)).toBe(true);
   });
 });
 

@@ -1,5 +1,5 @@
 import { createMCPClient } from "@ai-sdk/mcp";
-import { asksToChangeRestaurant, type Cart, isYes, type Language, languageOf, leavesChoice, openChat, saveMessage, type User, wantsSweets } from "@twiggy/core";
+import { AppError, asksToChangeRestaurant, type Cart, type ChatMessage, isYes, type Language, languageOf, leavesChoice, openChat, saveMessage, type User, wantsSweets } from "@twiggy/core";
 import type { Db } from "@twiggy/db";
 import {
   consumeStream,
@@ -17,8 +17,8 @@ import { failed, genieTools } from "./genie-tools.ts";
 import { askAboutSweets, askAgain, CODE_CALL, type Consent, consentButton, forModel, lastQuestion, notOrdered, ordered, previewedAgain, type Question, wantedSweets } from "./question.ts";
 
 const MAX_STEPS = 8;
-/** A turn must end well before Vercel gives up on it after 120 seconds (D52, D56). */
-const TIMEOUT = { stepMs: 20_000, toolMs: 10_000, totalMs: 75_000 };
+/** A turn must end well before Vercel gives up on it after 120 seconds (D52, D56). Each step's limit is in models.ts. */
+const TIMEOUT = { toolMs: 10_000, totalMs: 75_000 };
 
 const BUSY = "Genie is busy right now. Your cart is safe.";
 const NO_REPLY = "Sorry, I didn't get to the end of that. Tell me what you'd like to eat, or ask me to go on.";
@@ -57,12 +57,18 @@ type Turn = { db: Db; user: User; token: string; mcp: typeof fetch; model: Langu
 
 /** One message to Genie, and the reply as a stream. Mistakes in the request are thrown before the stream starts. */
 export async function chat({ db, user, token, mcp, model, now }: Turn, input: unknown): Promise<Response> {
-  const { chat_id, message, confirmation_id, history } = await openChat(db, user, now(), input);
+  const { chat_id, confirmation_id, retry, ...opened } = await openChat(db, user, now(), input);
+  const { message, history, done } = retry ? stoppedTurn(opened.history) : { ...opened, done: [] };
   const said = { role: "user" as const, parts: [{ type: "text" as const, text: message }] };
-  await saveMessage(db, now(), chat_id, said);
+  if (!retry) await saveMessage(db, now(), chat_id, said);
+  // What a retry finds done isn't done again, and neither is the permission for it.
+  const added = done.some(({ parts }) => (parts as SavedPart[]).some((part) => part.toolName === "add_to_cart" && part.output && !failed(part.output)));
   const language = languageOf(message);
   // A yes answers Genie's most recent message and nothing before it (D86).
   const agreed = isYes(message) ? lastQuestion(history) : undefined;
+  const mayReplaceFor = asksToChangeRestaurant(message) ? true : agreed?.kind === "replace" ? agreed.restaurant_id : undefined;
+  const started = performance.now();
+  const turn = { models: [] as string[], steps: 0, input_tokens: 0, output_tokens: 0 };
 
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
@@ -74,7 +80,7 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
       try {
         const genie = await genieTools({
           ...{ client, db, language, now, message },
-          mayReplaceFor: asksToChangeRestaurant(message) ? true : agreed?.kind === "replace" ? agreed.restaurant_id : undefined,
+          mayReplaceFor: added ? undefined : mayReplaceFor,
         });
         if (agreed?.kind === "consent") {
           await order(writer, genie, language, agreed, confirmation_id ?? agreed.confirmation_id, wantedSweets(history));
@@ -85,7 +91,8 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
         const facts = [
           ...stateOf(user, genie.cart),
           ...(wantsSweets(message) || agreed?.kind === "sweets" ? [await aboutSweets(user, genie)] : []),
-          ...(agreed?.kind === "replace"
+          ...(retry ? ["- You were interrupted while answering this message. Go on from there: the calls you see are done, and the cart above has what they added, so don't repeat them."] : []),
+          ...(agreed?.kind === "replace" && !added
             ? [`- The user has just agreed to empty the cart for ${agreed.quantity} × ${agreed.dish_id}. Add it now, then call preview_order.`]
             : []),
         ];
@@ -95,22 +102,37 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
         const result = streamText({
           model,
           instructions: `${INSTRUCTIONS}\n\n${facts.join("\n")}`,
-          messages: await convertToModelMessages([...(forModel(history) as UIMessage[]), asked], { tools, ignoreIncompleteToolCalls: true }),
+          messages: await convertToModelMessages([...forModel(history), asked, ...forModel(done)] as UIMessage[], { tools, ignoreIncompleteToolCalls: true }),
           tools,
           toolCallConcurrency: 1, // in order: a preview must see the dish added just before it
           stopWhen: [isStepCount(MAX_STEPS), genie.isAsking],
           prepareStep: ({ stepNumber }) => ({ activeTools: stepNumber === MAX_STEPS - 1 ? [] : usual }),
           timeout: TIMEOUT,
+          maxRetries: 0, // the next model is asked instead
+          onStepEnd: ({ response, usage }) => {
+            if (!turn.models.includes(response.modelId)) turn.models.push(response.modelId);
+            turn.steps++;
+            turn.input_tokens += usage.inputTokens ?? 0;
+            turn.output_tokens += usage.outputTokens ?? 0;
+          },
           onError: () => {}, // reported below
         });
         let replied = false;
+        let stopped = false;
         for await (const chunk of toUIMessageStream({ stream: result.stream, tools, sendStart: false, sendFinish: false, sendReasoning: false, onError: report })) {
+          stopped = chunk.type === "error" || chunk.type === "abort";
+          if (stopped) break;
           if (chunk.type === "start-step") replied = false;
           if (chunk.type === "text-delta") replied = true;
-          writer.write(chunk.type === "abort" ? { type: "error", errorText: BUSY } : chunk);
-          if (chunk.type === "error" || chunk.type === "abort") return;
+          writer.write(chunk);
         }
-        const asking = genie.question();
+        writer.write({ type: "message-metadata", messageMetadata: { turn: { ...turn, ms: Math.round(performance.now() - started) } } });
+        const asking = genie.question(); // code can still ask it if the model has failed since
+        if (stopped && !asking) {
+          writer.write({ type: "data-retry", data: {} });
+          writer.write({ type: "error", errorText: BUSY });
+          return;
+        }
         if (asking) {
           write(asking.text);
           writer.write({ type: "data-question", data: asking.question satisfies Question });
@@ -133,6 +155,18 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
     // Reads a copy to the end, so that a turn is finished and saved even if the visitor has left.
     consumeSseStream: ({ stream }) => consumeStream({ stream, onError: report }),
   });
+}
+
+type SavedPart = { type: string; text?: string; toolName?: string; output?: object };
+
+/** The turn a retry goes on with: the user's message, the chat before it, and what was done before it stopped. */
+function stoppedTurn(history: ChatMessage[]) {
+  const at = history.findLastIndex(({ role }) => role === "user");
+  const done = history.slice(at + 1);
+  if (!(done.at(-1)?.parts as SavedPart[] | undefined)?.some(({ type }) => type === "data-retry")) {
+    throw new AppError("VALIDATION_ERROR", "There is nothing to retry. Send a message instead.");
+  }
+  return { message: (history[at]!.parts as SavedPart[])[0]!.text!, history: history.slice(0, at), done };
 }
 
 function writeText(writer: UIMessageStreamWriter, text: string) {

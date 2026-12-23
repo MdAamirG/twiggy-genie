@@ -9,6 +9,7 @@
   "dependencies": {
     "@ai-sdk/google": "^4.0.148",
     "@ai-sdk/mcp": "^2.0.121",
+    "@ai-sdk/openai-compatible": "^3.0.111",
     "@hono/node-server": "^2.1.13",
     "@modelcontextprotocol/server": "^2.6.0",
     "@twiggy/core": "workspace:*",

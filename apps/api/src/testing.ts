@@ -3,23 +3,24 @@ import { Client as ClientV2, StreamableHTTPClientTransport as TransportV2 } from
 import { Client as ClientV1 } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport as TransportV1 } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { openDb, seed } from "@twiggy/db";
-import { simulateReadableStream, type UIMessageChunk } from "ai";
+import { type LanguageModel, simulateReadableStream, type UIMessageChunk } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { expect } from "vitest";
 import { createApp } from "./app.ts";
 
 const MCP_URL = new URL("http://api.test/mcp");
 
-/** What the model answers to one request: text, tool calls, or an error. */
-type Step = { text?: string; calls?: [name: string, input: object][]; metadata?: Record<string, { [key: string]: string }>; error?: Error };
+/** What the model answers to one request: text, tool calls, or an error. With `breaks`, it fails after having sent the rest. */
+type Step = { breaks?: boolean; text?: string; calls?: [name: string, input: object][]; metadata?: Record<string, { [key: string]: string }>; error?: Error };
 
 /** Stands in for Gemini. It plays back `script`, one step per request, and records what it was sent. */
-function scriptedModel() {
+export function scriptedModel(modelId = "scripted") {
   const script: Step[] = [];
   let ids = 0;
   const model = new MockLanguageModelV4({
+    modelId,
     doStream: () => {
-      const { text, calls = [], metadata: providerMetadata, error } = script.shift() ?? { text: "The script is over." };
+      const { text, calls = [], metadata: providerMetadata, error, breaks } = script.shift() ?? { text: "The script is over." };
       if (error) return Promise.reject(error);
       const id = String(++ids);
       return Promise.resolve({
@@ -39,7 +40,7 @@ function scriptedModel() {
               ...{ type: "tool-call" as const, toolCallId: `call-${id}-${n}`, toolName, input: JSON.stringify(input) },
               providerMetadata,
             })),
-            {
+            breaks ? { type: "error" as const, error: new Error("broke off") } : {
               type: "finish" as const,
               finishReason: { unified: calls.length > 0 ? ("tool-calls" as const) : ("stop" as const), raw: undefined },
               usage: {
@@ -62,14 +63,14 @@ export const chunksOf = async (res: Response) =>
     .filter((event) => event.startsWith("data: {"))
     .map((event) => JSON.parse(event.slice("data: ".length)) as UIMessageChunk);
 
-export async function startApi({ enforceOpenHours = false, simSpeed = 1, genieDailyLimit = 40 } = {}) {
+export async function startApi({ enforceOpenHours = false, simSpeed = 1, genieDailyLimit = 40, model = undefined as LanguageModel | undefined } = {}) {
   const conn = await openDb("memory://");
   await conn.migrate();
   await seed(conn.db);
 
   const clock = { now: new Date("2026-12-22T12:00:00+05:30") };
   const genie = scriptedModel();
-  const app = createApp({ db: conn.db, now: () => clock.now, enforceOpenHours, confirmTtlSeconds: 300, simSpeed, genieDailyLimit, model: genie.model });
+  const app = createApp({ db: conn.db, now: () => clock.now, enforceOpenHours, confirmTtlSeconds: 300, simSpeed, genieDailyLimit, model: model ?? genie.model });
 
   const post = (path: string, body: unknown) =>
     app.request(path, {

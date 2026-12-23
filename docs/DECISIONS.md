@@ -686,6 +686,23 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **A day starts with the visitor's first message.** The refusal gives the time in India at which they can go on.
 - **Every message counts,** also a yes, which needs no model. A deploy or restart clears the counts (D27).
 
+### D69 · How Genie changes model, and what Retry does (details of D35, D56, D61) ✅ 23 Dec
+- **A step is passed on only once it is complete.** If a model breaks off halfway, its text was never shown and its tool calls never ran,
+  so the next model simply does the step again. Steps before it stay done, because they are already in the prompt.
+- **Trade-off:** Genie's two or three sentences appear at once instead of word by word. Tool cards still appear one by one.
+- **Rejected:** streaming words and taking them back after a failure. The page, the saved chat and the model's history would each have to
+  forget the same half reply.
+- **The 20 seconds are per model, not per step** (changes D56). Otherwise 10 seconds of silence from one model would leave the next only 10.
+  The turn still ends after 75.
+- **A model that failed in any way is skipped for 90 seconds,** or for as long as its `Retry-After` says. If all are being skipped, all are
+  tried. This is in memory, for all users together.
+- **OpenRouter** through `@ai-sdk/openai-compatible`, and only if both its key and `OPENROUTER_MODEL` are set.
+- **Retry goes on with the stopped turn.** The server uses its saved message and the calls that finished, so "add a dosa" doesn't add a
+  second one. A yes to replace the cart still counts, unless that change was already made. The button shows only if the server says that
+  the turn stopped: after a lost connection the turn may still be running.
+- **If the models fail after a preview,** code asks for consent as usual, because it needs no model for that.
+- **Each turn reports** the models that answered, steps, tokens and time, as `turn` in the stream's message metadata, for the evals (D57).
+
 ### D70 · Build order of the shop, and what is dropped first ✅ 23 Dec
 - **Order:** theme, header, home and menu; cart and checkout; live order page with status pushed to the chat (G3); "your usual" (G2);
   orders list, then profile and tokens; dish photos; rider map; map pin picker. If time runs out, the last ones are dropped first.

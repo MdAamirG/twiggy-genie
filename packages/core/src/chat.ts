@@ -8,6 +8,7 @@ export const chatInput = z.strictObject({
   chat_id: idText().optional().describe("From the first reply. Leave it out to start a new chat"),
   message: typedText(2000).describe("What the user says"),
   confirmation_id: idText().optional().describe("Sent by the button under a preview, so that an old one can't approve a newer preview"),
+  retry: z.boolean().optional().describe("Goes on with the last message, after a turn that ended with a data-retry part"),
 });
 
 /** For Genie only, so it isn't on /mcp (D50). */
