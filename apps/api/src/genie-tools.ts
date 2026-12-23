@@ -29,6 +29,8 @@ type Settings = {
   language: Language;
   now: () => Date;
   message: string;
+  /** On a retry, what this turn's searches had found before it stopped. */
+  searched: object[];
   /** The restaurant whose dishes may empty a cart from another one: one the user agreed to, `true` for any if they asked to change, or none. */
   mayReplaceFor: string | true | undefined;
 };
@@ -42,7 +44,7 @@ const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
  * The tools, and what code still has to ask once the model is done. A result is reduced to its structured content, or to our error:
  * MCP repeats the same data as text, which would double what the model reads.
  */
-export async function genieTools({ client, db, language, now, message, mayReplaceFor }: Settings) {
+export async function genieTools({ client, db, language, now, message, mayReplaceFor, searched }: Settings) {
   const remote = await client.tools();
 
   const run = async <N extends string>(name: N, input: object): Promise<(N extends keyof Outputs ? Outputs[N] : object) | Failure> => {
@@ -63,6 +65,12 @@ export async function genieTools({ client, db, language, now, message, mayReplac
   let missing: string | undefined;
   const found = new Map<string, Option>();
   type Option = FoundDish & { restaurant: string };
+  const remember = ({ restaurants }: Outputs["search_restaurants"]) => {
+    for (const { name: restaurant, dishes } of restaurants) {
+      for (const dish of dishes) found.set(dish.id, { ...dish, restaurant });
+    }
+  };
+  for (const output of searched) remember(output as Outputs["search_restaurants"]);
 
   /** The model's replace_cart is ignored: it is true only when the user asked or agreed. */
   async function addToCart(input: { dish_id: string; quantity?: number; mode?: string }) {
@@ -125,9 +133,7 @@ export async function genieTools({ client, db, language, now, message, mayReplac
       const { query = "" } = input as { query?: string };
       // Only in the user's own words, or a guess of the model's would be called missing.
       if (query && restaurants.length === 0 && excluded_summary.count === 0 && message.toLowerCase().includes(query.toLowerCase())) missing = query;
-      for (const { name: restaurant, dishes } of restaurants) {
-        for (const dish of dishes) found.set(dish.id, { ...dish, restaurant });
-      }
+      remember(output as Outputs["search_restaurants"]);
     }
     return output;
   }

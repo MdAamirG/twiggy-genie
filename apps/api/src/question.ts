@@ -32,7 +32,7 @@ export type Clash = {
   dish: { id: string; name: string; price: number; restaurant_id: string; restaurant: string; cuisine: string };
 };
 
-/** What Genie's most recent message asked. After a turn that failed, the latest message is the user's own and nothing was asked. */
+/** What Genie's most recent message asked. A turn that failed asked nothing. */
 export function lastQuestion(history: ChatMessage[]): Question | undefined {
   const last = history.at(-1);
   if (last?.role !== "assistant") return undefined;

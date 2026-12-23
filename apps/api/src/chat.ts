@@ -62,7 +62,9 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
   const said = { role: "user" as const, parts: [{ type: "text" as const, text: message }] };
   if (!retry) await saveMessage(db, now(), chat_id, said);
   // What a retry finds done isn't done again, and neither is the permission for it.
-  const added = done.some(({ parts }) => (parts as SavedPart[]).some((part) => part.toolName === "add_to_cart" && part.output && !failed(part.output)));
+  const resultsOf = (tool: string) =>
+    done.flatMap(({ parts }) => (parts as SavedPart[]).flatMap(({ toolName, output }) => (toolName === tool && output && !failed(output) ? [output] : [])));
+  const added = resultsOf("add_to_cart").length > 0;
   const language = languageOf(message);
   // A yes answers Genie's most recent message and nothing before it (D86).
   const agreed = isYes(message) ? lastQuestion(history) : undefined;
@@ -79,7 +81,7 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
       });
       try {
         const genie = await genieTools({
-          ...{ client, db, language, now, message },
+          ...{ client, db, language, now, message, searched: resultsOf("search_restaurants") },
           mayReplaceFor: added ? undefined : mayReplaceFor,
         });
         if (agreed?.kind === "consent") {

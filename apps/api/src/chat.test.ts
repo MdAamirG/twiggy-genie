@@ -222,6 +222,19 @@ describe("when models fail (issue 30)", () => {
     expect((await cartOf(user)).lines).toMatchObject([{ dish_id: "D2114" }]);
   });
 
+  test("a craving still gets a choice on a retry, from what was found before the failure", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [["search_restaurants", { cuisine: "Desserts" }]] }, { error: new Error("down") });
+    const { chat_id, outputs } = await say(user, "something sweet");
+    const { restaurants } = outputs[0] as { restaurants: { dishes: { id: string; name: string }[] }[] };
+    const dishes = restaurants.flatMap((restaurant) => restaurant.dishes);
+    const base = ({ name }: { name: string }) => name.split(" (")[0];
+    const second = dishes.find((dish) => base(dish) !== base(dishes[0]!))!;
+    genie.script.push({ calls: [["offer_dishes", { question: "Which one?", dish_ids: [dishes[0]!.id, second.id] }]] });
+    const { chunks } = await retry(user, chat_id, "something sweet");
+    expect(chunks.flatMap((chunk) => (chunk.type === "data-question" ? [(chunk.data as Question).kind] : []))).toEqual(["choice"]);
+  });
+
   test("there is nothing to retry after a turn that ended well, or in a new chat", async () => {
     const user = await newUser();
     const { chat_id } = await say(user, "hi");

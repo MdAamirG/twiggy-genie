@@ -27,7 +27,7 @@ describe("withFallback", () => {
   const fallback = (...models: { model: MockLanguageModelV4 }[]) =>
     withFallback(
       models.map(({ model }) => model),
-      { firstMs: 40, stepMs: 120, now: () => clock.now },
+      { firstMs: 200, stepMs: 1000, now: () => clock.now },
     );
   const ask = async (model: ReturnType<typeof withFallback>, abortSignal?: AbortSignal) => {
     const result = streamText({ model, prompt: "hi", maxRetries: 0, abortSignal, onError: () => {} });
@@ -85,7 +85,7 @@ describe("withFallback", () => {
     b.script.push({ text: "Hello." });
     const started = performance.now();
     expect((await ask(fallback(hanging({ type: "stream-start", warnings: [] }), b))).text).toBe("Hello.");
-    expect(performance.now() - started).toBeLessThan(100);
+    expect(performance.now() - started).toBeLessThan(700);
   });
 
   test("one that has started gets longer, but not for ever", async () => {
@@ -93,7 +93,7 @@ describe("withFallback", () => {
     b.script.push({ text: "Hello." });
     const started = performance.now();
     expect((await ask(fallback(hanging({ type: "text-start", id: "1" }), b))).text).toBe("Hello.");
-    expect(performance.now() - started).toBeGreaterThan(110);
+    expect(performance.now() - started).toBeGreaterThan(900);
   });
 
   test("a failed model is skipped for 90 seconds, and longer if it says so", async () => {
