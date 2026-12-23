@@ -95,6 +95,7 @@ function Answers({ question, disabled, onAnswer }: { question: Question; disable
 export function Conversation({ profile, onProfile }: { profile: Profile; onProfile: (profile: Profile) => void }) {
   const router = useRouter();
   const end = useRef<HTMLDivElement>(null);
+  const endOfLog = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
   const sent = useRef("");
   /** Whether the chat is still to be fetched from the server, or Genie is finishing a reply there that this page can't stream. */
@@ -191,7 +192,16 @@ export function Conversation({ profile, onProfile }: { profile: Profile; onProfi
   return (
     <div className="grid flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="flex min-w-0 flex-col gap-4">
-        <div role="log" aria-label="Chat with Genie" aria-busy={busy} className="flex flex-1 flex-col gap-4">
+        <div
+          role="log"
+          aria-label="Chat with Genie"
+          aria-busy={busy}
+          className="flex flex-1 flex-col gap-4"
+          onClick={({ target }) => {
+            // The chat's buttons vanish once used, which would send a keyboard user back to the top of the page.
+            if ((target as Element).closest("button")) endOfLog.current?.focus({ preventScroll: true });
+          }}
+        >
           {messages.length === 0 && !fetching && (
             <div className="space-y-3">
               <p>Tell Genie what you want to eat, in English or Hinglish.</p>
@@ -252,6 +262,7 @@ export function Conversation({ profile, onProfile }: { profile: Profile; onProfi
               Retry
             </Button>
           )}
+          <div ref={endOfLog} tabIndex={-1} className="outline-none" />
         </div>
         <div className="sticky bottom-0 space-y-2 bg-background py-4">
           <div className="flex items-start justify-end gap-2">
