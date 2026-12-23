@@ -673,3 +673,67 @@ Numbers D64 to D69 are left for Milestone 2, which was built at the same time.
 - **Decision:** one photo per dish, stored in the repo. Unsplash, Pexels, and Wikimedia photos under CC0, CC BY or CC BY-SA are allowed,
   with a credits page. The owner approves the candidates before any are downloaded.
 - **Without an accurate photo,** the card shows a plain tile. A wrong photo is worse than none, above all egg or meat on a veg dish.
+
+### D78 · Live updates over one stream per user (details of D11, D25) ✅ 23 Dec
+- **Context:** Vercel ends a proxied request after 120 seconds. Polling the database would keep Neon awake and use up its hours (D37).
+- **Options:** SSE or WebSocket; one stream per order or per user.
+- **Decision:** SSE at `/api/events`, covering all of the user's active orders. Every connection starts with their full current state. The
+  server ends it after about 100 seconds and the browser reconnects by itself, so nothing has to be replayed.
+- **No polling:** the server works out when the next status is due and waits until then. An order placed or cancelled through any client
+  reaches the open streams from inside the process.
+- **With no active order** the server answers 204, which tells the browser to stop. The page asks again when an order is placed or when it
+  gets the focus back.
+- **Trade-off:** the signal stays inside one process, so a second server would need a shared one. An order placed elsewhere while no
+  stream is open shows up only when the user returns to the page.
+
+### D79 · Status updates in the chat (G3) ✅ 23 Dec
+- **Decision:** a live order card, and a short line in the conversation at each new status, without the user asking. Both cover every
+  active order, including those placed through other clients.
+- **Screen readers** hear each line through an `aria-live` region.
+- **Code writes the lines.** They use no model quota, aren't saved, and are never shown to the model, so they can't touch consent (D49).
+- **After a reload** the card alone shows the whole timeline.
+
+### D80 · The rider map ✅ 23 Dec
+- **Context:** orders keep the address text but not the pin, so moving the pin later would move an old order's destination.
+- **Decision:** each new order stores its pin. The rider moves in a straight line from the restaurant to it, from OUT_FOR_DELIVERY to
+  DELIVERED, marked "simulated route". Leaflet draws it on OpenStreetMap tiles, with the credit always visible.
+- **Only the live stream carries the route.** The MCP tools don't change.
+- **The text timeline is the main view:** it has the same information for screen readers, for failed tiles, and for orders with no pin.
+- **Rejected:** a routing service. It is one more thing that can fail before 31 January.
+
+### D81 · What a usual is, and where it is offered (G2) ✅ 23 Dec
+- **Decision:** a dish that is in at least two of the user's orders from the same restaurant, not counting cancelled ones, in the
+  quantity of the latest of them. If several restaurants qualify, the one with the most orders wins, then the most recent.
+- **Offered only** if the restaurant is in the user's city and takes orders, and only with dishes that are safe today.
+- **Where:** a chip in a new chat, a card on the shop's home page, and the summary that code gives Genie each turn (D54), so that "order my
+  usual" works when typed. For a vague request, Genie's one question (D50) can offer it.
+- **It is only a suggestion.** Every dish goes through `add_to_cart`, and the order through preview and consent.
+
+### D82 · Demo users have past orders ✅ 23 Dec
+- **Context:** without orders, nobody would see a usual on a demo account until they had ordered the same dish twice.
+- **Decision:** three delivered orders each, with fixed ids and dates, that produce a usual. Every start restores them, like the demo
+  profiles (D45). Restoring is idempotent, and the cleanup never deletes them.
+- **The accounts are shared,** so visitors see each other's orders. The orders and profile pages say: "Shared demo account: don't enter
+  real details".
+- **Trade-off:** visitors' own orders stay too, and enough of them can change the usual. "Where's my food?" on a demo account with no new
+  order now answers with an old delivered one.
+
+### D83 · Checkout in the shop ✅ 23 Dec
+- **Consent** is pressing "Place order · ₹686" under the preview. Above ₹2,000 or the budget, that press opens a second step with the reason
+  and a button reading "Place it for ₹2,840".
+- **If the preview expired or the cart changed,** a new preview says what changed and needs a new press. It never places by itself.
+- **Without an address,** the form of D73 opens. Checkout has no address field.
+- **No payment is taken,** and the page says that this is a simulation.
+- **A budget said in chat stays in that chat** (D58). The shop uses the profile's.
+
+### D84 · Orders and profile pages ✅ 23 Dec
+- **Orders:** active ones first, then the latest 20. "Order again" refills the cart through the normal checks and names what it couldn't add.
+- **Profile:** name, diet, allergies, budget and address, with a confirmation before an allergy is removed. Tokens are created (shown once,
+  with connection steps), listed and revoked.
+
+### D85 · How the shop is tested ✅ 23 Dec
+- **Decision:** tests of the real API with an embedded database, written first for core rules. The smoke test gains the home page's search,
+  the orders list and the live stream. Pages are checked in a real browser at phone and desktop width, by keyboard, with a Lighthouse
+  accessibility score of at least 95.
+- **Rejected:** a browser test framework, for lack of time.
+- **Trade-off:** a page can break without a test failing.

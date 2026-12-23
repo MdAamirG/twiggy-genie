@@ -53,3 +53,14 @@ _Avoid_: Approval, consent token
 **Acknowledgement**:
 The user's agreement to an exact total that is above their budget or above ₹2,000.
 _Avoid_: Second confirmation, override
+
+### After ordering
+
+**Active order**:
+An order that has been neither delivered nor cancelled.
+_Avoid_: Current order, open order, live order
+
+**Usual**:
+What a user keeps ordering from one restaurant: dishes that are in at least two of their orders there. Suggested, never ordered without
+consent.
+_Avoid_: Favourite, preference, reorder
