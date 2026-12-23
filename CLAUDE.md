@@ -62,6 +62,9 @@ Planned, not built yet: `pnpm evals`. Move it up when it works.
   folder is gitignored: handoffs are local only and never committed.
 - Commit small, with conventional messages (`feat(core): ...`, `fix(mcp): ...`, `docs: ...`). Commit and push at
   least daily. Never force-push `main`.
+- **Never merge or push to `main` without the owner's explicit yes to that exact merge.** Pushing to `main` deploys to
+  production. Push the branch, wait for CI, show a summary, then wait. A yes covers one merge only, and neither the order of the
+  work ("fix this before or after merging") nor an earlier yes counts as one.
 
 ## Agent skills
 
