@@ -24,10 +24,10 @@ test("LLM_RPM spaces requests evenly, also those that arrive together", async ()
 
 describe("withFallback", () => {
   const clock = { now: 0 };
-  const turns = (models: { model: MockLanguageModelV4 }[], shared = 1) =>
+  const turns = (models: { model: MockLanguageModelV4 }[]) =>
     withFallback(
       models.map(({ model }) => model),
-      { firstMs: 200, lastFirstMs: 600, stepMs: 1000, shared, now: () => clock.now },
+      { firstMs: 200, lastFirstMs: 600, stepMs: 1000, now: () => clock.now },
     );
   const fallback = (...models: { model: MockLanguageModelV4 }[]) => turns(models)();
   const ask = async (model: ReturnType<ReturnType<typeof withFallback>>, abortSignal?: AbortSignal) => {
@@ -147,7 +147,7 @@ describe("withFallback", () => {
 
     test("also when all are being skipped, and one that comes after it is out for the day", async () => {
       const [a, b] = [slow("a", 400), scriptedModel("b")];
-      const newTurn = turns([a, b], 2);
+      const newTurn = turns([a, b]);
       const answer = a.model.doStream;
       a.model.doStream = () => Promise.reject(apiError(503));
       b.script.push({ error: apiError(429, undefined, "Please retry in 9h0m0s.") });
@@ -196,7 +196,7 @@ describe("withFallback", () => {
     expect((await ask(newTurn())).answeredBy).toBe("a");
   });
 
-  describe("requests are spread over the models before a limit is reached (D92)", () => {
+  describe("the first model is left before it reaches its limit (D92)", () => {
     const LIMIT = 14; // of 15
     const answers = (name: string) => {
       const model = scriptedModel(name);
@@ -209,14 +209,20 @@ describe("withFallback", () => {
       return by;
     };
 
-    test("one turn stays with its model, and the next goes to the one with fewer requests in the last minute", async () => {
-      const [a, b] = [answers("a"), answers("b")];
-      const newTurn = turns([a, b], 2);
-      const [first, second, third] = [newTurn(), newTurn(), newTurn()];
-      expect(await askTimes(() => first, 3)).toEqual(["a", "a", "a"]);
-      expect(await askTimes(() => second, 2)).toEqual(["b", "b"]);
-      expect(await askTimes(() => third, 2)).toEqual(["b", "b"]);
-      clock.now += 60_000; // after a quiet minute, the first again
+    test("every turn starts with the first model, however many it has had, until it is nearly at its limit", async () => {
+      const newTurn = turns([answers("a"), answers("b")]);
+      expect(await askTimes(newTurn, LIMIT + 2)).toEqual([...Array.from({ length: LIMIT }, () => "a"), "b", "b"]);
+      clock.now += 60_000;
+      expect(await askTimes(newTurn, 2)).toEqual(["a", "a"]);
+    });
+
+    test("a turn that had to change stays with the second model, also when the first is free again", async () => {
+      const newTurn = turns([answers("a"), answers("b")]);
+      await askTimes(newTurn, LIMIT);
+      const turn = newTurn();
+      expect(await askTimes(() => turn, 1)).toEqual(["b"]);
+      clock.now += 60_000;
+      expect(await askTimes(() => turn, 1)).toEqual(["b"]);
       expect(await askTimes(newTurn, 1)).toEqual(["a"]);
     });
 
@@ -234,24 +240,24 @@ describe("withFallback", () => {
 
     test("turns at the same moment count each other", async () => {
       const [a, b] = [answers("a"), answers("b")];
-      const newTurn = turns([a, b], 2);
+      const newTurn = turns([a, b]);
       const by = await Promise.all(Array.from({ length: LIMIT * 2 }, () => ask(newTurn())));
       expect(by.filter(({ answeredBy }) => answeredBy === "a")).toHaveLength(LIMIT);
       expect(by.filter(({ answeredBy }) => answeredBy === "b")).toHaveLength(LIMIT);
     });
 
     test("requests that failed count too", async () => {
-      const [a, b, c] = [scriptedModel("a"), answers("b"), answers("c")];
-      a.script.push(...Array.from({ length: LIMIT }, () => ({ error: apiError(429, { "retry-after": "1" }) })), { text: "from a" });
-      const newTurn = turns([a, b, c]);
+      const [a, b] = [answers("a"), answers("b")];
+      a.script.unshift(...Array.from({ length: 5 }, () => ({ error: apiError(429, { "retry-after": "1" }) })));
+      const newTurn = turns([a, b]);
       for (let n = 0; n < LIMIT; n++, clock.now += 1_000) await ask(newTurn());
-      expect((await ask(newTurn())).answeredBy).toBe("c"); // b has answered as often as a has failed
+      expect((await ask(newTurn())).answeredBy).toBe("b");
       expect(a.requests).toHaveLength(LIMIT);
     });
 
-    test("the last resort takes no share, and answers once the others are full", async () => {
+    test("the last resort answers only once the others are full", async () => {
       const [a, b, last] = [answers("a"), answers("b"), answers("last")];
-      const by = await askTimes(turns([a, b, last], 2), LIMIT * 2 + 1);
+      const by = await askTimes(turns([a, b, last]), LIMIT * 2 + 1);
       expect(by.slice(0, -1)).not.toContain("last");
       expect(by.at(-1)).toBe("last");
     });
@@ -285,7 +291,7 @@ describe("withFallback", () => {
 
   test("when all are being skipped, the one that is back soonest goes first, and is no longer skipped once it answers", async () => {
     const [a, b] = [scriptedModel("a"), scriptedModel("b")];
-    const newTurn = turns([a, b], 2);
+    const newTurn = turns([a, b]);
     a.script.push({ error: apiError(429, undefined, "Please retry in 9h0m0s.") });
     b.script.push({ error: apiError(503) }, { text: "Hello." }, { text: "Hello again." });
     await ask(newTurn());

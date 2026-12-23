@@ -78,15 +78,14 @@ function pauseMs(error: unknown, usual: number) {
 }
 
 /**
- * One model made of several (D35, D69, D92). Gives a new one for each turn. The first `shared` models share the turns: a turn begins
- * with the one that had the fewest requests in the last minute, and stays with it. The others are for when those can't answer. A
- * model is left before it reaches its limit.
+ * One model made of several (D35, D69, D92). Gives a new one for each turn. Every turn begins with the first model. The
+ * next one is for when that can't answer, or is nearly at its limit for the minute. A turn that had to change stays with the new model.
  *
  * If one fails before it has said a word, the next does the step instead. After that the step ends in an error: whoever shows the
  * words must clear them and ask again, and then gets the next model. The last one left to try gets `lastFirstMs` to start, because a
  * slow answer is better than none.
  */
-export function withFallback(models: Model[], { shared = 1, firstMs = 10_000, lastFirstMs = 25_000, stepMs = 20_000, skipMs = 90_000, now = Date.now } = {}) {
+export function withFallback(models: Model[], { firstMs = 10_000, lastFirstMs = 25_000, stepMs = 20_000, skipMs = 90_000, now = Date.now } = {}) {
   const skippedUntil = new Map<Model, number>();
   const asked = new Map<Model, number[]>(models.map((model) => [model, []]));
 
@@ -102,15 +101,10 @@ export function withFallback(models: Model[], { shared = 1, firstMs = 10_000, la
     console.error(`Genie: ${model.modelId} failed: ${error instanceof Error ? error.message : "unknown error"}`);
   }
 
-  /** Best first. A full one comes last, but isn't left out: the count is careful, and after it there is only "busy". */
-  function inOrder(left: Model[], current: Model | undefined) {
-    const rank = (model: Model) => {
-      const count = lastMinute(model);
-      const isShared = models.indexOf(model) < shared;
-      return [count >= PER_MINUTE ? 1 : 0, model === current ? 0 : 1, isShared ? 0 : 1, isShared ? count : 0];
-    };
-    const ranks = new Map(left.map((model) => [model, rank(model)]));
-    return left.sort((a, b) => ranks.get(a)!.map((value, at) => value - ranks.get(b)![at]!).find((difference) => difference !== 0) ?? 0);
+  /** The turn's own model, or else the first. A full one comes last, but isn't left out: after it there is only "busy". */
+  function best(left: Model[], current: Model | undefined) {
+    const free = left.filter((model) => lastMinute(model) < PER_MINUTE);
+    return free.find((model) => model === current) ?? free[0] ?? left[0]!;
   }
 
   return () => {
@@ -129,7 +123,7 @@ export function withFallback(models: Model[], { shared = 1, firstMs = 10_000, la
           let last: unknown;
           while (left.size > 0) {
             // Chosen again after each failure, because other turns have gone on in the meantime.
-            const model = (ready.length > 0 ? inOrder([...left], current) : [...left])[0]!;
+            const model = ready.length > 0 ? best([...left], current) : [...left][0]!;
             left.delete(model);
             asked.get(model)!.push(now()); // before anything is awaited, so that turns at the same moment count each other
             const longer = left.size === 0 ? lastFirstMs - firstMs : 0;

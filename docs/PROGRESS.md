@@ -32,7 +32,7 @@ live link.
 - [x] Allergies said in chat are applied by code, and kiwi is reported (issue 27, D89)
 - [x] "No paneer" leaves out paneer dishes, not all dairy (D90)
 - [x] A limit said in chat holds for the whole cart, with a second yes above it (issue 25, D91)
-- [x] Requests spread over both Gemini models before a limit is reached, and 3 per order instead of 4 (D92, D93)
+- [x] Genie goes over to the second Gemini model before the first reaches its limit, and 3 per order instead of 4 (D92, D93)
 - [ ] Agent loop (AI SDK + MCP client on own `/mcp`), ask-vs-act policy, consent gate on `place_order`
 - [ ] Streaming chat UI with tool-call cards + live cart panel (G1)
 - [ ] Multi-turn edits: make it two, swap for less spicy, change restaurant

@@ -251,7 +251,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   use the same model, stay under 15 requests per minute, and record which model answered each turn.
 - **Why:** each step of a turn is a request, so 20 a day is about 4 ordering turns.
 - **Quotas reset at midnight Pacific time,** which is 1:30 PM in India in winter.
-- **Settings:** `LLM_MODEL`, `LLM_FALLBACK_MODEL` and `OPENROUTER_MODEL`. The first two share the turns, the third is the last resort (D92).
+- **Settings:** `LLM_MODEL`, `LLM_FALLBACK_MODEL` and `OPENROUTER_MODEL`. Tried in that order (D92).
 - **Lifetime:** Google has announced no shutdown for 3.5 Flash-Lite, and 7 May 2027 for 3.1 Flash-Lite. Both outlast the live link.
 - **Trade-off:** a smaller model than 3.6 Flash, so more of the behaviour has to be decided in code.
 
@@ -914,8 +914,10 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Context:** each Gemini model allows 15 requests a minute and 500 a day, for all visitors together. An order took about 4 requests, all to the
   first model, so four people ordering in the same minute could reach the limit.
 - **Requests are counted per model** over the last 60 seconds, in memory, failed ones included. A model is left before its 15th, without waiting for a 429.
-- **Both Gemini models share the turns.** A turn begins with the one that had fewer requests in the last minute and stays with it, so that one
-  reply doesn't mix two models. OpenRouter stays the last resort. A model at its limit is still asked if all others have failed.
+- **Every turn begins with `gemini-3.5-flash-lite`,** and goes over to `gemini-3.1-flash-lite` only when the first is nearly at its limit. That turn then
+  stays there, so that one reply doesn't mix more models than it must. OpenRouter stays the last resort. A model at its limit is still asked if all others
+  have failed.
+- **Rejected:** sharing the turns equally between both. The second model sent nothing for 10 seconds 13 times on 23 Dec, so half of all replies would be slower.
 - **After a 429, a model rests for as long as Google's message says** ("Please retry in 16h51m"). Before, a model that was out for the day
   was asked again every 90 seconds.
 - **Code makes the preview.** Once the cart has changed and the model has replied, code runs `preview_order`, shows the card and asks for
@@ -927,7 +929,7 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Rejected:** fixed text instead of the model's reply, which would save one more request, but streamed replies are part of what the chat is judged on (G1).
 - **The turn report names the model of each step** in `models`, in order.
 - **Trade-offs:** a restart forgets the count, which is why one request is left over. During a deploy two servers run for a moment and don't
-  count each other. The second model also failed to start within 10 seconds 13 times on 23 Dec, and it now gets about half of the turns; such a turn starts 10 seconds late.
+  count each other. The first model also uses up its 500 requests a day sooner than if both shared the turns.
 
 ### D93 · Local checks use another model than the live link ✅ 23 Dec
 - **Context:** local replays used the same key and quota as the live link, and on 23 Dec they used up the first model's 500 requests.
