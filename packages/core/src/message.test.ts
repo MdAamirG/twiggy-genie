@@ -251,6 +251,14 @@ describe("a limit for the whole order (G-BUDGET, D58, D91)", () => {
     ["my budget is ₹1,000", 1000],
     ["Budget: Rs. 400", 400],
     ["raise the budget to 500", 500],
+    ["under Rs.300", 300],
+    ["under ₹ 300", 300],
+    ["budget ₹ 400", 400],
+    ["budget Rs 300 - Rs 400", 400],
+    // A restaurant's number isn't one.
+    ["something from Sweet Co 111, budget 400", 400],
+    ["from Urban Junction 109 max 300", 300],
+    ["from Sweet Co 111 at most ₹300", 300],
     ["not more than 300", 300],
     ["keep it below 300 rupees", 300],
     ["300 max please", 300],
@@ -262,6 +270,8 @@ describe("a limit for the whole order (G-BUDGET, D58, D91)", () => {
     // Hinglish
     ["300 ke andar kuch spicy", 300],
     ["300 se kam mein dosa", 300],
+    ["300 ke neeche", 300],
+    ["400 ke budget mein", 400],
     ["500 ka budget hai", 500],
     ["mera budget 400 hai", 400],
     ["300 se zyada nahi", 300],

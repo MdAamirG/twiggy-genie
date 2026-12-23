@@ -278,11 +278,12 @@ export function chatAllergies(messages: string[], passed: string[]): Allergies {
 }
 
 /** "300", "₹1,000", "1.5k" or "300-400", of which the last number counts. */
-const AMOUNT = /(₹|\b(?:rs|inr) ?)?\b(?:\d[\d,]* ?(?:-|to) ?)?(?:₹|rs )?(\d[\d,]*(?:\.\d+)?)( ?k\b)?( ?(?:rupees?|rupa?ye|rs|inr)\b)?/g;
+const AMOUNT = /(₹)?\b(?:\d+(?:,\d+)* ?(?:-|to) ?₹?)?(\d+(?:,\d+)*(?:\.\d+)?)( ?k\b)?( ?(?:rupees?|rupa?ye|rs|inr)\b)?/g;
 /** Right before an amount, or right after it. */
 const LIMIT_BEFORE =
   /\b(under|below|within|(less|cheaper|not more|no more) than|not (over|above)|at most|up ?to|max(imum)?( of)?|(budget|limit)( (is|of|to|now|only|around|about|hai|ka|mera|abhi))*|spend( only)?|(only have|have only)|(mere|humare) paas( (sirf|bas))?)$/;
-const LIMIT_AFTER = /^((ke|k) (andar|under)|se (kam|niche|neeche)|se (zyada|jyada|upar) (nahin?|na|mat)|tak|max(imum)?|ka budget|budget|or (less|below|under)|at most)\b/;
+const LIMIT_AFTER =
+  /^((ke|k) (andar|under|niche|neeche|budget)|se (kam|niche|neeche)|se (zyada|jyada|upar) (nahin?|na|mat)|tak|ka budget|or (less|below|under)|(max(imum)?|budget|at most)(?!( (is|of))? ₹?\d))\b/; // "Sweet Co 111, budget 400" is about 400
 /** Beside the limit, these make it a price per dish: "each under 150", "under 150 per plate". */
 const EACH = "(each|apiece|har ek|per (dish|plate|item|piece|person|head))";
 const EACH_BEFORE = new RegExp(`\\b${EACH}( (one|dish|of (them|these)|should be|is|costing|priced|at))*$`);
@@ -293,7 +294,7 @@ const LEAST = 90;
 
 /** The limits in a message, in rupees: for the whole order, and for each dish. */
 function limitsIn(message: string) {
-  const text = message.normalize("NFKC").toLowerCase().replace(/['’]/g, "").replace(/\brs\./g, "rs").replace(/[:=]/g, " ").replace(/\s+/g, " ");
+  const text = message.normalize("NFKC").toLowerCase().replace(/['’]/g, "").replace(/(₹|\b(rs|inr)\b\.?) ?(?=\d)|\brs\.?(?=\d)/g, "₹").replace(/[:=]/g, " ").replace(/\s+/g, " ");
   const limits = { total: [] as number[], each: [] as number[] };
   for (const match of text.matchAll(AMOUNT)) {
     const [whole, currency, number, thousand, rupees] = match;
