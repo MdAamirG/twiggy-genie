@@ -29,10 +29,12 @@ live link.
 - [ ] Conversation persistence
 
 ### Day 4 · Thu 24 Dec: the product
+- [x] Design settled (D70 to D85)
 - [ ] Home (location, search, cuisine chips, filters, restaurant cards with ETA), menu page, cart, checkout
 - [ ] Orders page with live timeline; SSE tracking pushed into chat (G3)
-- [ ] Profile (diet, allergens, budget, address + map pin), auth pages
-- [ ] "Your usual from …?" (G2); safety log page (audit)
+- [ ] Profile (diet, allergens, budget, address + map pin), tokens for assistants
+- [ ] "Your usual from …?" (G2)
+- [ ] Dish photos; rider map
 
 ### Day 5 · Fri 25 Dec: evals + bonuses
 - [ ] Eval runner, all 40 + multi-turn, results in README, failures logged and fixed (M6)
@@ -41,6 +43,7 @@ live link.
 ### Day 6 · Sat 26 Dec: bonuses + connector
 - [ ] Group orders via shared link
 - [ ] Time-of-day + weather suggestions
+- [ ] Safety log page (audit), moved out of Milestone 3 (D70)
 - [ ] OAuth 2.1 so Twiggy can be added by URL in Claude / ChatGPT
 
 ### Day 7 · Sun 27 Dec: harden + submit

@@ -649,6 +649,7 @@ Numbers D64 to D69 are left for Milestone 2, which was built at the same time.
   would wipe the address of someone who is only looking.
 - **Decision:** the header shows the delivery address. Tapping it opens one form for city and address, which says that moving to another
   city replaces the address.
+- **A new address in the same city clears the pin,** because the old one would keep delivery times and the map at the old place.
 
 ### D74 · The home page has its own search route, for up to 20 restaurants ✅ 23 Dec
 - **Context:** a city has 20 restaurants, and `search_restaurants` returns at most 10.
@@ -681,8 +682,12 @@ Numbers D64 to D69 are left for Milestone 2, which was built at the same time.
   server ends it after about 100 seconds and the browser reconnects by itself, so nothing has to be replayed.
 - **No polling:** the server works out when the next status is due and waits until then. An order placed or cancelled through any client
   reaches the open streams from inside the process.
+- **A heartbeat** every 15 to 20 seconds, without touching the database. D60 and D62 only tested streams that sent something at least
+  every second or so, and a real one can be silent for minutes.
 - **With no active order** the server answers 204, which tells the browser to stop. The page asks again when an order is placed or when it
   gets the focus back.
+- **Any other failed answer,** such as a 502 during a deploy, also makes a browser give up. So if the stream closes while an order is still
+  active, the page tries again after a few seconds.
 - **Trade-off:** the signal stays inside one process, so a second server would need a shared one. An order placed elsewhere while no
   stream is open shows up only when the user returns to the page.
 
@@ -698,6 +703,7 @@ Numbers D64 to D69 are left for Milestone 2, which was built at the same time.
 - **Decision:** each new order stores its pin. The rider moves in a straight line from the restaurant to it, from OUT_FOR_DELIVERY to
   DELIVERED, marked "simulated route". Leaflet draws it on OpenStreetMap tiles, with the credit always visible.
 - **Only the live stream carries the route.** The MCP tools don't change.
+- **Without a pin in the profile,** the destination is the city's centre, and the map says that it is approximate.
 - **The text timeline is the main view:** it has the same information for screen readers, for failed tiles, and for orders with no pin.
 - **Rejected:** a routing service. It is one more thing that can fail before 31 January.
 
@@ -707,6 +713,8 @@ Numbers D64 to D69 are left for Milestone 2, which was built at the same time.
 - **Offered only** if the restaurant is in the user's city and takes orders, and only with dishes that are safe today.
 - **Where:** a chip in a new chat, a card on the shop's home page, and the summary that code gives Genie each turn (D54), so that "order my
   usual" works when typed. For a vague request, Genie's one question (D50) can offer it.
+- **A yes to the usual is never a yes to an order.** If a preview is pending and Genie asks "Your usual from Chaat Hub 1?", a plain "yes"
+  would pass the gate of D49 and place the pending order. So offering the usual in a question first cancels any pending preview.
 - **It is only a suggestion.** Every dish goes through `add_to_cart`, and the order through preview and consent.
 
 ### D82 · Demo users have past orders ✅ 23 Dec
@@ -726,6 +734,8 @@ Numbers D64 to D69 are left for Milestone 2, which was built at the same time.
 - **If the preview expired or the cart changed,** a new preview says what changed and needs a new press. It never places by itself.
 - **Without an address,** the form of D73 opens. Checkout has no address field.
 - **No payment is taken,** and the page says that this is a simulation.
+- **The shop writes its own messages** from error codes and details. The API's messages for shopping, its hints and its acknowledgement
+  reasons are written for models ("ask the user again").
 - **A budget said in chat stays in that chat** (D58). The shop uses the profile's.
 
 ### D84 · Orders and profile pages ✅ 23 Dec
