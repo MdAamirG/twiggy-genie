@@ -251,7 +251,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   use the same model, stay under 15 requests per minute, and record which model answered each turn.
 - **Why:** each step of a turn is a request, so 20 a day is about 4 ordering turns.
 - **Quotas reset at midnight Pacific time,** which is 1:30 PM in India in winter.
-- **Settings:** `LLM_MODEL`, `LLM_FALLBACK_MODEL` and `OPENROUTER_MODEL`, tried in that order.
+- **Settings:** `LLM_MODEL`, `LLM_FALLBACK_MODEL` and `OPENROUTER_MODEL`. The first two share the turns, the third is the last resort (D92).
 - **Lifetime:** Google has announced no shutdown for 3.5 Flash-Lite, and 7 May 2027 for 3.1 Flash-Lite. Both outlast the live link.
 - **Trade-off:** a smaller model than 3.6 Flash, so more of the behaviour has to be decided in code.
 
@@ -535,7 +535,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **On a 429 or a model error,** Genie goes straight to the next model, and skips an exhausted one until it recovers.
 - **If every model fails:** "Genie is busy right now. Your cart is safe.", with a Retry button. A retry never repeats a finished cart
   change.
-- **Messages per visitor IP:** 10 a minute and 40 a day, told apart as in D47. A message is about 5 requests, and the two Gemini models
+- **Messages per visitor IP:** 10 a minute and 40 a day, told apart as in D47. A message is about 3 requests (D92), and the two Gemini models
   give about 1,000 a day together. 150 a day was considered, but one visitor could then have used most of that.
 - **The daily limit is a setting,** `GENIE_DAILY_LIMIT`, 40 by default. A grader running all 40 sample intents through Genie from one
   address would use it up, so it can be raised on Render without a code change.
@@ -545,7 +545,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 ### D57 · How the evals drive Genie (details of D16) ✅ 22 Dec
 - **The same endpoint as the web chat,** which also accepts a bearer eval token. A scripted user says yes only after a preview was shown.
 - **Recorded per turn:** the model that answered, steps, tokens and time.
-- **Full runs use a local API** that spaces its Gemini requests to about 12 a minute. A run is about 350 requests and 30 minutes
+- **Full runs use a local API** (which model it uses: D93) that spaces its Gemini requests to about 12 a minute. A run is about 350 requests and 30 minutes
   (estimates). About five cases then run on the live link.
 - **Full runs happen shortly before 1:30 PM India time.** They share the live link's quota, which resets then.
 
@@ -700,8 +700,8 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
   The turn still ends after 75.
 - **The last model left to try may take 25 seconds to start,** and 35 in all (changed 23 Dec). After it there is only "Genie is busy", and in a
   replay the free OpenRouter model was given up on at 10 seconds twice. Three slow models take 45 seconds at most to start, within the turn's 75.
-- **A model that failed in any way is skipped for 90 seconds,** or for as long as its `Retry-After` says. If all are being skipped, all are
-  tried. This is in memory, for all users together.
+- **A model that failed in any way is skipped for 90 seconds,** or for as long as it says itself (D92). If all are being skipped, all are
+  tried, the one that is back soonest first. This is in memory, for all users together.
 - **OpenRouter** through `@ai-sdk/openai-compatible`, and only if both its key and `OPENROUTER_MODEL` are set.
 - **Retry goes on with the stopped turn.** The server uses its saved message and the calls that finished, so "add a dosa" doesn't add a
   second one. A yes to replace the cart still counts, unless that change was already made. The button shows only if the server says that
@@ -909,3 +909,29 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Not forced on search:** Genie is told to look for cheaper dishes, but the user may still choose a dearer one, with the second yes.
 - **Trade-offs:** a limit in words or in Devanagari counts only if the model passes it on. A question such as "is it under 300?" sets a limit too, which
   costs at most one more yes.
+
+### D92 · Staying under the limit of 15 requests a minute (details of D35, D69) ✅ 23 Dec
+- **Context:** each Gemini model allows 15 requests a minute and 500 a day, for all visitors together. An order took about 4 requests, all to the
+  first model, so four people ordering in the same minute could reach the limit.
+- **Requests are counted per model** over the last 60 seconds, in memory, failed ones included. A model is left before its 15th, without waiting for a 429.
+- **Both Gemini models share the turns.** A turn begins with the one that had fewer requests in the last minute and stays with it, so that one
+  reply doesn't mix two models. OpenRouter stays the last resort. A model at its limit is still asked if all others have failed.
+- **After a 429, a model rests for as long as Google's message says** ("Please retry in 16h51m"). Before, a model that was out for the day
+  was asked again every 90 seconds.
+- **Code makes the preview.** Once the cart has changed and the model has replied, code runs `preview_order`, shows the card and asks for
+  consent. The model only searches, adds and replies: 3 requests for an order, 2 for "make it two". Not if the models gave up, because the cart may
+  be half full; Retry makes it then.
+- **`view_cart` isn't offered to Genie's model,** which reads the cart in its instructions and in each result of `add_to_cart`. MCP clients still have it.
+- **Rejected:** fixed text instead of the model's reply, which would save one more request, but streamed replies are part of what the chat is judged on (G1).
+- **The turn report names the model of each step** in `models`, in order.
+- **Trade-offs:** a restart forgets the count, which is why one request is left over. During a deploy two servers run for a moment and don't
+  count each other. The second model also failed to start within 10 seconds 13 times on 23 Dec, and it now gets about half of the turns; such a turn starts 10 seconds late.
+
+### D93 · Local checks use another model than the live link ✅ 23 Dec
+- **Context:** local replays used the same key and quota as the live link, and on 23 Dec they used up the first model's 500 requests.
+- **Decision:** a local API that talks to a real model is started with `LLM_MODEL=gemma-4-31b-it` and `LLM_FALLBACK_MODEL=` (empty). Gemma has its own
+  quota on the same key. `OPENROUTER_MODEL` is the other choice. The live link keeps `gemini-3.5-flash-lite`.
+- **A few real turns per ticket.** Everything else uses scripted models.
+- **Rejected:** a key from a second Google project, which breaks Google's terms.
+- **Trade-offs:** Gemma allows 16,000 tokens a minute, about 4 requests, so a turn a minute. It isn't the model that visitors get, so wording and
+  choices still need a short check on the live link.
