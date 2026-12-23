@@ -10,14 +10,15 @@ type Props = { allergens: string[]; profile: Profile; onSaved: (profile: Profile
 const notNow = () => (localStorage.getItem(NOT_NOW_KEY) ?? "").split(",");
 
 /**
- * Offers to save an allergy said in the chat (D54). Only its buttons answer it, never a typed "yes", which could be meant for an order.
- * The browser saves it with the login session, so Genie itself can't change a profile.
+ * Offers to save an allergy said in the chat (D54). It doesn't say "your allergy", because "without egg" counts as one too.
+ * Only its buttons answer it, never a typed "yes", which could be meant for an order. The browser saves it with the login
+ * session, so Genie itself can't change a profile.
  */
 export function AllergyCard({ allergens, profile, onSaved }: Props) {
   const [dismissed, setDismissed] = useState(() => allergens.every((key) => notNow().includes(key)));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
-  const names = allergens.map((key) => key.replaceAll("_", " ")).join(" and ");
+  const names = allergens.map((key) => key.replaceAll("_", " ")).join(" or ");
 
   async function save() {
     setSaving(true);
@@ -34,14 +35,14 @@ export function AllergyCard({ allergens, profile, onSaved }: Props) {
   if (allergens.every((key) => profile.allergens.includes(key))) {
     return (
       <p role="status" className="text-sm text-muted-foreground">
-        Saved in your profile: allergic to {names}.
+        Saved in your profile: no {names}.
       </p>
     );
   }
   if (dismissed) return null;
   return (
     <section aria-label="Save an allergy" className="space-y-3 rounded-xl border bg-card p-4 text-sm">
-      <p>You mentioned an allergy to {names}. Save it to your profile, so that it counts for every order?</p>
+      <p>Leave out {names} in every order? Your profile keeps it as an allergy.</p>
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" className="h-11" disabled={saving} focusableWhenDisabled onClick={() => void save()}>
           Save to profile

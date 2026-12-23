@@ -959,6 +959,7 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Once per allergy in a chat,** worked out from the saved messages. A new chat may offer it again. After a turn that stopped, the retry offers it.
 - **The browser saves it** with the login session, through `PUT /api/profile`. It reads the profile first, so the other allergies stay. Genie's
   tools can't change a profile (G-SCOPE).
+- **The card asks "Leave out egg in every order?"** and doesn't speak of the user's allergy, because Genie also treats "without egg" as one, to be safe.
 - **"Not now" is remembered by the browser** for as long as it keeps the chat. No table for it.
 - **Eval users don't get it.** On a shared demo account a saved allergy stays until the server restarts, which puts the demo profiles back.
 - **The card's buttons are quieter than "Yes, place it",** because both can be on the screen at once.
