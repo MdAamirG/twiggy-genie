@@ -1,5 +1,6 @@
 export { logIn, logInInput, logOut, signUp, signUpInput } from "./account.ts";
-export { addToCart, addToCartInput, cartOutput, viewCart, viewCartInput } from "./cart.ts";
+export { addToCart, addToCartInput, type Cart, cartOutput, viewCart, viewCartInput } from "./cart.ts";
+export { type ChatMessage, chatInput, openChat, saveMessage } from "./chat.ts";
 export { deleteIdleUsers } from "./cleanup.ts";
 export type { Context } from "./context.ts";
 export { DEMO_USERS, ensureDemoUsers } from "./demo.ts";

@@ -206,6 +206,19 @@ await check("REST takes the same token, and gives the same answers and errors", 
   assert.match(await refused.text(), /CART_EMPTY/);
 });
 
+await check("Genie's chat needs a sign-in, and doesn't open a chat that isn't the user's", async () => {
+  const say = (headers: Record<string, string>) =>
+    send("/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify({ chat_id: crypto.randomUUID(), message: "hi" }),
+    });
+  assert.equal((await say({})).status, 401);
+  const res = await say({ authorization: `Bearer ${token}` });
+  assert.equal(res.status, 404);
+  assert.match(await res.text(), /CHAT_NOT_FOUND/);
+});
+
 await check("the API docs are served", async () => {
   assert.match(await (await send("/api/docs")).text(), /openapi\.json/);
   const { paths } = (await (await send("/api/openapi.json")).json()) as { paths: object };

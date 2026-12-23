@@ -1,3 +1,4 @@
+import { google } from "@ai-sdk/google";
 import { serve } from "@hono/node-server";
 import { deleteIdleUsers, ensureDemoUsers, recordInjections } from "@twiggy/core";
 import { openConfiguredDb, seed } from "@twiggy/db";
@@ -36,6 +37,8 @@ const app = createApp({
   confirmTtlSeconds,
   simSpeed,
   enforceOpenHours: process.env.ENFORCE_OPEN_HOURS === "true",
+  // The key is only read when Genie is used, so the rest of the API works without one.
+  model: google(process.env.LLM_MODEL || "gemini-3.5-flash-lite"),
 });
 
 serve({ fetch: app.fetch, port: Number(process.env.PORT ?? 8787) }, ({ port }) => {

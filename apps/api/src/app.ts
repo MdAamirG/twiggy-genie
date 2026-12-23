@@ -17,8 +17,10 @@ import {
   updateProfile,
   userForToken,
 } from "@twiggy/core";
+import type { LanguageModel } from "ai";
 import { type Context as Call, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { chat } from "./chat.ts";
 import { handleMcp } from "./mcp.ts";
 import { DOCS_PAGE, openApi } from "./openapi.ts";
 import { REST_ROUTES } from "./rest.ts";
@@ -48,6 +50,7 @@ const STATUS: Record<ErrorCode, 400 | 401 | 404 | 409 | 429 | 500> = {
   EMAIL_TAKEN: 409,
   INVALID_CREDENTIALS: 401,
   TOKEN_NOT_FOUND: 404,
+  CHAT_NOT_FOUND: 404,
   RATE_LIMITED: 429,
   INTERNAL_ERROR: 500,
 };
@@ -61,9 +64,13 @@ const jsonBody = (c: Call): Promise<unknown> => c.req.json().catch(() => undefin
 /** For routes where every field can be left out, and so the body too. */
 const optionalBody = async (c: Call): Promise<unknown> => ((await c.req.text()) ? jsonBody(c) : {});
 
-type Options = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds" | "simSpeed"> & { now: () => Date };
+type Options = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds" | "simSpeed"> & {
+  now: () => Date;
+  /** What Genie thinks with. Tests pass a scripted one. */
+  model: LanguageModel;
+};
 
-export function createApp({ now, ...settings }: Options) {
+export function createApp({ now, model, ...settings }: Options) {
   const { db } = settings;
   const app = new Hono();
   const limit = createLimiter(now);
@@ -161,8 +168,10 @@ export function createApp({ now, ...settings }: Options) {
     return c.body(null, 204);
   });
 
+  const bearerToken = (c: Call) => /^Bearer (\S+)$/i.exec(c.req.header("authorization") ?? "")?.[1];
+
   const bearerUser = async (c: Call) => {
-    const token = /^Bearer (\S+)$/i.exec(c.req.header("authorization") ?? "")?.[1];
+    const token = bearerToken(c);
     const user = token && (await userForToken(db, now(), token));
     if (user) {
       // Only real tokens are counted, so made-up ones can't fill the memory.
@@ -173,17 +182,29 @@ export function createApp({ now, ...settings }: Options) {
     throw new AppError("UNAUTHORIZED", "Send a valid token in the header: Authorization: Bearer <token>.");
   };
 
+  /** Whoever is shopping. A bearer token, if sent, is the one that counts: a bad one must not fall back to someone's session. */
+  const shopper = async (c: Call) => {
+    c.header("Cache-Control", "no-store");
+    return (!c.req.header("authorization") && (await sessionUser(c))) || (await bearerUser(c));
+  };
+
   for (const { method, path, tool, status = 200 } of REST_ROUTES) {
     const { run }: Tool = TOOLS[tool];
     app.on(method, path, async (c) => {
-      c.header("Cache-Control", "no-store");
-      // A bearer token, if sent, is the one that counts: a bad one must not fall back to someone's session.
-      const user = (!c.req.header("authorization") && (await sessionUser(c))) || (await bearerUser(c));
+      const user = await shopper(c);
       const params: Record<string, string> = c.req.param();
       const input = method === "GET" || Object.keys(params).length > 0 ? params : await optionalBody(c);
       return c.json(await run({ ...settings, user, now: now(), source: "rest" }, input), status);
     });
   }
+
+  app.post("/api/chat", async (c) => {
+    const user = await shopper(c);
+    // Genie shops through our own /mcp with the user's own token, like any other assistant (D3).
+    const token = bearerToken(c) ?? getCookie(c, SESSION_COOKIE)!;
+    const mcp: typeof fetch = async (url, init) => app.request(url, init);
+    return chat({ db, user, token, mcp, model, now }, await jsonBody(c));
+  });
 
   const spec = openApi(SESSION_COOKIE);
   app.get("/api/openapi.json", (c) => c.json(spec));

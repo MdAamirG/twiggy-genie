@@ -5,7 +5,7 @@ const api = await startApi();
 afterAll(() => api.stop());
 
 type Schema = { type?: string; properties?: Record<string, Schema>; required?: string[]; items?: Schema };
-type Content = { content?: { "application/json": { schema: Schema } } };
+type Content = { content?: { "application/json"?: { schema: Schema }; "text/event-stream"?: object } };
 type Operation = {
   summary: string;
   security: Record<string, string[]>[];
@@ -61,7 +61,9 @@ test("real answers have the documented status and fields", async () => {
     const { responses } = spec.paths[path]![method.toLowerCase()]!;
     expect(responses, `${method} ${path}`).toHaveProperty(String(res.status));
     const text = await res.text();
-    const schema = responses[res.status]!.content?.["application/json"].schema;
+    const { content } = responses[res.status]!;
+    if (content?.["text/event-stream"]) return expect(text).toMatch(/^data: /);
+    const schema = content?.["application/json"]?.schema;
     if (!schema) return expect(text).toBe("");
     const answer = JSON.parse(text) as Record<string, unknown>;
     expect(Object.keys(schema.properties!), `${method} ${path}`).toEqual(expect.arrayContaining(Object.keys(answer)));
@@ -87,6 +89,7 @@ test("real answers have the documented status and fields", async () => {
     ["GET", "/api/orders/latest"],
     ["GET", "/api/orders/{order_id}"],
     ["POST", "/api/orders/{order_id}/cancel"],
+    ["POST", "/api/chat", { message: "hi" }],
     ["POST", "/api/auth/logout"],
   ];
   for (const [method, path, body] of calls) {

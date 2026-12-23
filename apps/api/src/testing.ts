@@ -3,10 +3,64 @@ import { Client as ClientV2, StreamableHTTPClientTransport as TransportV2 } from
 import { Client as ClientV1 } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport as TransportV1 } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { openDb, seed } from "@twiggy/db";
+import { simulateReadableStream, type UIMessageChunk } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
 import { expect } from "vitest";
 import { createApp } from "./app.ts";
 
 const MCP_URL = new URL("http://api.test/mcp");
+
+/** What the model answers to one request: text, tool calls, or an error. */
+type Step = { text?: string; calls?: [name: string, input: object][]; metadata?: Record<string, { [key: string]: string }>; error?: Error };
+
+/** Stands in for Gemini. It plays back `script`, one step per request, and records what it was sent. */
+function scriptedModel() {
+  const script: Step[] = [];
+  let ids = 0;
+  const model = new MockLanguageModelV4({
+    doStream: () => {
+      const { text, calls = [], metadata: providerMetadata, error } = script.shift() ?? { text: "The script is over." };
+      if (error) return Promise.reject(error);
+      const id = String(++ids);
+      return Promise.resolve({
+        stream: simulateReadableStream({
+          chunkDelayInMs: null,
+          initialDelayInMs: null,
+          chunks: [
+            { type: "stream-start" as const, warnings: [] },
+            ...(text
+              ? [
+                  { type: "text-start" as const, id },
+                  ...text.split(/(?<= )/).map((delta) => ({ type: "text-delta" as const, id, delta })),
+                  { type: "text-end" as const, id },
+                ]
+              : []),
+            ...calls.map(([toolName, input], n) => ({
+              ...{ type: "tool-call" as const, toolCallId: `call-${id}-${n}`, toolName, input: JSON.stringify(input) },
+              providerMetadata,
+            })),
+            {
+              type: "finish" as const,
+              finishReason: { unified: calls.length > 0 ? ("tool-calls" as const) : ("stop" as const), raw: undefined },
+              usage: {
+                inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
+                outputTokens: { total: 1, text: 1, reasoning: undefined },
+              },
+            },
+          ],
+        }),
+      });
+    },
+  });
+  return { model, script, requests: model.doStreamCalls };
+}
+
+/** The parts of a streamed reply, in order. */
+export const chunksOf = async (res: Response) =>
+  (await res.text())
+    .split("\n\n")
+    .filter((event) => event.startsWith("data: {"))
+    .map((event) => JSON.parse(event.slice("data: ".length)) as UIMessageChunk);
 
 export async function startApi({ enforceOpenHours = false, simSpeed = 1 } = {}) {
   const conn = await openDb("memory://");
@@ -14,7 +68,8 @@ export async function startApi({ enforceOpenHours = false, simSpeed = 1 } = {}) 
   await seed(conn.db);
 
   const clock = { now: new Date("2026-12-22T12:00:00+05:30") };
-  const app = createApp({ db: conn.db, now: () => clock.now, enforceOpenHours, confirmTtlSeconds: 300, simSpeed });
+  const genie = scriptedModel();
+  const app = createApp({ db: conn.db, now: () => clock.now, enforceOpenHours, confirmTtlSeconds: 300, simSpeed, model: genie.model });
 
   const post = (path: string, body: unknown) =>
     app.request(path, {
@@ -93,5 +148,5 @@ export async function startApi({ enforceOpenHours = false, simSpeed = 1 } = {}) 
     };
   };
 
-  return { app, db: conn.db, clock, post, send, evalToken, connect, connectUser, stop: () => conn.close() };
+  return { app, db: conn.db, clock, genie, post, send, evalToken, connect, connectUser, stop: () => conn.close() };
 }

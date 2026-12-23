@@ -625,7 +625,24 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Trade-off:** a sign-up with other mistakes also tells whether an email is taken, so asking doesn't create an account. The limit of 10
   sign-ups a minute per visitor applies (D47).
 
-Numbers D64 to D69 are left for Milestone 2, which is being built at the same time.
+### D64 · Genie's chat endpoint (details of D3, D55, D57) ✅ 23 Dec
+- **One route, `POST /api/chat`,** with `{chat_id?, message}`. The server makes the ids: a message without one starts a chat, and the
+  stream's first event carries the new id. Rejected: an id chosen by the browser, because an unknown id would then create a chat, and
+  someone else's could be told apart from one that doesn't exist.
+- **Genie calls `/mcp` inside the process,** through the API's own request handler, so sign-in, limits and errors are the same as for any
+  other assistant, without the network. It uses the login session or the token the message came with.
+- **What the model reads of a tool result** is its structured content, or our error. MCP repeats the same data as text, which would double
+  the tokens. The browser and the saved chat get the same.
+- **Tool calls in one step run one after the other,** because small models add a dish and preview it in the same step.
+- **A turn that ends without words,** or with a failed model, still ends with a sentence written by code.
+- **The model isn't told that it could place orders,** and says that it can't yet, until issue 24.
+- **The stream is sent with `no-transform`,** so that no proxy compresses it. Next.js did so locally, and every step then arrived at once at the
+  end, 16 seconds late.
+- **Saved as `json`, not `jsonb`,** which would reorder the keys of tool calls that go back to the model.
+- **The log gets only an error's message.** The AI SDK's errors hold the whole request, with what the user wrote.
+- **Trade-off:** in the audit log, Genie's calls look like any other MCP client's.
+
+Numbers D65 to D69 are left for Milestone 2, which is being built at the same time.
 
 ### D70 · Build order of the shop, and what is dropped first ✅ 23 Dec
 - **Order:** theme, header, home and menu; cart and checkout; live order page with status pushed to the chat (G3); "your usual" (G2);

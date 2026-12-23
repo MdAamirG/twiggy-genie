@@ -1,0 +1,35 @@
+import { and, asc, conversations, type Db, eq, messages } from "@twiggy/db";
+import { z } from "zod";
+import { AppError, idText, parse, typedText } from "./errors.ts";
+import type { User } from "./tokens.ts";
+
+/** Strict: a browser can't send earlier messages, or it could make up a tool result or something Genie said (D55). */
+export const chatInput = z.strictObject({
+  chat_id: idText().optional().describe("From the first reply. Leave it out to start a new chat"),
+  message: typedText(2000).describe("What the user says"),
+});
+
+/** `parts` is the AI SDK's, which this package doesn't know. */
+export type ChatMessage = Pick<typeof messages.$inferSelect, "role" | "parts">;
+
+/** The user's chat with its earlier messages, or a new one. Someone else's looks as if it didn't exist (G-ISO). */
+export async function openChat(db: Db, user: User, now: Date, input: unknown) {
+  const { chat_id, message } = parse(chatInput, input);
+  if (chat_id === undefined) {
+    const [chat] = await db.insert(conversations).values({ user_id: user.id, created_at: now }).returning();
+    return { chat_id: chat!.id, message, history: [] };
+  }
+  const own = and(eq(conversations.id, chat_id), eq(conversations.user_id, user.id));
+  const [chat] = z.uuid().safeParse(chat_id).success ? await db.select().from(conversations).where(own) : [];
+  if (!chat) throw new AppError("CHAT_NOT_FOUND", "There is no such chat. Start a new one.");
+  const history: ChatMessage[] = await db
+    .select({ role: messages.role, parts: messages.parts })
+    .from(messages)
+    .where(eq(messages.conversation_id, chat.id))
+    .orderBy(asc(messages.id));
+  return { chat_id: chat.id, message, history };
+}
+
+export async function saveMessage(db: Db, now: Date, conversation_id: string, message: ChatMessage) {
+  await db.insert(messages).values({ conversation_id, ...message, created_at: now });
+}

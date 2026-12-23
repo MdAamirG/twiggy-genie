@@ -57,6 +57,13 @@
       "when": 1797948465653,
       "tag": "0007_idle_users",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798015658796,
+      "tag": "0008_chats",
+      "breakpoints": true
     }
   ]
 }

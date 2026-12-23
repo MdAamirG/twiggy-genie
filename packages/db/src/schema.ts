@@ -1,5 +1,5 @@
 // Keys are snake_case so that rows match the dataset files and the API's JSON without mapping.
-import { bigint, boolean, customType, doublePrecision, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, doublePrecision, index, integer, json, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 /** Text written by a stranger. It can't be used as a string or turned into JSON, so it can't be served by mistake. */
 export class Untrusted {
@@ -179,6 +179,35 @@ export const orderItems = pgTable(
     price: integer().notNull(),
   },
   (t) => [primaryKey({ columns: [t.order_id, t.dish_id] })],
+);
+
+/** A chat with Genie. */
+export const conversations = pgTable(
+  "conversations",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    user_id: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    created_at: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index().on(t.user_id)],
+);
+
+export const messages = pgTable(
+  "messages",
+  {
+    /** Also their order in the conversation. */
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    conversation_id: uuid()
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    role: text({ enum: ["user", "assistant"] }).notNull(),
+    /** The AI SDK's UI message parts as they were, provider details included: Gemini needs its own back (D61). */
+    parts: json().$type<unknown[]>().notNull(),
+    created_at: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index().on(t.conversation_id)],
 );
 
 export const auditLog = pgTable(

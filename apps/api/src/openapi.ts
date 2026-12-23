@@ -1,5 +1,6 @@
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import {
+  chatInput,
   createTokenInput,
   createTokenOutput,
   evalInput,
@@ -21,6 +22,8 @@ type Documented = {
   description?: string;
   input?: StandardSchemaWithJSON;
   output?: StandardSchemaWithJSON;
+  /** Answers with server-sent events instead of JSON. */
+  streams?: true;
   status?: number;
   security: Record<string, string[]>[];
 };
@@ -71,6 +74,14 @@ const shopping = REST_ROUTES.map(({ tool, ...route }): Documented => {
   return { ...route, tag: "Shopping", security: [SESSION, BEARER], description, input, output };
 });
 
+const GENIE_ROUTE: Documented = {
+  ...{ method: "POST", path: "/api/chat", tag: "Genie", security: [SESSION, BEARER], input: chatInput, streams: true },
+  summary: "Send Genie a message",
+  description:
+    "Answers with a stream of server-sent events: the AI SDK's UI message stream. The first one, of type start, has the chat's id in " +
+    "messageMetadata.chat_id. Send it with the next message to go on with the same chat.",
+};
+
 type JsonSchema = { properties?: Record<string, { description?: string }>; required?: string[] };
 const jsonSchema = (schema: StandardSchemaWithJSON, side: "input" | "output"): JsonSchema => {
   const { $schema: _, ...rest } = schema["~standard"].jsonSchema[side]({ target: "draft-2020-12" });
@@ -78,7 +89,7 @@ const jsonSchema = (schema: StandardSchemaWithJSON, side: "input" | "output"): J
 };
 const json = (schema: object) => ({ content: { "application/json": { schema } } });
 
-function operation({ method, path, tag, summary, description, input, output, status = 200, security }: Documented) {
+function operation({ method, path, tag, summary, description, input, output, streams, status = 200, security }: Documented) {
   const given = input && jsonSchema(input, "input");
   const parameters = [...path.matchAll(/:(\w+)/g)].map(([, name = ""]) => ({
     ...{ name, in: "path", required: true, schema: { type: "string" } },
@@ -90,7 +101,11 @@ function operation({ method, path, tag, summary, description, input, output, sta
     ...(parameters.length > 0 && { parameters }),
     ...(hasBody && { requestBody: { required: (given.required ?? []).length > 0, ...json(given) } }),
     responses: {
-      [status]: { description: "Done", ...(output && json(jsonSchema(output, "output"))) },
+      [status]: {
+        description: "Done",
+        ...(output && json(jsonSchema(output, "output"))),
+        ...(streams && { content: { "text/event-stream": { schema: { type: "string" } } } }),
+      },
       default: { description: "Refused. `code` says why, and `message` can be shown to the user", ...json({ $ref: "#/components/schemas/Error" }) },
     },
   };
@@ -115,7 +130,7 @@ export const openApi = (sessionCookie: string) => ({
       "Order food over REST, with the same rules and errors as the MCP tools on `/mcp`. To try it, get a token from " +
       "`POST /api/eval/token` and put it in **Authorize**, or log in. All prices are in rupees.",
   },
-  paths: pathsOf([...shopping, ...ACCOUNT_ROUTES]),
+  paths: pathsOf([...shopping, GENIE_ROUTE, ...ACCOUNT_ROUTES]),
   components: {
     securitySchemes: {
       bearer: { type: "http", scheme: "bearer", description: "A test token, or one made with POST /api/tokens" },

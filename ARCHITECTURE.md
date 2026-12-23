@@ -91,8 +91,8 @@ orders           id 'ord_…', user_id, restaurant_id, total, address_text,
 order_items      order_id, dish_id, name, quantity, price, PK(order_id, dish_id)
                  planned, for group orders: added_by_user_id
 
-conversations    id, user_id, mentioned allergies, dish in focus, pending preview, created_at   (Genie threads; planned)
-messages         id, conversation_id, role, content jsonb (AI SDK UI message parts), created_at   (planned)
+conversations    id, user_id, created_at          (chats with Genie; planned: mentioned allergies, budget, dish in focus, pending preview)
+messages         id (also their order), conversation_id, role, parts json (AI SDK UI message parts, unchanged), created_at
 metadata         key (PK), value                              (hash of the last dataset loaded)
 audit_log        id, user_id null, source (seed|mcp|rest|genie), action, decision (blocked|allowed|flagged),
                  reason, subject_id, created_at
@@ -134,6 +134,9 @@ them are documented at `/api/docs`, from the specification at `/api/openapi.json
 | `GET /api/orders/latest`, `GET /api/orders/:order_id` | `track_order` |
 | `POST /api/orders/:order_id/cancel` | `cancel_order` |
 
+**Genie over REST** (D64): `POST /api/chat` with `{chat_id?, message}` answers with the AI SDK's UI message stream. Without a
+`chat_id` it starts a new chat, whose id is in the stream's first event. It takes a login session or a bearer token, like the routes above.
+
 **Error codes.** Append-only: never rename or remove one (D33).
 
 | Area | Codes |
@@ -146,6 +149,7 @@ them are documented at `/api/docs`, from the specification at `/api/openapi.json
 | Preview | `ADDRESS_REQUIRED` |
 | Place | `CONFIRMATION_INVALID`, `CONFIRMATION_EXPIRED`, `CONFIRMATION_USED`, `CART_CHANGED`, `ACKNOWLEDGEMENT_REQUIRED` |
 | Cancel | `CANNOT_CANCEL` |
+| `/api/chat` | `CHAT_NOT_FOUND` |
 
 ## 5. Key flows
 
