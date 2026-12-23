@@ -17,15 +17,15 @@ export const DIET_WORDS: Record<Diet, string[]> = {
 
 /** The dataset's seven allergen keys, plus fish (D10). A word may appear under several: blocking more is the safe side. */
 export const ALLERGEN_WORDS = {
-  dairy: ["dairy", "milk", "lactose", "cheese", "paneer", "butter", "ghee", "cream", "curd", "yogurt", "yoghurt", "whey", "casein"],
+  dairy: ["dairy", "milk", "lactose", "cheese", "paneer", "butter", "ghee", "cream", "curd", "yogurt", "yoghurt", "whey", "casein", "doodh", "dahi", "makhan", "malai"],
   gluten: ["gluten", "wheat", "maida", "atta", "rava", "sooji", "suji", "semolina", "barley", "rye"],
   soy: ["soy", "soya", "soybean", "soy bean", "soya bean", "soy sauce", "soya sauce", "tofu"],
-  peanut: ["peanut", "groundnut", "ground nut", "moongphali", "mungfali", "nut"],
+  peanut: ["peanut", "groundnut", "ground nut", "moongphali", "moongfali", "mungfali", "nut"],
   tree_nut: [
     ...["tree nut", "treenut", "nut", "cashew", "cashew nut", "kaju", "almond", "badam", "pistachio", "pista"],
     ...["walnut", "akhrot", "hazelnut", "pecan", "macadamia", "macadamia nut", "brazil nut", "pine nut"],
   ],
-  egg: ["egg", "anda"],
+  egg: ["egg", "anda", "ande"],
   shellfish: [
     ...["shellfish", "shell fish", "prawn", "shrimp", "jhinga", "crab", "lobster", "crustacean", "seafood", "sea food"],
     ...["squid", "clam", "mussel", "oyster", "scallop"],

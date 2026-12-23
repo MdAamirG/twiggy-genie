@@ -1,5 +1,5 @@
 import { createMCPClient } from "@ai-sdk/mcp";
-import { ALLERGEN_WORDS, allergensIn, AppError, asksToChangeRestaurant, type Cart, type ChatMessage, isYes, type Language, languageOf, leavesChoice, mentionsAllergy, openChat, saveMessage, type Turns, type User, wantsSweets } from "@twiggy/core";
+import { ALLERGEN_WORDS, allergiesIn, AppError, asksToChangeRestaurant, type Cart, chatAllergies, type ChatMessage, isYes, type Language, languageOf, leavesChoice, openChat, saveMessage, type Turns, type User, wantsSweets } from "@twiggy/core";
 import type { Db } from "@twiggy/db";
 import {
   consumeStream,
@@ -10,12 +10,14 @@ import {
   type LanguageModel,
   smoothStream,
   streamText,
+  type TextStreamPart,
+  type ToolSet,
   toUIMessageStream,
   type UIMessage,
   type UIMessageStreamWriter,
 } from "ai";
 import { failed, genieTools } from "./genie-tools.ts";
-import { type ActiveOrder, arrivalOf, askAboutSweets, askAgain, CODE_CALL, type Consent, consentButton, describeOrder, forModel, lastQuestion, notOrdered, ordered, previewedAgain, type Question, recent, wantedSweets } from "./question.ts";
+import { type ActiveOrder, arrivalOf, askAboutSweets, askAgain, cantCheck, CODE_CALL, type Consent, consentButton, describeOrder, forModel, lastQuestion, notOrdered, ordered, previewedAgain, type Question, recent, wantedSweets } from "./question.ts";
 
 const MAX_STEPS = 8;
 /** One for each model (D35). */
@@ -25,9 +27,6 @@ const TIMEOUT = { toolMs: 10_000, totalMs: 75_000 };
 
 const BUSY = "Genie is busy right now. Your cart is safe.";
 const NO_REPLY = "Sorry, I didn't get to the end of that. Tell me what you'd like to eat, or ask me to go on.";
-
-/** Beside the message as well, because Genie told someone allergic to kiwi that a dish was "completely safe". */
-const ALLERGY_NOTE = " If this allergy isn't one of those that Twiggy can check, say so and never call a dish safe for it.";
 
 const INSTRUCTIONS = `You are Genie, who helps people order food on Twiggy, a food delivery service in India.
 
@@ -96,6 +95,8 @@ async function answer(
   const last = lastQuestion(history);
   const agreed = isYes(message) ? last : undefined;
   const mayReplaceFor = asksToChangeRestaurant(message) ? true : agreed?.kind === "replace" ? agreed.restaurant_id : undefined;
+  const allergies = { messages: [...writtenIn(history), message], passed: passedIn([...history, ...done]) };
+  const reported = chatAllergies(writtenIn(history), passedIn(history)).unknown;
   const started = performance.now();
   const turn = { models: [] as string[], steps: 0, input_tokens: 0, output_tokens: 0 };
 
@@ -108,7 +109,7 @@ async function answer(
       });
       try {
         const genie = await genieTools({
-          ...{ client, db, language, now, message, searched: resultsOf("search_restaurants") },
+          ...{ client, db, user, language, now, message, allergies, newChat: history.length === 0 && !retry, searched: resultsOf("search_restaurants") },
           mayReplaceFor: added ? undefined : mayReplaceFor,
           ...{ last, cancelled: resultsOf("cancel_order").length, mayChoose: leavesChoice(message) },
         });
@@ -118,10 +119,17 @@ async function answer(
           return;
         }
         const { tools } = genie;
-        const avoided = avoidedIn([...history, said]);
+        const { known, unknown } = genie.allergies();
+        /** Set once a sentence of the model's was held back. */
+        let withheld = false;
         const facts = [
           ...stateOf(user, genie),
-          ...(avoided.length > 0 ? [`- Allergies the user said in this chat, for exclude_allergens every time: ${avoided.join(", ")}.`] : []),
+          ...(known.length > 0
+            ? [`- Allergies the user said in this chat: ${known.join(", ")}. The app adds them to every search, add and preview, and the chat can't take one back. If the user says that one is fine after all, say that you keep it for this chat, to be safe, and that the New chat button starts without it once the cart is empty.`]
+            : []),
+          ...(unknown.length > 0
+            ? [`- The user is also allergic to ${unknown.join(", ")}, which Twiggy can't check. The app itself tells them so, and to ask the restaurant. It deletes every sentence of yours about that, or that calls a dish safe. So leave it out, and answer the rest of the message as usual.`]
+            : []),
           ...(wantsSweets(message) || agreed?.kind === "sweets" ? [await aboutSweets(user, genie)] : []),
           ...(retry ? ["- You were interrupted while answering this message. Go on from there: the calls you see are done, and the cart above has what they added, so don't repeat them."] : []),
           ...(agreed?.kind === "replace" && !added
@@ -131,7 +139,7 @@ async function answer(
           ...(last?.kind === "cancel" && genie.toCancel.length === 1 ? [`- The user has just agreed to cancel order ${genie.toCancel[0]}. Call cancel_order for it now.`] : []),
         ];
         // Beside the message, because with an instruction further up a small model went on in the language of its last reply.
-        const asked = { ...said, parts: [...said.parts, { type: "text" as const, text: `(Reply in ${language}, whatever language was used before.${mentionsAllergy(message) ? ALLERGY_NOTE : ""})` }] };
+        const asked = { ...said, parts: [...said.parts, { type: "text" as const, text: `(Reply in ${language}, whatever language was used before.)` }] };
         const messages = await convertToModelMessages([...forModel(recent(history)), asked, ...forModel(done)] as UIMessage[], { tools, ignoreIncompleteToolCalls: true });
         let replied = false;
         let stopped = false;
@@ -147,7 +155,10 @@ async function answer(
             stopWhen: [isStepCount(MAX_STEPS - before), genie.isAsking],
             prepareStep: ({ stepNumber }) => ({ activeTools: before + stepNumber === MAX_STEPS - 1 ? [] : genie.offered }),
             timeout: { toolMs: TIMEOUT.toolMs, totalMs: Math.max(1, Math.round(TIMEOUT.totalMs - (performance.now() - started))) },
-            experimental_transform: smoothStream({ delayInMs: 25 }), // word by word, though Gemini sends whole sentences
+            experimental_transform: [
+              withoutClaims(() => genie.allergies().unknown, () => (withheld = true)),
+              smoothStream({ delayInMs: 25 }), // word by word, though Gemini sends whole sentences
+            ],
             maxRetries: 0, // the next model is asked instead
             onStepEnd: ({ response, usage, finishReason }) => {
               if (finishReason === "error") return;
@@ -178,10 +189,13 @@ async function answer(
           writer.write({ type: "error", errorText: BUSY });
           return;
         }
+        const cantBeChecked = genie.allergies().unknown;
+        const warn = (withheld || allergiesIn(message).unknown.length > 0 || cantBeChecked.length > reported.length) && asking?.question.kind !== "consent";
+        if (warn) write(cantCheck(language, cantBeChecked)!);
         if (asking) {
           write(asking.text);
           writer.write({ type: "data-question", data: asking.question satisfies Question });
-        } else if (!replied) write(NO_REPLY);
+        } else if (!replied && !warn) write(NO_REPLY);
         writer.write({ type: "finish" });
       } finally {
         await client.close();
@@ -219,14 +233,34 @@ function stoppedTurn(history: ChatMessage[]) {
   return { message: (history[at]!.parts as SavedPart[])[0]!.text!, history: history.slice(0, at), done };
 }
 
-/** What the user is allergic to according to the whole chat, though the model reads only the end of it. Issue 27 enforces it. */
-function avoidedIn(chat: ChatMessage[]) {
-  const said = chat.flatMap(({ role, parts }) =>
-    role === "user"
-      ? allergensIn((parts as SavedPart[])[0]!.text!)
-      : (parts as SavedPart[]).flatMap(({ input, output }) => (output && !failed(output) ? (input?.exclude_allergens ?? []) : [])),
-  );
-  return [...new Set(said)].sort();
+const writtenIn = (chat: ChatMessage[]) => chat.flatMap(({ role, parts }) => (role === "user" ? [(parts as SavedPart[])[0]!.text!] : []));
+/** What the model passed as allergies, also in calls that were refused. */
+const passedIn = (chat: ChatMessage[]) => chat.flatMap(({ parts }) => (parts as SavedPart[]).flatMap(({ input }) => input?.exclude_allergens ?? []));
+
+/** Words of a claim that a dish is safe, in English or Hinglish. */
+const CLAIM = /\b(safe|safely|harmless|suitable|worry|worries|problem|risk|(fine|ok|okay|good) for you|surakshit|dikkat|chinta|pareshani|fikar)\b/i;
+/**
+ * While the user has an allergy that we can't check, holds back the model's sentences that call a dish safe or speak of the allergy
+ * (G-UNKNOWN). Code says what is true instead. A claim in other words can still get through.
+ */
+function withoutClaims(unknown: () => string[], onWithheld: () => void) {
+  return () => {
+    let rest = "";
+    const isClaim = (sentence: string) => CLAIM.test(sentence) || unknown().some((word) => sentence.toLowerCase().includes(word));
+    return new TransformStream<TextStreamPart<ToolSet>, TextStreamPart<ToolSet>>({
+      transform(part, controller) {
+        if (part.type === "text-delta" && unknown().length > 0) rest += part.text;
+        else if (part.type !== "text-end") return controller.enqueue(part);
+        const sentences = rest.split(/(?<=[.!?।\n]\s+)(?=\S)/);
+        rest = part.type === "text-end" ? "" : sentences.pop()!; // may not be complete
+        for (const text of sentences) {
+          if (isClaim(text)) onWithheld();
+          else if (text) controller.enqueue({ type: "text-delta", id: part.id, text });
+        }
+        if (part.type === "text-end") controller.enqueue(part);
+      },
+    });
+  };
 }
 
 /** Drops the words that a reset cleared. The page does the same. */

@@ -50,6 +50,8 @@ const MEAT_WORDS: Record<Meat | "meat", string[]> = {
   mutton: ["mutton", "lamb", "goat"],
   meat: ["meat", "nonveg"],
 };
+/** Search can avoid these by name, though they aren't allergens. */
+export const isMeat = (text: string) => keysFor(MEAT_WORDS, text).length > 0;
 type Avoidable = Allergen | keyof typeof MEAT_WORDS;
 const toAvoidable = (text: string): Avoidable[] => [
   ...toAllergens(text),

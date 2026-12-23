@@ -159,6 +159,15 @@ export function askToReplace(language: Language, { cart, dish }: Clash, quantity
   return { text, question: { kind: "replace", dish_id: dish.id, quantity, restaurant_id: dish.restaurant_id, options: YES_OR_NO[language] } };
 }
 
+/** Written by code, because Genie told someone allergic to kiwi that a dish was "completely safe" (G-UNKNOWN). */
+export function cantCheck(language: Language, unknown: string[]) {
+  if (unknown.length === 0) return undefined;
+  const [last, ...others] = [...unknown].reverse() as [string, ...string[]];
+  const list = (and: string) => (others.length > 0 ? `${others.reverse().join(", ")} ${and} ${last}` : last);
+  const hinglish = `${list("aur")} ki jaanch yahan nahi ho sakti, isliye order se pehle restaurant se pooch lijiye.`;
+  return language === "English" ? `I can't check for ${list("or")}, so please ask the restaurant before you order.` : hinglish[0]!.toUpperCase() + hinglish.slice(1);
+}
+
 export const askForConsent = (language: Language, total: number) =>
   language === "English"
     ? `Not ordered yet. Place this order for ${rupees(total)}?`

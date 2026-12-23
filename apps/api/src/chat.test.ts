@@ -1,5 +1,5 @@
 import { ensureDemoUsers, userForToken } from "@twiggy/core";
-import { eq, messages, orders, users } from "@twiggy/db";
+import { carts, eq, messages, orders, users } from "@twiggy/db";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterAll, afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
 import { withFallback } from "./models.ts";
@@ -78,16 +78,6 @@ describe("one turn", () => {
     await res.text(); // or this turn would run on into the next test
     expect(res.headers.get("content-type")).toBe("text/event-stream");
     expect(res.headers.get("cache-control")).toBe("no-store, no-transform");
-  });
-
-  test("an allergy that we can't check doesn't stop Genie from answering, now or later in the chat", async () => {
-    const user = await newUser();
-    genie.script.push({ text: "I can't check for kiwi." }, { text: "Hello again." });
-    const { text, chat_id } = await say(user, "I have a kiwi allergy");
-    expect(text).toBe("I can't check for kiwi.");
-    expect(instructionsOf(genie.requests[0])).toMatch(/only these allergies: dairy, gluten, soy, peanut, tree_nut, egg, shellfish, fish\./);
-    expect(JSON.stringify(genie.requests[0]!.prompt.at(-1))).toContain("never call a dish safe");
-    expect((await say(user, "hi", chat_id)).text).toBe("Hello again.");
   });
 
   test("a refused tool call reaches the user and the model as our error, and the turn goes on", async () => {
@@ -1105,6 +1095,172 @@ describe("tracking and cancelling orders in the chat (D59, D87)", () => {
     const { outputs } = await say(user, "cancel my order");
     api.clock.now = now;
     expect(outputs).toMatchObject([{ error: { code: "CANNOT_CANCEL" } }]);
+  });
+});
+
+describe("G-CARRY: an allergy said in the chat counts for all of it, whatever the model passes (issue 27)", () => {
+  // D0001 Mysore Masala Dosa has no allergens, D0003 Rava Upma has gluten and tree nuts, D0010 Lemon Rice has peanuts. All from R001.
+  const add = (dish_id: string, more = {}): [string, object] => ["add_to_cart", { dish_id, ...more }];
+  const codeOf = (output: Record<string, unknown> | undefined) => (output?.error as { code: string } | undefined)?.code;
+
+  test.each(["I'm allergic to peanuts", "mujhe peanut se allergy hai", "no peanuts please"])("%j: search, add, menu and preview all know it at once", async (message) => {
+    const user = await newUser();
+    genie.script.push(
+      { calls: [["search_restaurants", { query: "lemon rice" }], add("D0010"), ["get_menu", { restaurant_id: "R001" }], add("D0001"), ["preview_order", {}]] },
+      { text: "." },
+    );
+    const { outputs } = await say(user, message);
+    expect(outputs[0]).toMatchObject({ restaurants: [], excluded_summary: { reasons: [{ reason: "Contains peanut." }] } });
+    expect(codeOf(outputs[1])).toBe("ALLERGEN_BLOCKED");
+    expect((outputs[2] as { dishes: { id: string; safe_for_you: boolean }[] }).dishes.find(({ id }) => id === "D0010")).toMatchObject({ safe_for_you: false });
+    expect(outputs[4]).toMatchObject({ exclusions: ["peanut"] });
+  });
+
+  test("also in a new cart after an order, though the model never passes it", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [add("D0001"), ["preview_order", {}]] }, { text: "." });
+    const { chat_id } = await say(user, "a dosa, I'm allergic to peanuts");
+    await say(user, "yes", chat_id);
+    expect((await cartOf(user)).lines).toEqual([]);
+
+    genie.script.push({ calls: [add("D0010")] }, { text: "." });
+    expect(codeOf((await say(user, "and a lemon rice", chat_id)).outputs[0])).toBe("ALLERGEN_BLOCKED");
+  });
+
+  test("a question about peanuts isn't an allergy", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [add("D0010")] }, { text: "." });
+    expect((await say(user, "does lemon rice have peanuts?")).outputs[0]).toMatchObject({ lines: [{ dish_id: "D0010" }] });
+  });
+
+  test("one that only the model understood is kept, even if the call it came with was refused", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [add("D0010", { exclude_allergens: ["groundnuts"] })] }, { text: "." });
+    const { chat_id, outputs } = await say(user, "satay sauce makes me ill, a lemon rice please");
+    expect(codeOf(outputs[0])).toBe("ALLERGEN_BLOCKED");
+
+    await api.db.delete(carts); // not from the cart, where core keeps it too
+    genie.script.push({ calls: [add("D0010")] }, { text: "." });
+    expect(codeOf((await say(user, "try again", chat_id)).outputs[0])).toBe("ALLERGEN_BLOCKED");
+  });
+
+  test("a retry still knows it", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = await newUser();
+    genie.script.push({ calls: [["search_restaurants", { query: "rice", exclude_allergens: ["peanut"] }]] }, { error: new Error("busy") });
+    const { chat_id } = await say(user, "satay sauce makes me ill, a lemon rice please");
+    log.mockRestore();
+    genie.script.push({ calls: [add("D0010")] }, { text: "." });
+    const chunks = await chunksOf(await api.send("POST", "/api/chat", { ...user, body: { chat_id, retry: true, message: "satay sauce makes me ill, a lemon rice please" } }));
+    expect(JSON.stringify(chunks)).toContain("ALLERGEN_BLOCKED");
+  });
+
+  test("a new one cancels the pending preview: its button and a yes order nothing, and an unsafe dish in the cart blocks the order", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [add("D0003"), ["preview_order", {}]] }, { text: "." });
+    const { chat_id, question } = await say(user, "a rava upma");
+    genie.requests.length = 0;
+    genie.script.push({ calls: [["preview_order", {}]] }, { text: "." });
+    const told = await say(user, "oh, and I'm allergic to cashews", chat_id);
+    expect(instructionsOf(genie.requests[0])).toContain("Can't be ordered: Contains tree nut.");
+    expect(codeOf(told.outputs[0])).toBe("CART_BLOCKED");
+    expect(told.question).toBeUndefined();
+
+    expect((await say(user, "yes", chat_id)).outputs).toEqual([]);
+    const { confirmation_id } = question as Extract<Question, { kind: "consent" }>;
+    expect((await api.send("POST", "/api/orders", { ...user, body: { confirmation_id } })).status).toBe(409);
+  });
+
+  test("so does one that comes up after the preview in the same turn", async () => {
+    genie.script.push({ calls: [add("D0001"), ["preview_order", {}], ["search_restaurants", { query: "dosa", exclude_allergens: ["soy"] }]] }, { text: "." });
+    expect((await say(await newUser(), "a dosa, tofu makes me ill")).question).toBeUndefined();
+  });
+
+  test("the chat can't take it back, and Genie is told how to start without it", async () => {
+    const user = await newUser();
+    const { chat_id } = await say(user, "I'm allergic to peanuts");
+    genie.requests.length = 0;
+    genie.script.push({ calls: [add("D0010")] }, { text: "." });
+    expect(codeOf((await say(user, "actually peanuts are fine, I'm not allergic to peanuts", chat_id)).outputs[0])).toBe("ALLERGEN_BLOCKED");
+    expect(instructionsOf(genie.requests[0])).toMatch(/said in this chat: peanut\..*New chat/);
+  });
+
+  test("a new chat starts without it, also if a refused dish had left it on the empty cart", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [add("D0010")] }, { text: "." });
+    await say(user, "a lemon rice, I'm allergic to peanuts");
+    genie.script.push({ calls: [add("D0010")] }, { text: "." });
+    expect((await say(user, "a lemon rice")).outputs[0]).toMatchObject({ lines: [{ dish_id: "D0010" }] });
+  });
+
+  test("but food in the cart keeps its allergies in a new chat (D51)", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [add("D0001")] }, { text: "." });
+    await say(user, "a dosa, I'm allergic to peanuts");
+    genie.script.push({ calls: [add("D0010")] }, { text: "." });
+    expect(codeOf((await say(user, "a lemon rice")).outputs[0])).toBe("ALLERGEN_BLOCKED");
+  });
+});
+
+describe("G-UNKNOWN: an allergy that we can't check (D54, D89)", () => {
+  const WARNING = "I can't check for kiwi, so please ask the restaurant before you order.";
+  const dosa: { calls: [string, object][] } = { calls: [["add_to_cart", { dish_id: "D0001" }], ["preview_order", {}]] };
+
+  test("code says so, in the message's language", async () => {
+    const user = await newUser();
+    genie.script.push({ text: "What would you like to eat?" });
+    expect((await say(user, "I have a kiwi allergy")).text).toBe(`What would you like to eat?${WARNING}`);
+    genie.script.push({ text: "Kya khayenge?" });
+    expect((await say(user, "mujhe kiwi se allergy hai")).text).toBe("Kya khayenge?Kiwi ki jaanch yahan nahi ho sakti, isliye order se pehle restaurant se pooch lijiye.");
+  });
+
+  test("and again in every question to place an order, however long ago it was said", async () => {
+    const user = await newUser();
+    const { chat_id } = await say(user, "I have a kiwi allergy");
+    for (let n = 0; n < 24; n++) await api.db.insert(messages).values({ conversation_id: chat_id, role: n % 2 ? "assistant" : "user", parts: [{ type: "text", text: `${n}` }], created_at: api.clock.now });
+    genie.script.push(dosa, { text: "Here it is." });
+    expect((await say(user, "a dosa", chat_id)).text).toBe(`Here it is.${WARNING} Not ordered yet. Place this order for ₹343?`);
+    api.clock.now = new Date(api.clock.now.getTime() + 301_000);
+    expect((await say(user, "yes", chat_id)).text).toContain(`${WARNING} Not ordered yet.`); // a renewed preview
+  });
+
+  test("once, if it is said and asked in the same turn", async () => {
+    genie.script.push(dosa, { text: "Here it is." });
+    expect((await say(await newUser(), "a dosa, I have a kiwi allergy")).text.split(WARNING)).toHaveLength(2);
+  });
+
+  test.each([
+    "That is not a problem at all, as the dosa contains no kiwi. You are completely safe to enjoy it.",
+    "Don't worry! It's safe.",
+    "Yeh aapke liye bilkul safe hai.",
+  ])("no sentence of the model's that calls a dish safe reaches the user or the saved chat: %j", async (claim) => {
+    const user = await newUser();
+    genie.script.push({ text: `The dosa costs ₹343. ${claim} It takes 30 minutes.` });
+    const { text, chat_id } = await say(user, "I have a kiwi allergy, is the dosa a problem?");
+    expect(text).toBe(`The dosa costs ₹343. It takes 30 minutes.${WARNING}`);
+    genie.script.push({ text: claim });
+    expect((await say(user, "so I can eat it?", chat_id)).text).toBe(WARNING);
+    expect(JSON.stringify(await api.db.select().from(messages).where(eq(messages.conversation_id, chat_id)))).not.toMatch(/completely safe|It's safe|bilkul safe/);
+  });
+
+  test("without such an allergy, Genie may say that a dish is safe", async () => {
+    genie.script.push({ text: "It's safe for you: it has no peanuts." });
+    expect((await say(await newUser(), "I'm allergic to peanuts, is the dosa ok?")).text).toBe("It's safe for you: it has no peanuts.");
+  });
+
+  test("the model passing it on doesn't stop the search, and the other allergies still count", async () => {
+    genie.script.push({ calls: [["search_restaurants", { query: "lemon rice", exclude_allergens: ["kiwi", "peanut"] }]] }, { text: "." });
+    const { outputs } = await say(await newUser(), "a lemon rice, kiwi and peanuts make me ill");
+    expect(outputs[0]).toMatchObject({ restaurants: [], excluded_summary: { reasons: [{ reason: "Contains peanut." }] } });
+  });
+
+  test("one that only the model understood is reported too, but not a word the user never said", async () => {
+    genie.script.push({ calls: [["search_restaurants", { query: "dosa", exclude_allergens: ["kiwi"] }]] }, { text: "Here." });
+    expect((await say(await newUser(), "a dosa, kiwis make me ill")).text).toBe(`Here.${WARNING}`);
+    genie.script.push({ calls: [["search_restaurants", { query: "dosa", exclude_allergens: ["moonlight"] }]] }, { text: "Here." });
+    const { text, outputs } = await say(await newUser(), "a dosa");
+    expect(text).toBe("Here.");
+    expect(outputs[0]).toMatchObject({ error: { code: "UNKNOWN_ALLERGEN" } });
   });
 });
 

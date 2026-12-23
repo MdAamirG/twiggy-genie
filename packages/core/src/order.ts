@@ -61,10 +61,10 @@ export const placeOrderOutput = orderOutput.extend({
 const newId = (prefix: string) => `${prefix}_${randomBytes(16).toString("base64url")}`;
 
 /** Changes whenever the user would be agreeing to something else (D22). */
-const cartHash = (lines: Line[], user: User) =>
+const cartHash = (lines: Line[], user: User, exclusions: readonly string[]) =>
   createHash("sha256")
     .update(
-      JSON.stringify([lines.map(({ dish, quantity }) => [dish.id, quantity, dish.price]), user.address_text, user.lat, user.lng]),
+      JSON.stringify([lines.map(({ dish, quantity }) => [dish.id, quantity, dish.price]), user.address_text, user.lat, user.lng, exclusions]),
     )
     .digest("hex");
 
@@ -79,7 +79,8 @@ export async function previewOrder(ctx: Context, input: unknown): Promise<z.outp
       const cartRow = await lockCart(tx, user);
       const lines = cartRow ? await linesOf(tx, user) : [];
       if (lines.length === 0) throw new AppError("CART_EMPTY", "The cart is empty. Add a dish first.");
-      const cart = describeCart(ctx, lines, await eaterOf(tx, user));
+      const eater = await eaterOf(tx, user);
+      const cart = describeCart(ctx, lines, eater);
       requireNoBlockedLines(cart);
       const address = addressOf(user);
 
@@ -88,7 +89,7 @@ export async function previewOrder(ctx: Context, input: unknown): Promise<z.outp
       await tx.insert(orderPreviews).values({
         confirmation_id,
         user_id: user.id,
-        cart_hash: cartHash(lines, user),
+        cart_hash: cartHash(lines, user, eater.exclusions),
         ack_reasons,
         expires_at: new Date(now.getTime() + confirmTtlSeconds * 1000),
       });
@@ -137,14 +138,15 @@ export async function placeOrder(ctx: Context, input: unknown): Promise<z.output
 
       // Without a cart row nothing is locked, so whatever another call adds meanwhile must not be ordered.
       const lines = cartRow ? await linesOf(tx, user) : [];
-      if (!cartRow || cartHash(lines, user) !== preview.cart_hash) {
+      const eater = await eaterOf(tx, user);
+      const cart = describeCart({ ...ctx, user }, lines, eater);
+      requireNoBlockedLines(cart); // first, because it names the dish
+      if (!cartRow || cartHash(lines, user, eater.exclusions) !== preview.cart_hash) {
         throw new AppError(
           "CART_CHANGED",
-          "The cart, a price or the delivery address changed after the preview. Preview the order and ask the user again.",
+          "The cart, a price, an allergy or the delivery address changed after the preview. Preview the order and ask the user again.",
         );
       }
-      const cart = describeCart({ ...ctx, user }, lines, await eaterOf(tx, user));
-      requireNoBlockedLines(cart);
       if (preview.ack_reasons.length > 0 && acknowledge_total !== cart.total) {
         throw new AppError(
           "ACKNOWLEDGEMENT_REQUIRED",

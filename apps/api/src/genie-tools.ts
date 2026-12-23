@@ -1,10 +1,10 @@
 // What Genie's model may do: our MCP tools, minus placing orders, plus offering a choice. The checks here are about consent. Safety
 // and prices are core's, behind /mcp.
 import type { createMCPClient } from "@ai-sdk/mcp";
-import { type AskUser, askUserInput, type Cart, type Language, type OfferDishes, offerDishesInput, ordersToCancel, restaurantOf } from "@twiggy/core";
+import { type AskUser, askUserInput, type Cart, chatAllergies, forgetExclusions, keepExclusions, type Language, type OfferDishes, offerDishesInput, ordersToCancel, restaurantOf, saidUncheckable, toAllergens, type User } from "@twiggy/core";
 import type { Db } from "@twiggy/db";
 import { dynamicTool, type ToolSet } from "ai";
-import { type ActiveOrder, askForConsent, askToCancel, askToReplace, type Clash, type Consent, consentButton, type Placed, type Previewed, type Question, rupees } from "./question.ts";
+import { type ActiveOrder, askForConsent, askToCancel, askToReplace, cantCheck, type Clash, type Consent, consentButton, type Placed, type Previewed, type Question, rupees } from "./question.ts";
 
 type Preview = Previewed & {
   total: number;
@@ -27,9 +27,13 @@ type Outputs = {
 type Settings = {
   client: Awaited<ReturnType<typeof createMCPClient>>;
   db: Db;
+  user: User;
   language: Language;
   now: () => Date;
   message: string;
+  /** Everything the user wrote in this chat, and every word the model passed as an allergy. */
+  allergies: { messages: string[]; passed: string[] };
+  newChat: boolean;
   /** On a retry, what this turn's searches had found before it stopped. */
   searched: object[];
   /** The restaurant whose dishes may empty a cart from another one: one the user agreed to, `true` for any if they asked to change, or none. */
@@ -44,6 +48,9 @@ type Settings = {
 /** Of several orders on their way, only the newest are listed and offered. */
 const MOST_ORDERS = 5;
 
+/** The tools that take `exclude_allergens`. */
+const USE_ALLERGIES = new Set(["search_restaurants", "add_to_cart", "preview_order"]);
+
 const failure = (code: string, message: string): Failure => ({ error: { code, message } });
 export const failed = (output: object): output is Failure => "error" in output;
 /** "Gulab Jamun (Large)" and "Gulab Jamun (Combo)" are one dish. */
@@ -53,11 +60,24 @@ const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
  * The tools, and what code still has to ask once the model is done. A result is reduced to its structured content, or to our error:
  * MCP repeats the same data as text, which would double what the model reads.
  */
-export async function genieTools({ client, db, language, now, message, mayReplaceFor, searched, last, cancelled, mayChoose }: Settings) {
+export async function genieTools({ client, db, user, language, now, message, allergies: { messages, passed }, newChat, mayReplaceFor, searched, last, cancelled, mayChoose }: Settings) {
   const remote = await client.tools();
 
+  /** Those in the profile are core's already. */
+  const readAllergies = () => {
+    const { known, unknown } = chatAllergies(messages, passed);
+    return { known: known.filter((key) => !user.allergens.includes(key)), unknown };
+  };
+  let allergies = readAllergies();
+
+  /** Every call that takes allergies gets all of the chat's, whoever makes it and whatever it passes (G-CARRY). */
+  const withAllergies = (input: { exclude_allergens?: string[] }) => ({
+    ...input,
+    exclude_allergens: [...allergies.known, ...(input.exclude_allergens ?? []).filter((word) => toAllergens(word).length === 0 && !saidUncheckable(messages, word))],
+  });
+
   const run = async <N extends string>(name: N, input: object): Promise<(N extends keyof Outputs ? Outputs[N] : object) | Failure> => {
-    const { structuredContent, content } = (await remote[name]!.execute(input, { toolCallId: name, messages: [], context: {} })) as {
+    const { structuredContent, content } = (await remote[name]!.execute(USE_ALLERGIES.has(name) ? withAllergies(input) : input, { toolCallId: name, messages: [], context: {} })) as {
       structuredContent?: object;
       content: { text: string }[];
     };
@@ -74,7 +94,14 @@ export async function genieTools({ client, db, language, now, message, mayReplac
     return { all, listed: listed.filter((order): order is ActiveOrder => !failed(order)) };
   }
 
-  const start = (await run("view_cart", {})) as Cart;
+  /** On the cart, core counts them everywhere: in menus, for food that is already in it, and against an older preview (D89). */
+  const save = () => keepExclusions({ db, user, now: now() }, allergies.known);
+  if (newChat) await forgetExclusions({ db, user });
+  let start = (await run("view_cart", {})) as Cart;
+  if (allergies.known.some((key) => !start.exclusions.includes(key))) {
+    await save();
+    start = (await run("view_cart", {})) as Cart;
+  }
   // Looked up once, or after one of two is cancelled, the other would be "the only one".
   const active = await activeOrders();
   const toCancel = ordersToCancel(message, active.all, {
@@ -159,9 +186,18 @@ export async function genieTools({ client, db, language, now, message, mayReplac
     return { asked: question };
   }
 
+  /** Keeps what the model understood, also if the call is then refused. */
+  async function learn(words: string[]) {
+    const before = allergies;
+    passed.push(...words);
+    allergies = readAllergies();
+    if (allergies.known.length > before.known.length) await save();
+    if (allergies.known.length + allergies.unknown.length > before.known.length + before.unknown.length) preview = undefined;
+  }
+
   /** The question that must follow every preview. */
   const consentTo = ({ confirmation_id, total, expires_in_s, needs_acknowledgement }: Preview, budget?: number) => ({
-    text: askForConsent(language, total),
+    text: [cantCheck(language, allergies.unknown), askForConsent(language, total)].filter(Boolean).join(" "),
     question: {
       ...{ kind: "consent" as const, confirmation_id, total, needs_acknowledgement, budget },
       options: consentButton(language),
@@ -172,6 +208,7 @@ export async function genieTools({ client, db, language, now, message, mayReplac
   async function call(name: string, input: object): Promise<object> {
     // Calls made in the same step as a question would act before the user has answered it.
     if (asked) return failure("WAITING_FOR_USER", "The user is being asked a question. Wait for the answer.");
+    if (USE_ALLERGIES.has(name)) await learn((input as { exclude_allergens?: string[] }).exclude_allergens ?? []);
     if (name === "add_to_cart") return addToCart(input as { dish_id: string });
     if (name === "offer_dishes") return offer(input as OfferDishes);
     if (name === "ask_user") return ask(input as AskUser);
@@ -213,6 +250,7 @@ export async function genieTools({ client, db, language, now, message, mayReplac
     /** The model may call only these. Two questions in a row are one too many (D50). */
     offered: Object.keys(tools).filter((name) => (name !== "offer_dishes" || !mayChoose) && (name !== "ask_user" || (last?.kind !== "open" && last?.kind !== "cancel"))),
     cart: start,
+    allergies: () => allergies,
     active,
     toCancel: toCancel.ids,
     run,

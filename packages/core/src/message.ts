@@ -1,7 +1,8 @@
 // What code reads in a user's message to Genie. Every list is fixed: a phrase it misses costs one more question, and one it
 // wrongly accepts would order food or empty a cart without the user's agreement.
 import { type Allergen, toAllergens } from "./dietary.ts";
-import { parseQuery } from "./query.ts";
+import { isMeat, parseQuery } from "./query.ts";
+import { singular } from "./words.ts";
 
 /** Lower case, without punctuation, skin tones and double spaces. "don't" becomes "dont". */
 const plain = (message: string) =>
@@ -117,17 +118,126 @@ export function ordersToCancel(
   return these(active.length === 1 && (!inCart || /\border\b/.test(text)) ? [active[0]!.order_id] : []);
 }
 
-/** Whether a message speaks of an allergy, also one that we can't check. */
-export const mentionsAllergy = (message: string) => /allerg|intoleran/i.test(message);
+/** What a user is allergic to: the keys we can check, and in the user's words, what we can't. */
+export type Allergies = { known: Allergen[]; unknown: string[] };
+
+/** Words around an allergy that never name one. */
+const NOT_A_FOOD = new Set(
+  (
+    "a an the i im ive am are is was be it its this that these those my me we our us you your he she his her they their who which what how if " +
+    "have has had having got get with also and or but to of for from in on at about under below within around near less than any some all other no not " +
+    "every both only just too really very again now today tonight instead then so because since do does did can could would want need like love give show " +
+    "severe serious bad mild slight strong terrible huge known common food foods dish dishes product products item items allergy allergies allergic allergen " +
+    "allergens intolerant intolerance please pls plz thanks find order check checking handle list tell avoid consider mind remember update save add added " +
+    "remove filter something anything things stuff one two make " +
+    "mujhe muje mere meri mera mein main hum humko hai hain hu hoon ho ko ka ki ke se bhi aur ya koi kuch kya bahut thoda sab yeh ye woh wo toh bhai yaar"
+  ).split(" "),
+);
+const AND = new Set([",", "and", "or", "aur", "ya"]);
+/** Taken out of a sentence first, with the food they name. */
+const NOT_ALLERGIC = [
+  /\b(not|never|no longer)( (?!im\b|i\b|am\b)\w+)? (allergic|intolerant)( to( (?!allerg|intoleran)\w+)+)?/g,
+  /\b(\w+ (se |ki |ka )?)?(allerg|intoleran)\w* nahin?\b/g,
+  /\b(no( \w+)?|(dont|do not) have( an?| any)?( \w+){0,2}) (allerg(y|ies)|intolerances?)\b/g,
+];
+/** Each stands right before the food to leave out: "no peanuts", "don't add egg", "bina anda ke". */
+const LEAVE_OUT = /\b(no|without|avoid|avoiding|exclude|excluding|bina|(dont|do not|cant|cannot) (eat|have|add|put|include|take|tolerate|digest|want))( any| added)?$/;
+/** And these right after it: "egg free", "peanut mat dalna", "ande ke bina". */
+const LEFT_OUT = /^(free|ke bina|(mat|nahin?|na) (da+l\w*|de|dena|do|rakh\w*|bhej\w*|kha+\w*|cha+hi?ye|chalega|lena))\b/;
+
+/** Every allergen that the words may stand for. "Tree nut" is one, but "peanut butter" two. */
+function allergensOfWords(words: string[]) {
+  const whole = toAllergens(words.join(" "));
+  return whole.length > 0 ? whole : words.flatMap((word, at) => [...toAllergens(word), ...toAllergens(words.slice(at, at + 2).join(" "))]);
+}
 
 /**
- * The allergies in a message that speaks of one. "No egg fried rice then?" doesn't, though a search would leave out the egg. If one of
- * several can't be checked, the others still count.
+ * The allergies in a message, and the foods we can check for that it asks to leave out. Asking whether a dish has peanuts isn't one.
+ * An allergy that this misses is still kept if the model passes it on; see `chatAllergies`.
  */
-export function allergensIn(message: string): Allergen[] {
-  const text = message.replace(/\b(not|never) allergic to \w+/gi, " ");
-  if (!mentionsAllergy(text)) return [];
-  const words = plain(text).split(" ");
-  const named = words.flatMap((word, at) => [...toAllergens(word), ...toAllergens(`${word} ${words[at + 1] ?? ""}`)]);
-  return read(text)?.exclude ?? [...new Set(named)].sort();
+export function allergiesIn(message: string): Allergies {
+  const known = new Set<Allergen>();
+  const unknown = new Set<string>();
+  /** Whether the words name an allergen. If not, and it matters, they are something that we can't check. */
+  const add = (words: string[], orUnknown: boolean) => {
+    const keys = allergensOfWords(words);
+    for (const key of keys) known.add(key);
+    if (keys.length === 0 && orUnknown) unknown.add(words.join(" "));
+    return keys.length > 0 || orUnknown;
+  };
+
+  let asked: Allergen[] = [];
+  const sentences = message.normalize("NFKC").toLowerCase().replace(/['’]/g, "").replace(/:/g, " to ").split(/(?<=[.;!?\n])|\b(?:but|lekin|magar)\b/);
+  for (const sentence of sentences) {
+    const words = sentence.replace(/[^\p{L}\p{M}\p{N},]+/gu, " ").replace(/ +/g, " ").trim();
+    const tokens = NOT_ALLERGIC.reduce((text, pattern) => text.replace(pattern, ","), words).match(/[^\s,]+|,/g) ?? [];
+    const isFood = (token: string | undefined) => token !== undefined && token !== "," && !NOT_A_FOOD.has(token) && !/^\d/.test(token);
+    /** Reads "peanuts, soy and dairy" from `at` on, or back from it. After a comma, a food that we don't know may be a dish. */
+    const readList = (at: number, step: 1 | -1, orUnknown: boolean) => {
+      let found = false;
+      for (let afterComma = false; ; ) {
+        const food: string[] = [];
+        for (; food.length < 3 && isFood(tokens[at]); at += step) food.push(tokens[at]!);
+        if (food.length === 0 || !add(step === 1 ? food : food.reverse(), orUnknown && !afterComma)) return found;
+        found = true;
+        if (!AND.has(tokens[at] ?? "")) return found;
+        afterComma = tokens[at] === ",";
+        while (AND.has(tokens[at] ?? "")) at += step;
+      }
+    };
+
+    tokens.forEach((token, at) => {
+      if (/^(allerg|intoleran)/.test(token)) {
+        const next = tokens[at + 1] ?? "";
+        const hinglish = next === "hai" && tokens.slice(at + 2, at + 7).includes("se"); // "allergy hai kiwi se"
+        if ((["to", "of"].includes(next) || hinglish) && readList(at + 2, 1, true)) return;
+        if (["is", "are"].includes(next) && readList(at + 2, 1, false)) return;
+        let before = at - 1;
+        while (["se", "ki", "ka", "bahut", "bhi"].includes(tokens[before] ?? "")) before--;
+        // "Allergic people" isn't about the word before it.
+        if (readList(before, -1, token !== "allergic" || before < at - 1)) return;
+        for (const key of asked) known.add(key); // "Does this have peanuts? I'm allergic."
+        return;
+      }
+
+      // Only an allergen on its own: in "no egg fried rice", the egg is part of a dish.
+      if (LEAVE_OUT.test(tokens.slice(Math.max(0, at - 2), at + 1).join(" ")) && !(token === "no" && sentence.trimEnd().endsWith("?"))) {
+        for (let from = at + (["any", "added"].includes(tokens[at + 1] ?? "") ? 2 : 1); ; from++) {
+          const length = [2, 1].find((count) => tokens.slice(from, from + count).every(isFood) && toAllergens(tokens.slice(from, from + count).join(" ")).length > 0);
+          if (!length || isFood(tokens[from + length])) break;
+          add(tokens.slice(from, from + length), false);
+          from += length;
+          while (AND.has(tokens[from] ?? "") && AND.has(tokens[from + 1] ?? "")) from++;
+          if (!AND.has(tokens[from] ?? "")) break;
+        }
+      }
+      if (LEFT_OUT.test(tokens.slice(at + 1, at + 3).join(" "))) {
+        const two = toAllergens(tokens.slice(Math.max(0, at - 1), at + 1).join(" "));
+        for (const key of two.length > 0 ? two : toAllergens(token)) known.add(key);
+        if (["and", "aur"].includes(tokens[at - 1] ?? "")) for (const key of toAllergens(tokens[at - 2] ?? "")) known.add(key);
+      }
+    });
+    if (sentence.trimEnd().endsWith("?")) asked = tokens.flatMap(toAllergens);
+  }
+  return { known: [...known].sort(), unknown: [...unknown].sort() };
+}
+
+/** A word of the model's for something that we can't check, if the user wrote it. Otherwise it is a guess, and core refuses it. */
+export function saidUncheckable(messages: string[], word: string) {
+  if (toAllergens(word).length > 0 || isMeat(word)) return false; // search can avoid meat by name
+  const written = new Set(messages.flatMap((message) => plain(message).split(" ").map(singular)));
+  return plain(word).split(" ").every((part) => written.has(singular(part)));
+}
+
+/**
+ * Everything the user must avoid according to a whole chat (G-CARRY): what they wrote, and what the model passed to a tool, since it
+ * may understand what code doesn't. Nothing in a chat takes one back (D51).
+ */
+export function chatAllergies(messages: string[], passed: string[]): Allergies {
+  const written = messages.map(allergiesIn);
+  const unknown = written.flatMap((allergies) => allergies.unknown);
+  for (const word of passed) {
+    if (saidUncheckable(messages, word) && !unknown.some((other) => other.includes(singular(plain(word))))) unknown.push(plain(word));
+  }
+  return { known: [...new Set([...written.flatMap(({ known }) => known), ...passed.flatMap(toAllergens)])].sort(), unknown: [...new Set(unknown)].sort() };
 }

@@ -128,7 +128,7 @@ export async function addToCart(ctx: Context, input: unknown): Promise<Cart> {
 }
 
 /** Keeps allergies said in chat on the cart, even an empty one. On its own, so that a refusal that follows can't undo it. */
-export const keepExclusions = ({ db, user, now }: Context, said: Allergen[]) =>
+export const keepExclusions = ({ db, user, now }: Pick<Context, "db" | "user" | "now">, said: Allergen[]) =>
   db.transaction(async (tx) => {
     await tx
       .insert(carts)
@@ -136,6 +136,13 @@ export const keepExclusions = ({ db, user, now }: Context, said: Allergen[]) =>
       .onConflictDoUpdate({ target: carts.user_id, set: { updated_at: now } }); // locks the row
     const { exclusions } = await eaterOf(tx, user, said);
     await tx.update(carts).set({ exclude_allergens: [...exclusions] }).where(eq(carts.user_id, user.id));
+  });
+
+/** For a new chat with Genie. An empty cart may still hold allergies said in an earlier one; a cart with food keeps them (D51). */
+export const forgetExclusions = ({ db, user }: Pick<Context, "db" | "user">) =>
+  db.transaction(async (tx) => {
+    const [cart] = await tx.select().from(carts).where(eq(carts.user_id, user.id)).for("update");
+    if (cart && (await linesOf(tx, user)).length === 0) await tx.delete(carts).where(eq(carts.id, cart.id));
   });
 
 export async function viewCart(ctx: Context, input: unknown): Promise<Cart> {

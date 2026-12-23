@@ -391,6 +391,17 @@ describe("G-CHAT: an allergy said after the last dish was added", () => {
     expect(await ordersOf(user.id)).toEqual([]);
   });
 
+  test("cancels an earlier preview of a safe cart too, and the next one can be ordered", async () => {
+    const user = await shopper();
+    await user.add(DOSA);
+    const before = await user.preview();
+    const after = await user.preview({ exclude_allergens: ["soy"] });
+
+    expect(await user.refusedPlace(before.confirmation_id)).toMatchObject({ code: "CART_CHANGED" });
+    await user.place(after.confirmation_id);
+    expect(await ordersOf(user.id)).toHaveLength(1);
+  });
+
   test("is added to the earlier ones, and doesn't stop a safe cart", async () => {
     const user = await shopper();
     await user.add(DOSA, { exclude_allergens: ["soy"] });
