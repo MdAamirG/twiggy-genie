@@ -42,6 +42,8 @@ type Settings = {
   mayReplaceFor: string | true | undefined;
   /** What Genie's most recent message asked. */
   last: Question | undefined;
+  /** On a retry, whether this turn had changed the cart and not yet shown a preview of it. */
+  unseen: boolean;
   /** On a retry, how many orders this turn had cancelled before it stopped. */
   cancelled: number;
   mayChoose: boolean;
@@ -62,7 +64,7 @@ const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
  * The tools, and what code still has to ask once the model is done. A result is reduced to its structured content, or to our error:
  * MCP repeats the same data as text, which would double what the model reads.
  */
-export async function genieTools({ client, db, user, language, now, message, allergies: { messages, passed }, written, newChat, mayReplaceFor, searched, last, cancelled, mayChoose }: Settings) {
+export async function genieTools({ client, db, user, language, now, message, allergies: { messages, passed }, written, newChat, mayReplaceFor, searched, last, unseen, cancelled, mayChoose }: Settings) {
   const remote = await client.tools();
 
   /** Those in the profile are core's already. */
@@ -150,6 +152,7 @@ export async function genieTools({ client, db, user, language, now, message, all
     }
     cart = output;
     preview = undefined; // of a cart that is no longer the same
+    unseen = output.lines.length > 0;
     return output;
   }
 
@@ -218,6 +221,7 @@ export async function genieTools({ client, db, user, language, now, message, all
     if (name === "offer_dishes") return offer(input as OfferDishes);
     if (name === "ask_user") return ask(input as AskUser);
     if (name === "cancel_order") return cancelOrder(input as { order_id: string });
+    if (name === "preview_order") unseen = false;
     const { query = "" } = input as { query?: string };
     // The model tends to call paneer an allergy instead, which doesn't count, and then the search wouldn't know about it (D90).
     const output = await run(name, name === "search_restaurants" && rulesOutPaneer(message) ? { ...input, query: `${query}, no paneer` } : input);
@@ -234,7 +238,8 @@ export async function genieTools({ client, db, user, language, now, message, all
 
   const tools: ToolSet = Object.fromEntries(
     Object.entries(remote)
-      .filter(([name]) => name !== "place_order") // only code may place an order (D53)
+      // Only code may place an order (D53). The cart is among the facts and in every result of add_to_cart (D92).
+      .filter(([name]) => name !== "place_order" && name !== "view_cart")
       .map(([name, { description, inputSchema }]) => [
         name,
         dynamicTool({ description, inputSchema, execute: (input) => call(name, input as object) }),
@@ -265,6 +270,8 @@ export async function genieTools({ client, db, user, language, now, message, all
     run,
     consentTo,
     isAsking: () => asked !== undefined,
+    /** Whether the cart has changed and code must still show a preview of it, which saves the model a request (D92). */
+    needsPreview: () => unseen,
     /** What code asks now: about the cart or a choice, or else for consent to the preview, if that is still what the cart holds. */
     question: () => asked ?? preview,
   };

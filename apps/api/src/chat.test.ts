@@ -336,11 +336,107 @@ describe("when models fail (issue 30)", () => {
   });
 });
 
+describe("code makes the preview, which saves a request (D92)", () => {
+  const add = (dish_id: string, more = {}): [string, object] => ["add_to_cart", { dish_id, ...more }];
+  const callsOf = (chunks: Awaited<ReturnType<typeof chunksOf>>) => chunks.flatMap((chunk) => (chunk.type === "tool-input-available" ? [chunk.toolName] : []));
+
+  test("a normal order takes three requests: search, add, reply. Then the card, one question, and a yes orders", async () => {
+    const user = await newUser({ budget: 1000 });
+    genie.script.push({ calls: [["search_restaurants", { query: "masala dosa" }]] }, { calls: [add("D0001", { quantity: 2 })] }, { text: "Two dosas, in about 40 minutes." });
+    const { chunks, chat_id, text, question } = await say(user, "two masala dosas");
+    expect(genie.requests).toHaveLength(3);
+    expect(callsOf(chunks)).toEqual(["search_restaurants", "add_to_cart", "preview_order"]);
+    expect(text).toBe("Two dosas, in about 40 minutes.Not ordered yet. Place this order for ₹686?");
+    expect(chunks.filter(({ type }) => type === "data-question")).toHaveLength(1);
+    expect(question).toMatchObject({ kind: "consent", total: 686 });
+    const { outputs } = await say(user, "yes", chat_id);
+    expect(outputs).toMatchObject([{ status: "PLACED", total: 686 }]);
+  });
+
+  test("also after a change to the cart, but not once it is empty, and not when nothing changed", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [add("D0001"), add("D0003")] }, { text: "." });
+    const { chat_id } = await say(user, "a dosa and an upma");
+    genie.script.push({ calls: [add("D0003", { mode: "set", quantity: 0 })] }, { text: "Removed." });
+    expect((await say(user, "no upma", chat_id)).question).toMatchObject({ kind: "consent", total: 343 });
+    genie.script.push({ text: "It's crisp." });
+    expect((await say(user, "what is a dosa?", chat_id)).question).toBeUndefined();
+    genie.script.push({ calls: [add("D0001", { mode: "set", quantity: 0 })] }, { text: "It's empty now." });
+    const emptied = await say(user, "remove it", chat_id);
+    expect(emptied.question).toBeUndefined();
+    expect(emptied.text).toBe("It's empty now.");
+  });
+
+  test("not twice, if the model made one itself", async () => {
+    genie.script.push({ calls: [add("D0001"), ["preview_order", {}]] }, { text: "." });
+    expect(callsOf((await say(await newUser(), "a dosa")).chunks)).toEqual(["add_to_cart", "preview_order"]);
+  });
+
+  test("but again, if the model changed the cart after its own", async () => {
+    genie.script.push({ calls: [add("D0001"), ["preview_order", {}], add("D0001")] }, { text: "." });
+    const { chunks, question } = await say(await newUser(), "a dosa, no, two");
+    expect(callsOf(chunks)).toEqual(["add_to_cart", "preview_order", "add_to_cart", "preview_order"]);
+    expect(question).toMatchObject({ kind: "consent", total: 686 });
+  });
+
+  test("with the chat's allergies and limit", async () => {
+    const user = await newUser({ budget: 1000 });
+    genie.script.push({ calls: [add("D0001")] }, { text: "." });
+    const { outputs, question } = await say(user, "a dosa under 300, I'm allergic to peanuts and kiwi");
+    expect(outputs[1]).toMatchObject({ exclusions: ["peanut"], needs_acknowledgement: true });
+    expect(question).toMatchObject({ kind: "consent", needs_acknowledgement: true });
+  });
+
+  test("a preview that is refused is explained, and nothing is asked", async () => {
+    const user = await newUser();
+    await api.db.update(users).set({ address_text: null });
+    genie.script.push({ calls: [add("D0001")] }, { text: "One dosa." });
+    const { text, question } = await say(user, "a dosa");
+    expect(text).toMatch(/^One dosa\..*address/);
+    expect(question).toBeUndefined();
+  });
+
+  test("not when the models gave up, because the cart may be half full. The retry makes it", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = await newUser();
+    genie.script.push({ calls: [add("D0001")] }, { error: new Error("down") });
+    const { chunks, chat_id } = await say(user, "a dosa and an upma");
+    expect(callsOf(chunks)).toEqual(["add_to_cart"]);
+    expect(chunks.at(-1)).toMatchObject({ type: "error" });
+    const retry = async () => {
+      genie.script.push({ text: "One dosa." });
+      return callsOf(await chunksOf(await api.send("POST", "/api/chat", { ...user, body: { chat_id, message: "a dosa and an upma", retry: true } })));
+    };
+    expect(await retry()).toEqual(["preview_order"]);
+
+    // Also when the cart changed after a preview of the model's own.
+    genie.script.push({ calls: [add("D0001"), ["preview_order", {}], add("D0003")] }, { error: new Error("down") });
+    expect((await say(user, "a dosa and an upma", chat_id)).chunks.at(-1)).toMatchObject({ type: "error" });
+    expect(await retry()).toEqual(["preview_order"]);
+
+    // But not of a cart that this turn has emptied.
+    genie.script.push({ calls: [add("D0001", { mode: "set", quantity: 0 }), add("D0003", { mode: "set", quantity: 0 })] }, { error: new Error("down") });
+    await say(user, "remove everything", chat_id);
+    expect(await retry()).toEqual([]);
+    log.mockRestore();
+  });
+
+  test("the model is told the address, and later that the app has asked", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [add("D0001")] }, { text: "." }, { text: "." });
+    const { chat_id } = await say(user, "a dosa");
+    await say(user, "sounds good", chat_id);
+    expect(instructionsOf(genie.requests[0])).toMatch(/Address: \S+/);
+    expect(instructionsOf(genie.requests[0])).not.toContain("has asked whether to place");
+    expect(instructionsOf(genie.requests[2])).toContain("has asked whether to place");
+  });
+});
+
 describe("G-CONSENT: the model can't place an order", () => {
-  test("place_order is never offered, and the other seven tools and Genie's own are", async () => {
-    genie.script.push({ calls: [["view_cart", {}]] }, { text: "Your cart is empty." });
-    await say(await newUser(), "what's in my cart?");
-    const expected = ["add_to_cart", "ask_user", "cancel_order", "get_menu", "offer_dishes", "preview_order", "search_restaurants", "track_order", "view_cart"];
+  test("place_order is never offered, and nor is view_cart, because Genie is told what the cart holds (D92)", async () => {
+    genie.script.push({ calls: [["get_menu", { restaurant_id: "R001" }]] }, { text: "They have dosas." });
+    await say(await newUser(), "what's on their menu?");
+    const expected = ["add_to_cart", "ask_user", "cancel_order", "get_menu", "offer_dishes", "preview_order", "search_restaurants", "track_order"];
     for (const request of genie.requests) expect(toolsOf(request)).toEqual(expected);
   });
 
@@ -397,7 +493,7 @@ describe("G-CART: only the user can have the cart emptied for another restaurant
   test("emptying it and adding from the same restaurant is an ordinary swap", async () => {
     const user = await withDosa();
     genie.script.push({ calls: [add("D0001", { mode: "set", quantity: 0 }), add("D0002")] }, { text: "Swapped." });
-    expect((await say(user, "swap it")).question).toBeUndefined();
+    expect((await say(user, "swap it")).question).toMatchObject({ kind: "consent" });
     expect(await dishesIn(user)).toEqual(["D0002"]);
   });
 
@@ -458,7 +554,7 @@ describe("G-CART: only the user can have the cart emptied for another restaurant
   test("a user who asks to change restaurant isn't asked again (D54)", async () => {
     const user = await withDosa();
     genie.script.push({ calls: [add("D2114")] }, { text: "Changed." });
-    expect((await say(user, "change restaurant, get me a mysore masala dosa")).question).toBeUndefined();
+    expect((await say(user, "change restaurant, get me a mysore masala dosa")).question).toMatchObject({ kind: "consent" });
     expect(await dishesIn(user)).toEqual(["D2114"]);
 
     genie.script.push({ calls: [add("D0001"), add("D0162")] }); // one change, not two
@@ -517,12 +613,10 @@ describe("every preview says that nothing is ordered yet, and asks", () => {
     expect((await say(await newUser(), "ek masala dosa bhej do")).text).toMatch(/Abhi order nahi hua hai\. ₹343 ka yeh order kar doon\?$/);
   });
 
-  test("not when the preview failed, or the cart changed after it", async () => {
+  test("not when the preview failed", async () => {
     const user = await newUser();
     genie.script.push({ calls: [["preview_order", {}]] }, { text: "Your cart is empty." });
     expect((await say(user, "order it all")).question).toBeUndefined();
-    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0001" }], ["preview_order", {}], ["add_to_cart", { dish_id: "D0001" }]] }, { text: "Two now." });
-    expect((await say(user, "one masala dosa")).question).toBeUndefined();
   });
 
   test("a preview beside a refused dish: the only question is about the cart", async () => {

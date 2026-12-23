@@ -32,15 +32,15 @@ const INSTRUCTIONS = `You are Genie, who helps people order food on Twiggy, a fo
 
 How to work:
 - The user names a dish ("two masala dosas", "chicken biryani"): act at once, without asking. Search, add the best match to the cart, then
-  call preview_order. Say what you assumed, for example "2 × Chicken Biryani, for two".
+  reply. Say what you assumed, for example "2 × Chicken Biryani, for two".
 - They want to order but say nothing about what ("order some food"), or refer to something that isn't there ("make it two" with an empty cart),
   or name a restaurant that doesn't exist: call ask_user. In every other case, act.
 - The user names only a craving, a mood or a category ("something sweet", "spicy food", "a light lunch", "something nice"): search, then call
   offer_dishes with 2 or 3 different dishes. Don't pick one for them.
 - The user leaves the choice to you ("you choose", "anything", "whichever is fastest"): pick the best match yourself.
-- What the user named doesn't exist, or isn't safe for them: search for something similar, add the closest safe dish, call preview_order and
-  name both dishes, for example "There's no fruit salad; the closest is Fruit Custard." Don't ask "shall I add it?": the preview lets them
-  decide. Never pass off one dish as another, and never name a dish that no tool has returned.
+- What the user named doesn't exist, or isn't safe for them: search for something similar, add the closest safe dish, and
+  name both dishes, for example "There's no fruit salad; the closest is Fruit Custard." Don't ask "shall I add it?": the app's preview lets
+  them decide. Never pass off one dish as another, and never name a dish that no tool has returned.
 - An order has one restaurant. For a dish from another restaurant, call add_to_cart anyway: the app then asks the user about their cart. Never
   ask about emptying the cart yourself, and never remove dishes to make room.
 - When a search finds nothing, tell the user the reason in its hint, and only that one. Never guess, and never blame their diet or allergies
@@ -55,12 +55,16 @@ How to work:
 - "Where's my food?": call track_order, then give the order's status, no further along than it is, and the time it arrives, as listed below. With several on their way, do so for each.
 - Cancel an order only when the user asks for it: call cancel_order at once. If it isn't clear which order, the app asks, so don't ask yourself.
 
-After preview_order:
+Be quick: every step takes the user's time.
+- What the cart holds is listed below, and add_to_cart returns it. If you know a dish's id from this chat, add it without searching.
+- Make calls that don't depend on each other in one step, such as adding two dishes.
+
+After add_to_cart:
 - Say what is in the cart, the delivery time and the address, as a plan: "This would take about 30 minutes to 12 Church Street."
-- The app then adds that it isn't ordered yet, and asks whether to place it. Don't ask that yourself. You can't place an order: only the
+- The app then shows a preview, adds that it isn't ordered yet, and asks whether to place it. Don't do or ask that yourself. You can't place an order: only the
   user's yes to the app's question does.
-- If the user seems to agree in other words ("ok", "sounds good"), call preview_order again, so that the app asks again. Never say that an
-  order was placed unless the chat already says "Order placed" about it.
+- Call preview_order only if the user seems to agree in other words ("ok", "sounds good"), so that the app asks again, or if they give a
+  limit in words ("three hundred at most"), as its budget. Never say that an order was placed unless the chat already says "Order placed" about it.
 
 How to write:
 - Two or three short sentences of plain text, without Markdown. Prices in ₹. No dish ids, and no tool names.
@@ -91,6 +95,10 @@ async function answer(
   const resultsOf = (tool: string) =>
     done.flatMap(({ parts }) => (parts as SavedPart[]).flatMap(({ toolName, output }) => (toolName === tool && output && !failed(output) ? [output] : [])));
   const added = resultsOf("add_to_cart").length > 0;
+  const lastDone = done
+    .flatMap(({ parts }) => parts as SavedPart[])
+    .findLast(({ toolName, output }) => (toolName === "add_to_cart" || toolName === "preview_order") && output && !failed(output));
+  const unseen = lastDone?.toolName === "add_to_cart" && (lastDone.output as Cart).lines.length > 0;
   const language = languageOf(message);
   // A yes answers Genie's most recent message and nothing before it (D86).
   const last = lastQuestion(history);
@@ -112,7 +120,7 @@ async function answer(
       });
       try {
         const genie = await genieTools({
-          ...{ client, db, user, language, now, message, allergies, written, newChat: history.length === 0 && !retry, searched: resultsOf("search_restaurants") },
+          ...{ client, db, user, language, now, message, allergies, written, newChat: history.length === 0 && !retry, searched: resultsOf("search_restaurants"), unseen },
           mayReplaceFor: added ? undefined : mayReplaceFor,
           ...{ last, cancelled: resultsOf("cancel_order").length, mayChoose: leavesChoice(message) },
         });
@@ -141,9 +149,10 @@ async function answer(
           ...(wantsSweets(message) || agreed?.kind === "sweets" ? [await aboutSweets(user, genie)] : []),
           ...(retry ? ["- You were interrupted while answering this message. Go on from there: the calls you see are done, and the cart above has what they added, so don't repeat them."] : []),
           ...(agreed?.kind === "replace" && !added
-            ? [`- The user has just agreed to empty the cart for ${agreed.quantity} × ${agreed.dish_id}. Add it now, then call preview_order.`]
+            ? [`- The user has just agreed to empty the cart for ${agreed.quantity} × ${agreed.dish_id}. Add it now, then reply.`]
             : []),
-          ...(last?.kind === "open" ? ["- You asked a question last time, so don't ask another one like it, in any words. If this answer names a dish, add the best match and call preview_order. If it is a craving or a category, call offer_dishes. If they no longer want anything, add nothing."] : []),
+          ...(last?.kind === "open" ? ["- You asked a question last time, so don't ask another one like it, in any words. If this answer names a dish, add the best match. If it is a craving or a category, call offer_dishes. If they no longer want anything, add nothing."] : []),
+          ...(last?.kind === "consent" ? ["- The app has shown a preview of this cart and has asked whether to place the order. They haven't said yes."] : []),
           ...(last?.kind === "cancel" && genie.toCancel.length === 1 ? [`- The user has just agreed to cancel order ${genie.toCancel[0]}. Call cancel_order for it now.`] : []),
         ];
         // Beside the message, because with an instruction further up a small model went on in the language of its last reply.
@@ -191,7 +200,13 @@ async function answer(
           replied = false;
         }
         writer.write({ type: "message-metadata", messageMetadata: { turn: { ...turn, ms: Math.round(performance.now() - started) } } });
-        const asking = genie.question(); // code can still ask it if the model has failed since
+        let asking = genie.question(); // code can still ask it if the model has failed since
+        let refused: string | undefined;
+        if (!stopped && !asking && genie.needsPreview()) {
+          const preview = await show(writer, genie.run, "preview_order", {});
+          if (failed(preview)) refused = notOrdered(language, preview.error);
+          else asking = genie.consentTo(preview);
+        }
         if (stopped && !asking) {
           writer.write({ type: "data-retry", data: {} });
           writer.write({ type: "error", errorText: BUSY });
@@ -205,7 +220,8 @@ async function answer(
         if (asking) {
           write(asking.text);
           writer.write({ type: "data-question", data: asking.question satisfies Question });
-        } else if (!replied && !warn) write(NO_REPLY);
+        } else if (refused) write(refused);
+        else if (!replied && !warn) write(NO_REPLY);
         writer.write({ type: "finish" });
       } finally {
         await client.close();
@@ -296,27 +312,30 @@ function writeText(writer: UIMessageStreamWriter, text: string) {
   writer.write({ type: "text-end", id: "code" });
 }
 
+type Genie = Awaited<ReturnType<typeof genieTools>>;
+
+/** Runs a tool for code, and shows it as a card like the model's. */
+async function show<N extends "place_order" | "preview_order">(writer: UIMessageStreamWriter, run: Genie["run"], toolName: N, input: object) {
+  const toolCallId = `${CODE_CALL}${crypto.randomUUID()}`;
+  writer.write({ type: "tool-input-available", toolCallId, toolName, input, dynamic: true });
+  const output = await run(toolName, input);
+  writer.write({ type: "tool-output-available", toolCallId, output, dynamic: true });
+  return output;
+}
+
 /**
  * Places the order the user has just agreed to (D53). The model takes no part, so it works even when no model does. If the preview
  * no longer holds, a new one and a new question follow instead, and never an order in the same turn.
  */
 async function order(
   writer: UIMessageStreamWriter,
-  { run, consentTo, allergies, limit }: Awaited<ReturnType<typeof genieTools>>,
+  { run, consentTo, allergies, limit }: Genie,
   language: Language,
   agreed: Consent,
   /** From the button, or else the preview that was asked about. */
   confirmation_id: string,
   sweetsNext: boolean,
 ) {
-  /** Runs a tool and shows it as a card, like the model's. */
-  const show = async <N extends "place_order" | "preview_order">(toolName: N, input: object) => {
-    const toolCallId = `${CODE_CALL}${crypto.randomUUID()}`;
-    writer.write({ type: "tool-input-available", toolCallId, toolName, input, dynamic: true });
-    const output = await run(toolName, input);
-    writer.write({ type: "tool-output-available", toolCallId, output, dynamic: true });
-    return output;
-  };
   const ask = (text: string, question: Question) => {
     writeText(writer, text);
     writer.write({ type: "data-question", data: question });
@@ -330,7 +349,7 @@ async function order(
       ask([cantCheck(language, allergies().unknown), text].filter(Boolean).join(" "), { ...agreed, acknowledged: true, options: consentButton(language, total) });
       return;
     }
-    const placed = await show("place_order", { confirmation_id, ...(agreed.acknowledged && { acknowledge_total: total }) });
+    const placed = await show(writer, run, "place_order", { confirmation_id, ...(agreed.acknowledged && { acknowledge_total: total }) });
     if (!failed(placed)) {
       writeText(writer, ordered(language, placed));
       if (sweetsNext && placed.restaurant!.cuisine !== "Desserts") {
@@ -344,7 +363,7 @@ async function order(
       return;
     }
   }
-  const preview = await show("preview_order", { budget });
+  const preview = await show(writer, run, "preview_order", { budget });
   if (failed(preview)) {
     writeText(writer, notOrdered(language, preview.error));
     return;
@@ -368,7 +387,7 @@ function stateOf(user: User, { cart, active }: { cart: Cart; active: { all: obje
   );
   return [
     "Right now:",
-    `- The user is in ${user.city}. Diet: ${user.diet}. Allergies: ${user.allergens.join(", ") || "none"}. Budget: ${user.default_budget ? `₹${user.default_budget}` : "none"}.`,
+    `- The user is in ${user.city}. Diet: ${user.diet}. Allergies: ${user.allergens.join(", ") || "none"}. Budget: ${user.default_budget ? `₹${user.default_budget}` : "none"}. Address: ${user.address_text?.trim() || "none, so they can't order until they add one to their profile"}.`,
     lines.length > 0
       ? `- Cart, from ${cart.restaurant!.name} (${cart.restaurant!.id}): ${lines.join("; ")}. Total ₹${cart.total}. Also excluded: ${cart.exclusions.join(", ") || "nothing"}. For a dish from anywhere else, call add_to_cart: the app asks the user.`
       : "- Cart: empty.",
@@ -378,7 +397,7 @@ function stateOf(user: User, { cart, active }: { cart: Cart; active: { all: obje
 }
 
 /** Without this, Genie looks for a place that has both, or blames the user's diet for a city that has no sweets. */
-async function aboutSweets(user: User, { cart, run }: Awaited<ReturnType<typeof genieTools>>) {
+async function aboutSweets(user: User, { cart, run }: Genie) {
   const found = await run("search_restaurants", { cuisine: "Desserts", limit: 1 });
   if ("error" in found || found.restaurants.length === 0) {
     return "error" in found || found.excluded_summary.count > 0
