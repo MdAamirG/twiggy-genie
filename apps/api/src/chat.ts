@@ -111,6 +111,7 @@ async function answer(
   const passedBudget = [...history.slice(lastOrder + 1), ...done]
     .flatMap(({ parts }) => (parts as SavedPart[]).flatMap(({ toolName, input }) => (toolName === "preview_order" && input?.budget ? [input.budget] : [])))
     .at(-1);
+  const offered = history.flatMap(({ parts }) => (parts as { type: string; data?: { allergens: string[] } }[]).flatMap(({ type, data }) => (type === "data-allergies" ? data!.allergens : [])));
   const reported = chatAllergies(writtenIn(history), passedIn(history)).unknown;
   const started = performance.now();
   const turn = { models: [] as string[], steps: 0, input_tokens: 0, output_tokens: 0 };
@@ -235,6 +236,9 @@ async function answer(
           writer.write({ type: "data-question", data: asking.question satisfies Question });
         } else if (refused) write(refused);
         else if (!replied && !warn) write(NO_REPLY);
+        // Not a question of Genie's: a yes to one could be taken for consent to an order, so only a button answers it (D54, D95).
+        const allergens = genie.allergies().known.filter((key) => !offered.includes(key));
+        if (allergens.length > 0 && !user.is_eval) writer.write({ type: "data-allergies", data: { allergens } });
         writer.write({ type: "finish" });
       } finally {
         await client.close();

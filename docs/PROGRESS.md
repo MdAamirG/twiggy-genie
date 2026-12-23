@@ -34,6 +34,7 @@ live link.
 - [x] A limit said in chat holds for the whole cart, with a second yes above it (issue 25, D91)
 - [x] Genie goes over to the second Gemini model before the first reaches its limit, and 3 per order instead of 4 (D92, D93)
 - [x] Changing the order in a few words: "make it two", "something less spicy" (issue 29, D94)
+- [x] A card offers to save an allergy said in chat to the profile (issue 28, D95)
 - [ ] Agent loop (AI SDK + MCP client on own `/mcp`), ask-vs-act policy, consent gate on `place_order`
 - [ ] Streaming chat UI with tool-call cards + live cart panel (G1)
 - [x] Multi-turn edits: make it two, swap for less spicy, change restaurant

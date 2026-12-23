@@ -4,13 +4,14 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, getToolName, isTextUIPart, isToolUIPart, type UIMessage } from "ai";
 import { useRouter } from "next/navigation";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
+import { AllergyCard } from "@/components/allergy-card";
 import { CartPanel } from "@/components/cart-panel";
 import { PreviewCard } from "@/components/preview-card";
 import { ToolCard } from "@/components/tool-card";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { ApiError, callApi, CHAT_KEY, errorFrom } from "@/lib/api";
+import { ApiError, callApi, CHAT_KEY, errorFrom, forgetChat, type Profile } from "@/lib/api";
 import { type Cart, type Preview, rupees } from "@/lib/cart";
 
 /** What Genie asked, with a button for each answer. A tap sends the button's message, as if it had been typed. */
@@ -21,7 +22,7 @@ type Question = {
   confirmation_id?: string;
   expires_at?: string;
 };
-type Message = UIMessage<{ chat_id: string }, { question: Question; retry: object; reset: object }>;
+type Message = UIMessage<{ chat_id: string }, { question: Question; allergies: { allergens: string[] }; retry: object; reset: object }>;
 
 type Saved = { running: boolean; messages: Message[] };
 
@@ -91,7 +92,7 @@ function Answers({ question, disabled, onAnswer }: { question: Question; disable
   );
 }
 
-export function Conversation() {
+export function Conversation({ profile, onProfile }: { profile: Profile; onProfile: (profile: Profile) => void }) {
   const router = useRouter();
   const end = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
@@ -153,7 +154,7 @@ export function Conversation() {
 
   /** The old chat stays on the server, but this browser forgets it. The cart is kept. */
   function startAfresh() {
-    localStorage.removeItem(CHAT_KEY);
+    forgetChat();
     setMessages([]);
     clearError();
     setFetching(false);
@@ -227,6 +228,7 @@ export function Conversation() {
                       <div key={index}>{answers}</div>
                     );
                   }
+                  if (part.type === "data-allergies") return <AllergyCard key={index} allergens={part.data.allergens} profile={profile} onSaved={onProfile} />;
                   if (isToolUIPart(part)) return <ToolCard key={part.toolCallId} name={getToolName(part)} call={part} running={busy} />;
                   if (!isTextUIPart(part) || !part.text || brokeOff(message.parts, index)) return null;
                   return (

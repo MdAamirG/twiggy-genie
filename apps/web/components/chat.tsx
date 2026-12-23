@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Conversation } from "@/components/conversation";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
-import { ApiError, callApi, CHAT_KEY, type Profile } from "@/lib/api";
+import { ApiError, callApi, forgetChat, type Profile } from "@/lib/api";
 
 /** Only for logged-in users. The API decides who that is, so an expired login also ends up at the login page. */
 export function Chat() {
@@ -27,7 +27,7 @@ export function Chat() {
   async function logOut() {
     try {
       await callApi("POST", "/api/auth/logout");
-      localStorage.removeItem(CHAT_KEY);
+      forgetChat();
       router.replace("/login");
     } catch (thrown) {
       setError(`You are still logged in. ${(thrown as Error).message}`);
@@ -56,7 +56,7 @@ export function Chat() {
       <p className="text-sm text-muted-foreground">
         Diet: {profile.diet}. Allergies: {profile.allergens.join(", ") || "none"}. Delivery to: {profile.address ?? profile.city}.
       </p>
-      <Conversation />
+      <Conversation profile={profile} onProfile={setProfile} />
     </>
   );
 }

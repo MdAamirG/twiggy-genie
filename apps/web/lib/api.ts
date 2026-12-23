@@ -28,7 +28,7 @@ export async function errorFrom(res: Response | undefined) {
 }
 
 /** Calls our API with the login cookie. Any failure is an ApiError whose message can be shown. */
-export async function callApi<T = undefined>(method: "GET" | "POST", path: string, body?: object): Promise<T> {
+export async function callApi<T = undefined>(method: "GET" | "POST" | "PUT", path: string, body?: object): Promise<T> {
   const res = await fetch(path, {
     method,
     headers: { "content-type": "application/json" },
@@ -40,5 +40,11 @@ export async function callApi<T = undefined>(method: "GET" | "POST", path: strin
 
 /** Where this browser keeps the id of its latest chat. By browser, not by account, because visitors share the demo accounts (D88). */
 export const CHAT_KEY = "genie-chat";
+/** The allergies of that chat that the visitor chose not to save. */
+export const NOT_NOW_KEY = "genie-not-now";
+export function forgetChat() {
+  localStorage.removeItem(CHAT_KEY);
+  localStorage.removeItem(NOT_NOW_KEY);
+}
 
 export const logIn = (login: { email: string; password: string }) => callApi<Profile>("POST", "/api/auth/login", login);

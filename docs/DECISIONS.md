@@ -952,3 +952,13 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **A cart left from before** is mentioned at the start of a new chat. Replacing it is still asked by code (G-CART).
 - **Rejected:** a `swap_dish` tool of Genie's own, or changing quantities without the model. Both need more code for what one fact in the prompt does.
 - **Trade-off:** the phrases for "less spicy" are a fixed list. Others still work, but through a search by the model.
+
+### D95 · The card that saves an allergy (details of D54) ✅ 23 Dec
+- **A part of the stream of its own, `data-allergies`,** sent by code after the reply, for allergies that Twiggy can check and that aren't in the
+  profile. It isn't one of Genie's questions, so a typed "yes" never answers it and still means the order that was previewed.
+- **Once per allergy in a chat,** worked out from the saved messages. A new chat may offer it again. After a turn that stopped, the retry offers it.
+- **The browser saves it** with the login session, through `PUT /api/profile`. It reads the profile first, so the other allergies stay. Genie's
+  tools can't change a profile (G-SCOPE).
+- **"Not now" is remembered by the browser** for as long as it keeps the chat. No table for it.
+- **Eval users don't get it.** On a shared demo account a saved allergy stays until the server restarts, which puts the demo profiles back.
+- **The card's buttons are quieter than "Yes, place it",** because both can be on the screen at once.

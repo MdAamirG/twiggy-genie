@@ -472,6 +472,64 @@ describe("G-CONSENT: the model can't place an order", () => {
 });
 
 // D0001 is Mysore Masala Dosa from Chaat Hub 1, D2114 Mysore Masala Dosa from Sweet Corner 85, D0162 Gulab Jamun from Dosa Junction 7.
+describe("a card offers to save an allergy to the profile (issue 28, D95)", () => {
+  const offered = (chunks: Awaited<ReturnType<typeof chunksOf>>) => chunks.flatMap((chunk) => (chunk.type === "data-allergies" ? [(chunk.data as { allergens: string[] }).allergens] : []));
+  let user: { cookie: string };
+  const profile = async () => (await (await api.send("GET", "/api/profile", user)).json()) as { allergens: string[] };
+  beforeEach(async () => {
+    await ensureDemoUsers(api.db, new Date());
+    user = await cookieOf("veg@example.com", "twiggy-veg-demo");
+    await api.send("PUT", "/api/profile", { ...user, body: { allergens: [] } });
+    for (const { dish_id } of (await cartOf(user)).lines) await api.send("POST", "/api/cart/items", { ...user, body: { dish_id, mode: "set", quantity: 0 } });
+  });
+  afterEach(() => ensureDemoUsers(api.db, new Date()));
+
+  test("once for each allergy, also one that only the model understood, but not for one in the profile", async () => {
+    genie.script.push({ text: "Noted." }, { text: "." }, { calls: [["search_restaurants", { query: "dosa", exclude_allergens: ["egg"] }]] }, { text: "." });
+    const { chunks, chat_id } = await say(user, "I'm allergic to nuts");
+    expect(offered(chunks)).toEqual([["peanut", "tree_nut"]]);
+    expect(offered((await say(user, "still allergic to peanuts", chat_id)).chunks)).toEqual([]);
+    expect(offered((await say(user, "omelettes make me sick", chat_id)).chunks)).toEqual([["egg"]]);
+
+    await api.send("PUT", "/api/profile", { ...user, body: { allergens: ["peanut"] } });
+    genie.script.push({ text: "." });
+    expect(offered((await say(user, "a dosa, I'm allergic to peanuts")).chunks)).toEqual([]);
+  });
+
+  test("not to eval users, nor for an allergy that Twiggy can't check", async () => {
+    genie.script.push({ text: "." }, { text: "." });
+    expect(offered((await say(await newUser(), "I'm allergic to peanuts")).chunks)).toEqual([]);
+    expect(offered((await say(user, "I'm allergic to kiwi")).chunks)).toEqual([]);
+  });
+
+  test("a typed yes doesn't answer it: nothing is saved, and it still orders what was previewed", async () => {
+    genie.script.push({ text: "Noted." }, { text: "What would you like?" });
+    const { chat_id } = await say(user, "I'm allergic to peanuts");
+    await say(user, "yes", chat_id);
+    expect((await profile()).allergens).not.toContain("peanut");
+
+    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0001" }]] }, { text: "." });
+    const { chunks, question } = await say(user, "a dosa, and I'm allergic to eggs", chat_id);
+    expect(offered(chunks)).toEqual([["egg"]]);
+    expect(question).toMatchObject({ kind: "consent" });
+    // Saving it in between doesn't make the preview out of date either.
+    await api.send("PUT", "/api/profile", { ...user, body: { allergens: [...(await profile()).allergens, "egg"] } });
+    const { outputs } = await say(user, "yes", chat_id);
+    expect(outputs).toMatchObject([{ status: "PLACED" }]);
+  });
+
+  test("after a turn that stopped, the retry offers it", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    genie.script.push({ error: new Error("down") });
+    const { chunks, chat_id } = await say(user, "I'm allergic to peanuts");
+    expect(offered(chunks)).toEqual([]);
+    genie.script.push({ text: "Noted." });
+    const res = await api.send("POST", "/api/chat", { ...user, body: { chat_id, message: "I'm allergic to peanuts", retry: true } });
+    expect(offered(await chunksOf(res))).toEqual([["peanut"]]);
+    log.mockRestore();
+  });
+});
+
 describe("changing the order in a few words (issue 29, D54)", () => {
   const add = (dish_id: string, more: object = {}): [string, object] => ["add_to_cart", { dish_id, ...more }];
   /** What the model is told, in its own turn. */
