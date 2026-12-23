@@ -20,8 +20,8 @@ export type Cuisine = keyof typeof CUISINE_WORDS;
 export type ParsedQuery = {
   /** Every one of these must be in the dish's name. */
   words: string[];
-  /** Dishes named after these are left out; see `MEAT_NAMES`. */
-  avoid_meats: Meat[];
+  /** Dishes named after these are left out; see `AVOID_BY_NAME`. */
+  avoid_names: Avoided[];
   cuisines: Cuisine[];
   cities: City[];
   exclude: Allergen[];
@@ -37,26 +37,36 @@ export type ParsedQuery = {
   fastest_first?: boolean;
 };
 
-/** The dishes that "no chicken" and "no mutton" rule out, by name: the dataset doesn't say which meat a dish has. */
-export const MEAT_NAMES = {
+/**
+ * The dishes that "no chicken", "no mutton" and "no paneer" rule out, by name: the dataset doesn't say which meat a dish has, and
+ * "no paneer" is about taste, so other dairy stays (D90).
+ */
+export const AVOID_BY_NAME = {
   chicken: /\bchicken\b/i,
   mutton: /\b(mutton|lamb|goat|rogan josh)\b/i,
+  paneer: /\b(paneer|cheese)\b/i,
 };
-type Meat = keyof typeof MEAT_NAMES;
+type Avoided = keyof typeof AVOID_BY_NAME;
 
 /** "Meat" rules out every non-veg dish. Fish is an allergen key (G-FISH). */
-const MEAT_WORDS: Record<Meat | "meat", string[]> = {
+const AVOID_WORDS: Record<Avoided | "meat", string[]> = {
   chicken: ["chicken"],
   mutton: ["mutton", "lamb", "goat"],
+  paneer: ["paneer", "cheese"],
   meat: ["meat", "nonveg"],
 };
-/** Search can avoid these by name, though they aren't allergens. */
-export const isMeat = (text: string) => keysFor(MEAT_WORDS, text).length > 0;
-type Avoidable = Allergen | keyof typeof MEAT_WORDS;
-const toAvoidable = (text: string): Avoidable[] => [
-  ...toAllergens(text),
-  ...keysFor(MEAT_WORDS, text),
-];
+/** What search can leave out by name, unless the user is allergic to it. */
+export const namesToAvoid = (text: string) => keysFor(AVOID_WORDS, text);
+type Avoidable = Allergen | keyof typeof AVOID_WORDS;
+const toAvoidable = (text: string): Avoidable[] => {
+  const names = namesToAvoid(text);
+  return names.length > 0 ? names : toAllergens(text);
+};
+/** After "can't": "can't eat paneer" may be an intolerance, so it rules out the allergen. */
+const toAllergensFirst = (text: string): Avoidable[] => {
+  const allergens = toAllergens(text);
+  return allergens.length > 0 ? allergens : namesToAvoid(text);
+};
 
 const NEGATORS = new Set(
   "no not non nothing never without avoid avoiding exclude excluding except minus dont cant cannot hate dislike".split(" "),
@@ -81,7 +91,7 @@ const STOPWORDS = new Set(
 const isAllergyWord = (token: string | undefined) => /^(allerg|intoleran)/.test(token ?? "");
 
 export function parseQuery(query: string): ParsedQuery {
-  const parsed: ParsedQuery = { words: [], avoid_meats: [], cuisines: [], cities: [], exclude: [], warnings: [] };
+  const parsed: ParsedQuery = { words: [], avoid_names: [], cuisines: [], cities: [], exclude: [], warnings: [] };
   let text = query.normalize("NFKC").toLowerCase().replace(/['’]/g, "").replace(/[-_]+/g, " ");
   text = text.replace(/\b(any|every)thing but\b/g, "no").replace(/\bnothing but\b/g, " ");
   text = text.replace(/\b(egg|meat)less\b/g, "$1 free");
@@ -138,10 +148,12 @@ export function parseQuery(query: string): ParsedQuery {
   const avoid = (items: Avoidable[]) => {
     for (const item of items) {
       if (item === "meat") parsed.no_nonveg = true;
-      else if (item === "chicken" || item === "mutton") parsed.avoid_meats.push(item);
+      else if (item === "chicken" || item === "mutton" || item === "paneer") parsed.avoid_names.push(item);
       else parsed.exclude.push(item);
     }
   };
+  /** "I'm allergic", without saying to what. Then "no paneer" is about dairy after all. */
+  let allergicToIt = false;
   const endsAllergy = (at: number) => isAllergyWord(tokens[at]) && tokens[at + 1] !== "to";
 
   let i = 0;
@@ -176,7 +188,8 @@ export function parseQuery(query: string): ParsedQuery {
       do {
         i++;
         while (STOPWORDS.has(tokens[i] ?? "")) i++;
-        const negated = listAt<Avoidable>(i, isAllergyWord(token) ? toAllergens : toAvoidable);
+        const lookup = isAllergyWord(token) ? toAllergens : /^(cant|cannot)$/.test(token) ? toAllergensFirst : toAvoidable;
+        const negated = listAt<Avoidable>(i, lookup);
         if (negated.found.length > 0) {
           avoid(negated.found);
           i = negated.end;
@@ -184,7 +197,7 @@ export function parseQuery(query: string): ParsedQuery {
           if (isAllergyWord(token)) throw unknownAllergen(tokens[i]!);
           parsed.warnings.push(`Can't filter out "${tokens[i]}".`);
           i++;
-        }
+        } else if (isAllergyWord(token)) allergicToIt = true;
       } while (tokens[i] === "or" || tokens[i] === "nor");
       continue;
     }
@@ -213,7 +226,8 @@ export function parseQuery(query: string): ParsedQuery {
     i++;
   }
 
+  if (allergicToIt && parsed.avoid_names.includes("paneer")) parsed.exclude.push("dairy");
   parsed.exclude = [...new Set(parsed.exclude)].sort();
-  parsed.avoid_meats = [...new Set(parsed.avoid_meats)];
+  parsed.avoid_names = [...new Set(parsed.avoid_names)];
   return parsed;
 }

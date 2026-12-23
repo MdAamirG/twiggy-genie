@@ -1132,6 +1132,28 @@ describe("G-CARRY: an allergy said in the chat counts for all of it, whatever th
     expect(codeOf((await say(await newUser(), "a dosa, I'm allergic to peanuts")).outputs[2])).toBe("ALLERGEN_BLOCKED");
   });
 
+  test.each(["dairy", "paneer"])("\"no paneer\" is about taste: search leaves it out by name, though the model calls it %j, and other dairy stays (D90)", async (word) => {
+    const user = await newUser({ city: "Delhi" });
+    genie.script.push({ calls: [["search_restaurants", { cuisine: "North Indian", limit: 10, exclude_allergens: [word] }]] }, { text: "." });
+    const { chat_id, outputs } = await say(user, "something North Indian, no paneer");
+    const found = (outputs[0] as { restaurants: { dishes: { id: string; name: string }[] }[] }).restaurants.flatMap(({ dishes }) => dishes);
+    const makhani = found.find(({ name }) => name.startsWith("Dal Makhani"));
+    expect(makhani).toBeDefined();
+    expect(found.filter(({ name }) => name.includes("Paneer"))).toEqual([]);
+
+    genie.script.push({ calls: [add(makhani!.id, { exclude_allergens: [word] })] }, { text: "." });
+    expect((await say(user, "the dal makhani", chat_id)).outputs[0]).toMatchObject({ lines: [{ dish_id: makhani!.id }], exclusions: [] });
+  });
+
+  test("but it is the allergen once the user says they are allergic, also in a later message", async () => {
+    const user = await newUser({ city: "Delhi" });
+    const search: [string, object] = ["search_restaurants", { query: "dal makhani", exclude_allergens: ["paneer"] }];
+    genie.script.push({ calls: [search] }, { text: "." });
+    const { chat_id } = await say(user, "no paneer");
+    genie.script.push({ calls: [search] }, { text: "." });
+    expect((await say(user, "I'm allergic", chat_id)).outputs[0]).toMatchObject({ restaurants: [], excluded_summary: { reasons: [{ reason: "Contains dairy." }] } });
+  });
+
   test("a question about peanuts isn't an allergy", async () => {
     const user = await newUser();
     genie.script.push({ calls: [add("D0010")] }, { text: "." });

@@ -174,7 +174,6 @@ describe("allergies in a message (D54, D89)", () => {
     ["bhai doodh ki allergy hai, kuch meetha dikhao", ["dairy"], []],
     // Or as something to leave out
     ["no peanuts please", ["peanut"], []],
-    ["a pizza without cheese", ["dairy"], []],
     ["can I get a dosa without dairy?", ["dairy"], []],
     ["no nuts or dairy", ["dairy", "peanut", "tree_nut"], []],
     ["a vegetarian dinner without dairy under 350", ["dairy"], []],
@@ -191,7 +190,16 @@ describe("allergies in a message (D54, D89)", () => {
     ["bina anda ke fried rice", ["egg"], []],
     ["peanut mat dalna", ["peanut"], []],
     ["main egg nahi khata", ["egg"], []],
-    ["paneer nahi chahiye", ["dairy"], []],
+    // Paneer and cheese are all of dairy only if it is more than taste (D90)
+    ["paneer allergy", ["dairy"], []],
+    ["no paneer please, I'm allergic", ["dairy"], []],
+    ["I'm allergic, no paneer please", ["dairy"], []],
+    ["no cheese, it makes me sick", ["dairy"], []],
+    ["I'm vegan, no paneer", ["dairy"], []],
+    ["I can't eat paneer", ["dairy"], []],
+    ["main paneer nahi kha sakta", ["dairy"], []],
+    ["paneer aur doodh mat dalna", ["dairy"], []],
+    ["I'm allergic to peanuts, no paneer please", ["peanut"], []],
   ])("%j", (message, known, unknown) => expect(allergiesIn(message)).toEqual({ known, unknown }));
 
   // Each would otherwise block a dish, or bring a warning, for the rest of the chat.
@@ -202,6 +210,7 @@ describe("allergies in a message (D54, D89)", () => {
     ...["does this have peanuts?", "isme peanut hai kya?", "paneer nahi hai kya", "egg fried rice mat bhejna", "one egg biryani and a fish curry"],
     ...["I am not lactose intolerant", "does the restaurant allow allergic people", "paneer tikka please. I have an allergy"],
     ...["I'm not allergic to peanuts", "I have no allergies", "I don't have any allergies", "no nut allergy", "koi allergy nahi hai", "mujhe peanut se allergy nahi hai"],
+    ...["no paneer", "a pizza without cheese", "paneer nahi chahiye", "I don't eat paneer", "cheese-free please", "bina paneer ke", "I have no allergies, just no paneer"],
     ...["do you check allergies?", "any food allergy info?", "I have a severe allergy", "what about my allergies", "without onions", "one dosa", ""],
   ])("%j names none", (message) => expect(allergiesIn(message)).toEqual({ known: [], unknown: [] }));
 });
@@ -212,6 +221,18 @@ describe("the allergies of a chat (G-CARRY)", () => {
   });
   test("a word of the model's that can't be checked counts only if the user said it, and isn't a kind of meat, which search can avoid", () => {
     expect(chatAllergies(["kiwis make me ill, no chicken"], ["kiwi", "moonlight", "chicken"])).toEqual({ known: [], unknown: ["kiwi"] });
+  });
+  test.each([["dairy"], ["paneer"], ["cheese"]])("the model's %j for \"no paneer\" doesn't count, because that is about taste", (word) => {
+    expect(chatAllergies(["butter chicken, no paneer"], [word]).known).toEqual([]);
+    expect(chatAllergies(["soy allergy", "no paneer"], [word]).known).toEqual(["soy"]);
+  });
+  test.each([
+    ["no paneer", "I'm allergic"],
+    ["no paneer", "it upsets my stomach"],
+    ["no paneer", "curd is bad for me too"],
+    ["paneer makes me ill"],
+  ])("but it does in %j", (...messages) => {
+    expect(chatAllergies(messages, ["dairy"]).known).toEqual(["dairy"]);
   });
   test("a later message takes nothing back", () => {
     expect(chatAllergies(["soy allergy", "actually soy is fine, I'm not allergic to soy"], []).known).toEqual(["soy"]);

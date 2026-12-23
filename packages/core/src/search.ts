@@ -6,7 +6,7 @@ import { eaterOf } from "./eater.ts";
 import { parse, unknownValue } from "./errors.ts";
 import { etaMin } from "./eta.ts";
 import { isOrderable, isWithinHours } from "./hours.ts";
-import { CUISINE_WORDS, MEAT_NAMES, parseQuery } from "./query.ts";
+import { AVOID_BY_NAME, CUISINE_WORDS, parseQuery } from "./query.ts";
 import { publicRestaurant, restaurantOutput } from "./restaurant.ts";
 import { keysFor, singular } from "./words.ts";
 
@@ -110,7 +110,7 @@ export async function searchRestaurants(ctx: Context, input: unknown): Promise<z
   const filters: Filter[] = [
     { keep: ({ dish }) => !veg_type || dish.veg_type === veg_type },
     { keep: ({ dish }) => !asked.no_nonveg || dish.veg_type !== "nonveg" },
-    { keep: ({ dish }) => !asked.avoid_meats.some((meat) => MEAT_NAMES[meat].test(dish.name)) },
+    { keep: ({ dish }) => !asked.avoid_names.some((name) => AVOID_BY_NAME[name].test(dish.name)) },
     { keep: ({ dish }) => !asked.jain_only || dish.jain_friendly },
     { keep: ({ restaurant }) => !named || restaurant.id === named.id, relax: `the restaurant ${named?.name}` },
     { keep: ({ restaurant }) => !cuisine || restaurant.cuisine === cuisine, relax: `the cuisine ${cuisine}` },

@@ -1,7 +1,7 @@
 // What code reads in a user's message to Genie. Every list is fixed: a phrase it misses costs one more question, and one it
 // wrongly accepts would order food or empty a cart without the user's agreement.
 import { type Allergen, toAllergens } from "./dietary.ts";
-import { isMeat, parseQuery } from "./query.ts";
+import { namesToAvoid, parseQuery } from "./query.ts";
 import { singular } from "./words.ts";
 
 /** Lower case, without punctuation, skin tones and double spaces. "don't" becomes "dont". */
@@ -148,6 +148,9 @@ const ASKS_FOR_IT = /\b(sure|ensure|please|pls|plz|should|must)\b/;
 /** And these right after it: "egg free", "peanut mat dalna", "ande ke bina". */
 const LEFT_OUT = /^(free|ke bina|(mat|nahin?|na) (da+l\w*|de|dena|do|rakh\w*|bhej\w*|kha+\w*|cha+hi?ye|chalega|lena))\b/;
 
+/** With one of these, "no paneer" is about more than taste, so it rules out all dairy (D90). Allergy words are read on their own. */
+const NOT_ABOUT_TASTE = /\b(sick|ill|upsets?|stomach|digest\w*|tolerate|react\w*|rash|vomit\w*|vegan|doctor|bimaa?r|ulti|tabiyat|pet (dard|kharab))\b/i;
+
 /** Every allergen that the words may stand for. "Tree nut" is one, but "peanut butter" two. */
 function allergensOfWords(words: string[]) {
   const whole = toAllergens(words.join(" "));
@@ -159,6 +162,20 @@ function allergensOfWords(words: string[]) {
  * An allergy that this misses is still kept if the model passes it on; see `chatAllergies`.
  */
 export function allergiesIn(message: string): Allergies {
+  const { known, unknown } = readMessage(message);
+  return { known, unknown };
+}
+
+/** Whether the message rules out paneer or cheese by taste, which a search does by name (D90). */
+export const rulesOutPaneer = (message: string) => {
+  const { noPaneer, known } = readMessage(message);
+  return noPaneer && !known.includes("dairy");
+};
+
+function readMessage(message: string) {
+  let noPaneer = false;
+  /** "I'm allergic", without saying to what, or "it makes me sick". */
+  let notAboutTaste = NOT_ABOUT_TASTE.test(message);
   const known = new Set<Allergen>();
   const unknown = new Set<string>();
   /** Whether the words name an allergen. If not, and it matters, they are something that we can't check. */
@@ -167,6 +184,10 @@ export function allergiesIn(message: string): Allergies {
     for (const key of keys) known.add(key);
     if (keys.length === 0 && orUnknown) unknown.add(words.join(" "));
     return keys.length > 0 || orUnknown;
+  };
+  const leaveOut = (words: string[], cant: boolean) => {
+    if (!cant && namesToAvoid(words.join(" ")).includes("paneer")) noPaneer = true;
+    else for (const key of toAllergens(words.join(" "))) known.add(key);
   };
 
   let asked: Allergen[] = [];
@@ -199,6 +220,7 @@ export function allergiesIn(message: string): Allergies {
         while (["se", "ki", "ka", "bahut", "bhi"].includes(tokens[before] ?? "")) before--;
         // "Allergic people" isn't about the word before it.
         if (readList(before, -1, token !== "allergic" || before < at - 1)) return;
+        notAboutTaste = true;
         for (const key of asked) known.add(key); // "Does this have peanuts? I'm allergic."
         return;
       }
@@ -206,43 +228,51 @@ export function allergiesIn(message: string): Allergies {
       // Only an allergen on its own: in "no egg fried rice", the egg is part of a dish.
       const upToHere = tokens.slice(Math.max(0, at - 4), at + 1).join(" ");
       const aboutMenu = (token === "no" && sentence.trimEnd().endsWith("?")) || (ABOUT_MENU.test(upToHere) && !ASKS_FOR_IT.test(words));
-      if (LEAVE_OUT.test(upToHere) && !aboutMenu) {
+      const leavesOut = LEAVE_OUT.exec(upToHere)?.[0];
+      if (leavesOut && !aboutMenu) {
         for (let from = at + (["any", "added"].includes(tokens[at + 1] ?? "") ? 2 : 1); ; from++) {
           const length = [2, 1].find((count) => tokens.slice(from, from + count).every(isFood) && toAllergens(tokens.slice(from, from + count).join(" ")).length > 0);
           if (!length || isFood(tokens[from + length])) break;
-          add(tokens.slice(from, from + length), false);
+          leaveOut(tokens.slice(from, from + length), /^(cant|cannot)\b/.test(leavesOut));
           from += length;
           while (AND.has(tokens[from] ?? "") && AND.has(tokens[from + 1] ?? "")) from++;
           if (!AND.has(tokens[from] ?? "")) break;
         }
       }
       if (LEFT_OUT.test(tokens.slice(at + 1, at + 3).join(" "))) {
-        const two = toAllergens(tokens.slice(Math.max(0, at - 1), at + 1).join(" "));
-        for (const key of two.length > 0 ? two : toAllergens(token)) known.add(key);
-        if (["and", "aur"].includes(tokens[at - 1] ?? "")) for (const key of toAllergens(tokens[at - 2] ?? "")) known.add(key);
+        const cant = /\bsak\w+/.test(tokens.slice(at + 2, at + 5).join(" ")); // "nahi kha sakta"
+        const two = tokens.slice(Math.max(0, at - 1), at + 1);
+        leaveOut(toAllergens(two.join(" ")).length > 0 ? two : [token], cant);
+        if (["and", "aur"].includes(tokens[at - 1] ?? "")) leaveOut(tokens.slice(Math.max(0, at - 2), at - 1), cant);
       }
     });
     if (sentence.trimEnd().endsWith("?")) asked = tokens.flatMap(toAllergens);
   }
-  return { known: [...known].sort(), unknown: [...unknown].sort() };
+  if (noPaneer && notAboutTaste) known.add("dairy");
+  return { known: [...known].sort(), unknown: [...unknown].sort(), noPaneer, notAboutTaste };
 }
 
 /** A word of the model's for something that we can't check, if the user wrote it. Otherwise it is a guess, and core refuses it. */
 export function saidUncheckable(messages: string[], word: string) {
-  if (toAllergens(word).length > 0 || isMeat(word)) return false; // search can avoid meat by name
+  if (toAllergens(word).length > 0 || namesToAvoid(word).length > 0) return false;
   const written = new Set(messages.flatMap((message) => plain(message).split(" ").map(singular)));
   return plain(word).split(" ").every((part) => written.has(singular(part)));
 }
 
 /**
  * Everything the user must avoid according to a whole chat (G-CARRY): what they wrote, and what the model passed to a tool, since it
- * may understand what code doesn't. Nothing in a chat takes one back (D51).
+ * may understand what code doesn't. Nothing in a chat takes one back (D51). But when the user only said "no paneer", dairy is the
+ * model's exaggeration (D90).
  */
 export function chatAllergies(messages: string[], passed: string[]): Allergies {
-  const written = messages.map(allergiesIn);
+  const written = messages.map(readMessage);
+  // "Butter chicken, no paneer" names butter as part of a dish.
+  const otherDairy = messages.some((message) => plain(message).split(" ").some((word) => toAllergens(word).includes("dairy") && !/^(paneer|cheese|butter)$/.test(word)));
+  const onlyTaste = written.some(({ noPaneer }) => noPaneer) && !written.some(({ notAboutTaste }) => notAboutTaste) && !otherDairy;
+  const understood = passed.flatMap(toAllergens).filter((key) => !(onlyTaste && key === "dairy"));
   const unknown = written.flatMap((allergies) => allergies.unknown);
   for (const word of passed) {
     if (saidUncheckable(messages, word) && !unknown.some((other) => other.includes(singular(plain(word))))) unknown.push(plain(word));
   }
-  return { known: [...new Set([...written.flatMap(({ known }) => known), ...passed.flatMap(toAllergens)])].sort(), unknown: [...new Set(unknown)].sort() };
+  return { known: [...new Set([...written.flatMap(({ known }) => known), ...understood])].sort(), unknown: [...new Set(unknown)].sort() };
 }

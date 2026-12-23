@@ -14,7 +14,7 @@ const MAX_QUANTITY = 20;
 export const exclude_allergens = z
   .array(z.string())
   .default([])
-  .describe("Every allergy or ingredient to avoid the user has mentioned, in their words. Applies to the whole cart");
+  .describe("Every allergy the user has mentioned, and every allergen to avoid (\"no nuts\", \"no dairy\"), in their words. Applies to the whole cart. \"No paneer\" or \"no chicken\" is a matter of taste: put it in the search query instead");
 
 export const addToCartInput = z.object({
   dish_id: idText().describe("Dish id, for example D0001"),

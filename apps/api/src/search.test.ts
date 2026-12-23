@@ -136,6 +136,8 @@ describe("filters", () => {
   test.each([
     ["no fish", "Seafood", /fish/i],
     ["no chicken", "Biryani", /chicken/i],
+    ["no paneer", "North Indian", /paneer/i],
+    ["without cheese", "North Indian", /paneer/i],
     ["no mutton", "Biryani", /mutton/i],
     ["no mutton", "North Indian", /mutton|rogan josh/i],
     ["no lamb", "North Indian", /mutton|rogan josh/i],

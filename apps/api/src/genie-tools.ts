@@ -1,7 +1,7 @@
 // What Genie's model may do: our MCP tools, minus placing orders, plus offering a choice. The checks here are about consent. Safety
 // and prices are core's, behind /mcp.
 import type { createMCPClient } from "@ai-sdk/mcp";
-import { type AskUser, askUserInput, type Cart, chatAllergies, forgetExclusions, keepExclusions, type Language, type OfferDishes, offerDishesInput, ordersToCancel, restaurantOf, saidUncheckable, toAllergens, type User } from "@twiggy/core";
+import { type AskUser, askUserInput, type Cart, chatAllergies, forgetExclusions, keepExclusions, type Language, type OfferDishes, offerDishesInput, ordersToCancel, restaurantOf, rulesOutPaneer, saidUncheckable, toAllergens, type User } from "@twiggy/core";
 import type { Db } from "@twiggy/db";
 import { dynamicTool, type ToolSet } from "ai";
 import { type ActiveOrder, askForConsent, askToCancel, askToReplace, cantCheck, type Clash, type Consent, consentButton, type Placed, type Previewed, type Question, rupees } from "./question.ts";
@@ -213,12 +213,13 @@ export async function genieTools({ client, db, user, language, now, message, all
     if (name === "offer_dishes") return offer(input as OfferDishes);
     if (name === "ask_user") return ask(input as AskUser);
     if (name === "cancel_order") return cancelOrder(input as { order_id: string });
-    const output = await run(name, input);
+    const { query = "" } = input as { query?: string };
+    // The model tends to call paneer an allergy instead, which doesn't count, and then the search wouldn't know about it (D90).
+    const output = await run(name, name === "search_restaurants" && rulesOutPaneer(message) ? { ...input, query: `${query}, no paneer` } : input);
     if (failed(output)) return output;
     if (name === "preview_order") preview = consentTo(output as Preview, (input as { budget?: number }).budget);
     if (name === "search_restaurants") {
       const { restaurants, excluded_summary } = output as Outputs["search_restaurants"];
-      const { query = "" } = input as { query?: string };
       // Only in the user's own words, or a guess of the model's would be called missing.
       if (query && restaurants.length === 0 && excluded_summary.count === 0 && message.toLowerCase().includes(query.toLowerCase())) missing = query;
       remember(output as Outputs["search_restaurants"]);
