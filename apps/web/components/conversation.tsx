@@ -15,7 +15,8 @@ import { type Cart, type Preview, rupees } from "@/lib/cart";
 
 /** What Genie asked, with a button for each answer. A tap sends the button's message, as if it had been typed. */
 type Question = {
-  options: { label: string; detail?: string; message: string }[];
+  /** Missing while an older API is still live, in the minute after a release. */
+  options?: { label: string; detail?: string; message: string }[];
   /** Only for a question that places an order. */
   confirmation_id?: string;
   expires_at?: string;
@@ -55,7 +56,7 @@ const previewOf = (message: Message, { confirmation_id }: Question) =>
 
 /** The answers to a question as buttons. They switch off when the preview they would order has expired. */
 function Answers({ question, disabled, onAnswer }: { question: Question; disabled: boolean; onAnswer: (message: string) => void }) {
-  const { expires_at, options } = question;
+  const { expires_at, options = [] } = question;
   const [expired, setExpired] = useState(false);
   useEffect(() => {
     if (!expires_at) return;
