@@ -1,5 +1,5 @@
 import { ensureDemoUsers, userForToken } from "@twiggy/core";
-import { carts, eq, messages, orders, users } from "@twiggy/db";
+import { carts, dishes, eq, messages, orders, users } from "@twiggy/db";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterAll, afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
 import { withFallback } from "./models.ts";
@@ -472,6 +472,112 @@ describe("G-CONSENT: the model can't place an order", () => {
 });
 
 // D0001 is Mysore Masala Dosa from Chaat Hub 1, D2114 Mysore Masala Dosa from Sweet Corner 85, D0162 Gulab Jamun from Dosa Junction 7.
+describe("changing the order in a few words (issue 29, D54)", () => {
+  const add = (dish_id: string, more: object = {}): [string, object] => ["add_to_cart", { dish_id, ...more }];
+  /** What the model is told, in its own turn. */
+  const told = () => instructionsOf(genie.requests.at(-1));
+
+  test("the dish in focus is the one last added in this chat that is still in the cart", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [add("D0001"), add("D0003")] }, { text: "." }, { text: "." });
+    const { chat_id } = await say(user, "a dosa and an upma");
+    await say(user, "make it two", chat_id);
+    expect(told()).toMatch(/in focus: 1 × Rava Upma.*\(D0003\)/);
+
+    genie.script.push({ calls: [add("D0001", { mode: "set", quantity: 2 })] }, { text: "." }, { text: "." });
+    await say(user, "two dosas", chat_id);
+    await say(user, "make it three", chat_id);
+    expect(told()).toMatch(/in focus: 2 × Mysore Masala Dosa.*\(D0001\)/);
+
+    genie.script.push({ calls: [add("D0001", { mode: "set", quantity: 0 })] }, { text: "." }, { text: "." });
+    await say(user, "no dosa", chat_id);
+    await say(user, "make it two", chat_id);
+    expect(told()).toMatch(/in focus: 1 × Rava Upma/);
+  });
+
+  test("otherwise it is the only dish in the cart, and with several Genie must ask", async () => {
+    const user = await newUser();
+    await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001" } });
+    genie.script.push({ text: "." }, { text: "." });
+    const { chat_id } = await say(user, "make it two");
+    expect(told()).toMatch(/in focus: 1 × Mysore Masala Dosa/);
+    await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0003" } });
+    await say(user, "make it two", chat_id);
+    expect(told()).toMatch(/in focus: none.*ask/i);
+  });
+
+  test("something less spicy: the closest safe dishes there with a lower level, and the same quantity", async () => {
+    const user = await newUser({ diet: "veg" });
+    genie.script.push({ calls: [add("D0001", { quantity: 2 })] }, { text: "." }, { text: "." });
+    const { chat_id } = await say(user, "two dosas");
+    await say(user, "something less spicy", chat_id);
+    const line = told().split("\n").find((fact) => fact.startsWith("- Milder"))!;
+    expect(line).toContain("quantity 2");
+    expect(line).toMatch(/: Masala Dosa.*?\(D\d{4}\), spice 1/); // the most alike comes first
+    const offered = line.split("first: ")[1]!;
+    expect(offered).not.toMatch(/Chettinad Chicken|Mysore/); // not vegetarian, or as spicy
+    expect(offered.match(/\(D\d{4}\)/g)!.length).toBe(3);
+  });
+
+  test("a milder dish that isn't safe for the user is never listed, also for an allergy said in the chat", async () => {
+    const listed = async (message: string) => {
+      const user = await newUser();
+      genie.script.push({ calls: [add("D0006")] }, { text: "." }, { text: "." });
+      const { chat_id } = await say(user, message);
+      await say(user, "less spicy", chat_id);
+      return told().split("\n").find((fact) => fact.startsWith("- Milder"));
+    };
+    expect(await listed("a medu vada")).toContain("Lemon Rice"); // which has peanuts
+    expect(await listed("a medu vada, I'm allergic to peanuts")).not.toContain("Lemon Rice");
+  });
+
+  test("nothing milder there: Genie is told to say so and to offer other dishes", async () => {
+    const user = await newUser();
+    const [mild] = await api.db.select().from(dishes).where(eq(dishes.spice_level, 0)).limit(1);
+    genie.script.push({ calls: [add(mild!.id)] }, { text: "." }, { text: "." });
+    const { chat_id } = await say(user, "that one");
+    await say(user, "less spicy please", chat_id);
+    expect(told()).toMatch(/- Milder: nothing .*offer_dishes/);
+  });
+
+  test("other messages cost no look at the menu, and nor does an empty cart", async () => {
+    const user = await newUser();
+    genie.script.push({ text: "." }, { calls: [add("D0001")] }, { text: "." }, { text: "." });
+    const { chat_id } = await say(user, "something less spicy");
+    expect(told()).not.toContain("- Milder");
+    await say(user, "a dosa", chat_id);
+    await say(user, "is it spicy?", chat_id);
+    expect(told()).not.toContain("- Milder");
+  });
+
+  test.each([["add first", ["D0003", "D0001"]], ["remove first", ["D0001", "D0003"]]])("a swap keeps what the cart excludes, whichever call comes first: %s", async (_name, order) => {
+    const user = await newUser();
+    await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001", exclude_allergens: ["peanut"] } });
+    genie.script.push({ calls: order.map((id) => add(id, { mode: "set", quantity: id === "D0001" ? 0 : 1 })) }, { text: "." });
+    const { question } = await say(user, "swap the dosa for an upma");
+    expect(await cartOf(user)).toMatchObject({ lines: [{ dish_id: "D0003" }], exclusions: ["peanut"] });
+    expect(question).toMatchObject({ kind: "consent" });
+  });
+
+  test("and so does a cart that is put back after the model emptied it for another restaurant", async () => {
+    const user = await newUser();
+    await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001", exclude_allergens: ["peanut"] } });
+    genie.script.push({ calls: [add("D0001", { mode: "set", quantity: 0 }), add("D2114")] });
+    await say(user, "order sweet instead");
+    expect(await cartOf(user)).toMatchObject({ lines: [{ dish_id: "D0001" }], exclusions: ["peanut"] });
+  });
+
+  test("a cart left from earlier is mentioned in a new chat, once", async () => {
+    const user = await newUser();
+    await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001" } });
+    genie.script.push({ text: "." }, { text: "." });
+    const { chat_id } = await say(user, "an upma");
+    expect(told()).toMatch(/left from before this chat/);
+    await say(user, "hm", chat_id);
+    expect(told()).not.toMatch(/left from before this chat/);
+  });
+});
+
 describe("G-CART: only the user can have the cart emptied for another restaurant", () => {
   const add = (dish_id: string, more: object = {}): [string, object] => ["add_to_cart", { dish_id, ...more }];
   const withDosa = async () => {

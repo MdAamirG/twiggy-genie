@@ -939,3 +939,16 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Rejected:** a key from a second Google project, which breaks Google's terms.
 - **Trade-offs:** Gemma allows 16,000 tokens a minute, about 4 requests, so a turn a minute. It isn't the model that visitors get, so wording and
   choices still need a short check on the live link.
+
+### D94 · How Genie changes an order (details of D54) ✅ 23 Dec
+- **The dish in focus is worked out by code** from the chat's saved `add_to_cart` calls since the last order, and only if it is still in the cart.
+  With several dishes and none in focus, the model is told to ask which one.
+- **"Something less spicy": code reads the menu, not the model.** It lists up to three safe dishes from the same restaurant with a lower spice level,
+  the most alike first: by words in the name, then vegetarian or not, then price. The model swaps in the first, in the same quantity. This saves
+  the search, so the turn takes 2 requests.
+- **Whichever call of a swap comes first, the cart keeps what it excludes.** Putting the new dish in first is only an instruction to the model, so code
+  restores the exclusions if the cart was emptied in between. The same now holds for a cart that is put back (G-CART): it used to
+  lose allergies that were added outside the chat.
+- **A cart left from before** is mentioned at the start of a new chat. Replacing it is still asked by code (G-CART).
+- **Rejected:** a `swap_dish` tool of Genie's own, or changing quantities without the model. Both need more code for what one fact in the prompt does.
+- **Trade-off:** the phrases for "less spicy" are a fixed list. Others still work, but through a search by the model.

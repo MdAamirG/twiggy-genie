@@ -1,7 +1,7 @@
 // What Genie's model may do: our MCP tools, minus placing orders, plus offering a choice. The checks here are about consent. Safety
 // and prices are core's, behind /mcp.
 import type { createMCPClient } from "@ai-sdk/mcp";
-import { type AskUser, askUserInput, budgetFor, type Cart, chatAllergies, forgetExclusions, keepExclusions, type Language, type OfferDishes, offerDishesInput, ordersToCancel, restaurantOf, rulesOutPaneer, saidUncheckable, toAllergens, type User } from "@twiggy/core";
+import { type Allergen, type AskUser, askUserInput, budgetFor, type Cart, chatAllergies, forgetExclusions, keepExclusions, type Language, type OfferDishes, offerDishesInput, ordersToCancel, restaurantOf, rulesOutPaneer, saidUncheckable, toAllergens, type User } from "@twiggy/core";
 import type { Db } from "@twiggy/db";
 import { dynamicTool, type ToolSet } from "ai";
 import { type ActiveOrder, askForConsent, askToCancel, askToReplace, cantCheck, type Clash, type Consent, consentButton, type Placed, type Previewed, type Question, rupees } from "./question.ts";
@@ -21,6 +21,7 @@ type Outputs = {
   preview_order: Preview;
   place_order: Placed;
   track_order: ActiveOrder & { other_active_orders?: { order_id: string; restaurant: string }[] };
+  get_menu: { dishes: { id: string; name: string; veg_type: string; spice_level: number; price: number; safe_for_you: boolean }[] };
   search_restaurants: { restaurants: { name: string; dishes: FoundDish[] }[]; excluded_summary: { count: number } };
 };
 
@@ -60,7 +61,7 @@ const USE_ALLERGIES = new Set(["search_restaurants", "add_to_cart", "preview_ord
 const failure = (code: string, message: string): Failure => ({ error: { code, message } });
 export const failed = (output: object): output is Failure => "error" in output;
 /** "Gulab Jamun (Large)" and "Gulab Jamun (Combo)" are one dish. */
-const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
+export const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
 
 /**
  * The tools, and what code still has to ask once the model is done. A result is reduced to its structured content, or to our error:
@@ -142,9 +143,11 @@ export async function genieTools({ client, db, user, language, now, message, all
     const removes = input.mode === "set" && input.quantity === 0;
     const to = removes ? undefined : await restaurantOf(db, input.dish_id);
     const replace_cart = to !== undefined && (allowed === true || allowed === to);
-    // A model may also empty the cart dish by dish and then go elsewhere. The cart is put back, so that the add below is refused.
-    if (!replace_cart && to && cart.lines.length === 0 && kept.restaurant && kept.restaurant.id !== to) {
-      for (const { dish_id, quantity } of kept.lines) await run("add_to_cart", { dish_id, quantity, exclude_allergens: kept.exclusions });
+    if (to && cart.lines.length === 0 && kept.restaurant && (kept.restaurant.id === to || !replace_cart)) {
+      // Emptying the cart ended its exclusions, but this is a swap, whichever call came first (D54).
+      await keepExclusions({ db, user, now: now() }, kept.exclusions as Allergen[]);
+      // A model may also empty the cart dish by dish and then go elsewhere. The cart is put back, so that the add below is refused.
+      if (kept.restaurant.id !== to) for (const { dish_id, quantity } of kept.lines) await run("add_to_cart", { dish_id, quantity });
     }
     const output = await run("add_to_cart", { ...input, replace_cart });
     if (failed(output)) {

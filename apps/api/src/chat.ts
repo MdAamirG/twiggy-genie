@@ -1,5 +1,5 @@
 import { createMCPClient } from "@ai-sdk/mcp";
-import { ALLERGEN_WORDS, allergiesIn, AppError, asksToChangeRestaurant, type Cart, chatAllergies, type ChatMessage, isYes, type Language, languageOf, leavesChoice, openChat, saveMessage, type Turns, type User, wantsSweets } from "@twiggy/core";
+import { ALLERGEN_WORDS, allergiesIn, AppError, asksForMilder, asksToChangeRestaurant, type Cart, chatAllergies, type ChatMessage, isYes, type Language, languageOf, leavesChoice, openChat, saveMessage, type Turns, type User, wantsSweets } from "@twiggy/core";
 import type { Db } from "@twiggy/db";
 import {
   consumeStream,
@@ -16,7 +16,7 @@ import {
   type UIMessage,
   type UIMessageStreamWriter,
 } from "ai";
-import { failed, genieTools } from "./genie-tools.ts";
+import { failed, genieTools, withoutSize } from "./genie-tools.ts";
 import { type ActiveOrder, arrivalOf, askAboutSweets, askAgain, cantCheck, CODE_CALL, type Consent, consentButton, describeOrder, forModel, lastQuestion, noted, notOrdered, ordered, plainQuestion, previewedAgain, type Question, recent, rupees, wantedSweets } from "./question.ts";
 
 const MAX_STEPS = 8;
@@ -134,10 +134,19 @@ async function answer(
           return;
         }
         const { tools } = genie;
+        // The dish last added or changed in this chat, or else the only one (D54).
+        const changed = history.slice(lastOrder + 1).flatMap(({ parts }) => (parts as SavedPart[]).flatMap(({ toolName, input, output }) => (toolName === "add_to_cart" && output && !failed(output) ? [input?.dish_id] : [])));
+        const { lines } = genie.cart;
+        const lastChanged = changed.findLast((id) => lines.some(({ dish_id }) => dish_id === id));
+        const focus = lines.find(({ dish_id }) => dish_id === lastChanged) ?? (lines.length === 1 ? lines[0] : undefined);
         const { known, unknown } = genie.allergies();
         const filter = claimFilter(() => genie.allergies().unknown);
         const facts = [
           ...stateOf(user, genie),
+          ...(await aboutChanges(genie, focus, asksForMilder(message) && !added)),
+          ...(history.length === 0 && genie.cart.lines.length > 0
+            ? ["- This cart is left from before this chat. Say what was already in it. If the user wants something else instead, call add_to_cart all the same: the app asks about the cart."]
+            : []),
           ...(genie.saidLimit
             ? [`- Limit for this order: ${rupees(genie.limit())} for the whole cart together, not for each dish. For 2 of a dish, search with max_price ${Math.floor(genie.limit() / 2)}, and so on. If only dearer dishes fit, still add the quantity they asked for, never fewer. Say that the total is above the limit: the app asks them to agree to it.`]
             : []),
@@ -251,7 +260,7 @@ async function answer(
   });
 }
 
-type SavedPart = { type: string; text?: string; toolName?: string; input?: { exclude_allergens?: string[]; budget?: number }; output?: object };
+type SavedPart = { type: string; text?: string; toolName?: string; input?: { exclude_allergens?: string[]; budget?: number; dish_id?: string }; output?: object };
 
 /** The turn a retry goes on with: the user's message, the chat before it, and what was done before it stopped. */
 function stoppedTurn(history: ChatMessage[]) {
@@ -401,6 +410,38 @@ function stateOf(user: User, { cart, active }: { cart: Cart; active: { all: obje
 }
 
 /** Without this, Genie looks for a place that has both, or blames the user's diet for a city that has no sweets. */
+/** Which dish "make it two" means, and what is milder than it, so that a small model doesn't have to work it out (D54). */
+async function aboutChanges({ cart, run }: Genie, focus: Cart["lines"][number] | undefined, milder: boolean): Promise<string[]> {
+  if (!focus) return cart.lines.length > 1 ? ['- Dish in focus: none. If the user says "make it two" or "less spicy" without naming a dish, ask which one with ask_user.'] : [];
+  const { dish_id, name, quantity } = focus;
+  const facts = [
+    `- Dish in focus: ${quantity} × ${name} (${dish_id}). "Make it two", "one more" or "something else instead" without a dish's name is about this one. For a new quantity, use mode "set". To swap it, add the new dish and set this one to quantity 0, in one step.`,
+  ];
+  if (!milder) return facts;
+  const menu = await run("get_menu", { restaurant_id: cart.restaurant!.id });
+  const current = failed(menu) ? undefined : menu.dishes.find(({ id }) => id === dish_id);
+  if (failed(menu) || !current) return facts;
+  const words = withoutSize(name).split(" ");
+  /** By words in the name first, then veg or not, then price, then spice. */
+  const difference = (dish: typeof current) =>
+    withoutSize(dish.name).split(" ").filter((word) => words.includes(word)).length * -100_000 +
+    (dish.veg_type === current.veg_type ? 0 : 10_000) +
+    Math.abs(dish.price - current.price) +
+    dish.spice_level / 10;
+  const inCart = new Set(cart.lines.map((line) => line.dish_id));
+  const closest = menu.dishes
+    .filter((dish) => dish.safe_for_you && dish.spice_level < current.spice_level && !inCart.has(dish.id))
+    .sort((a, b) => difference(a) - difference(b))
+    .filter(({ name }, at, all) => all.findIndex((other) => withoutSize(other.name) === withoutSize(name)) === at)
+    .slice(0, 3);
+  return [
+    ...facts,
+    closest.length > 0
+      ? `- Milder than ${name} (spice ${current.spice_level}) and safe, the most alike first: ${closest.map((dish) => `${dish.name} (${dish.id}), spice ${dish.spice_level}, ${rupees(dish.price)}`).join("; ")}. If the user wants a milder dish instead, swap it now for the first, with quantity ${quantity}, and say so. Don't search.`
+      : `- Milder: nothing that is safe for the user at ${cart.restaurant!.name} is milder than ${name} (spice ${current.spice_level}). Say so, then search for mild dishes with spice_max ${Math.max(0, current.spice_level - 1)} and call offer_dishes.`,
+  ];
+}
+
 async function aboutSweets(user: User, { cart, run }: Genie) {
   const found = await run("search_restaurants", { cuisine: "Desserts", limit: 1 });
   if ("error" in found || found.restaurants.length === 0) {

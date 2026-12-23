@@ -29,3 +29,4 @@ every line shipped is understood.
 | 23 Dec | Claude Code | "No paneer" narrowed to dishes with that name, after my review of issue 27 (D90) | _To be filled in by me after review_ |
 | 23 Dec | Claude Code | Built issue 25, tests first: a budget said in chat is read by code and passed to every preview (D91) | _To be filled in by me after review_ |
 | 23 Dec | Claude Code | Genie goes over to its second model before the first reaches its limit; cut an order from 4 requests to 3, tests first (D92) | _To be filled in by me after review_ |
+| 23 Dec | Claude Code | Built issue 29, tests first: the dish in focus, milder dishes and swaps that keep the exclusions (D94) | _To be filled in by me after review_ |

@@ -33,6 +33,21 @@ const CHANGE_RESTAURANT = [
 /** A refusal, an addition to the cart or a question about it, but not an instruction to empty it. */
 const NOT_A_CHANGE = /\b(dont|do not|not|never|no|nahi|mat|also|too|as well|bhi|did|was|why|is)\b/;
 
+const MILDER = [
+  /\b(less|not (so|too|that|as|very)) (spicy|hot)\b/,
+  /\bmilder\b/,
+  /\btoo (spicy|hot)\b/,
+  /\b(kam|itn[aei]) (spicy|t[ei]+kh?h?[aei]|mirchi?)\b/,
+  /\b(spicy|t[ei]+kh?h?[aei]|mirchi?) (thod[aei] )?kam\b/,
+  /\b(bahut|bohot|zyada) (zyada )?(spicy|t[ei]+kh?h?[aei]) (hai|tha|thi|lag)/,
+];
+
+/** Whether the user finds a dish too hot, or wants a milder one than they have (D54). */
+export const asksForMilder = (message: string) => {
+  const text = plain(message);
+  return !/\bnot less\b/.test(text) && MILDER.some((pattern) => pattern.test(text));
+};
+
 /** Whether the user asks for another restaurant, which empties the cart. Naming one isn't enough, and nor is "instead" (D67). */
 export function asksToChangeRestaurant(message: string) {
   const text = plain(message);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { allergiesIn, asksToChangeRestaurant, budgetFor, chatAllergies, limitIn, ordersToCancel, isYes, languageOf, leavesChoice, wantsSweets } from "./message.ts";
+import { allergiesIn, asksForMilder, asksToChangeRestaurant, budgetFor, chatAllergies, limitIn, ordersToCancel, isYes, languageOf, leavesChoice, wantsSweets } from "./message.ts";
 
 describe("what counts as a yes (D49)", () => {
   test.each(["yes", "Yes!", " YES. ", "yep", "yeah", "yes please", "Yes, please", "yes, place it", "haan", "ha ji", "Haan, kar do", "theek hai", "kar do", "ok do it", "go ahead", "place it", "order it", "confirm", "👍", "👍🏽"])(
@@ -48,6 +48,17 @@ describe("who may empty a cart from another restaurant: a user who asks for it",
     "yes",
     "",
   ])("%j doesn't", (message) => expect(asksToChangeRestaurant(message)).toBe(false));
+});
+
+describe("asking for something milder (D54)", () => {
+  test.each([
+    ...["something less spicy", "Less spicy please!", "a milder one", "make it milder", "that's too spicy for me", "not so spicy", "not that hot", "can it be less hot?"],
+    ...["kam teekha chahiye", "thoda kam spicy", "itna teekha nahi", "isse kam mirchi wala", "bahut teekha hai", "teekha kam karo"],
+  ])("%j does", (message) => expect(asksForMilder(message)).toBe(true));
+
+  test.each(["something spicy", "a hot coffee", "a mild curry", "more spicy", "is it spicy?", "make it two", "not less spicy", "kuch teekha", "less than 300", ""])("%j doesn't", (message) =>
+    expect(asksForMilder(message)).toBe(false),
+  );
 });
 
 describe("the language of a message", () => {
