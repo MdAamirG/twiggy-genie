@@ -713,8 +713,7 @@ Numbers D64 to D69 are left for Milestone 2, which was built at the same time.
 - **Offered only** if the restaurant is in the user's city and takes orders, and only with dishes that are safe today.
 - **Where:** a chip in a new chat, a card on the shop's home page, and the summary that code gives Genie each turn (D54), so that "order my
   usual" works when typed. For a vague request, Genie's one question (D50) can offer it.
-- **A yes to the usual is never a yes to an order.** If a preview is pending and Genie asks "Your usual from Chaat Hub 1?", a plain "yes"
-  would pass the gate of D49 and place the pending order. So offering the usual in a question first cancels any pending preview.
+- **A yes to the usual is never a yes to an order** (D86).
 - **It is only a suggestion.** Every dish goes through `add_to_cart`, and the order through preview and consent.
 
 ### D82 · Demo users have past orders ✅ 23 Dec
@@ -749,3 +748,12 @@ Numbers D64 to D69 are left for Milestone 2, which was built at the same time.
   accessibility score of at least 95.
 - **Rejected:** a browser test framework, for lack of time.
 - **Trade-off:** a page can break without a test failing.
+
+### D86 · A yes answers Genie's most recent message (tightens D49) ✅ 23 Dec
+- **Context:** D49 accepts a yes to any pending preview from an earlier turn. If Genie shows a preview, then asks something else, such as "Your
+  usual from Chaat Hub 1?", a plain "yes" to that question would place the pending order.
+- **Decision:** a yes counts as consent only if Genie's most recent message was the consent question for that exact preview. If Genie has
+  asked anything else since, the yes answers that question, and the preview must be asked again.
+- **The second question** for a large total (D49) is a consent question for the same preview, so the yes after it counts.
+- **Live status lines (D79) aren't Genie's messages.** One that appears between the preview and the yes changes nothing.
+- **Why a general rule:** cancelling the preview for each kind of question would have to be remembered for every new question.
