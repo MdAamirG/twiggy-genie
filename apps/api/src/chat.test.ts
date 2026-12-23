@@ -1141,6 +1141,8 @@ describe("what code tells the model about the message", () => {
       return instructionsOf(genie.requests[0]);
     };
     expect(await about({ city: "Bengaluru" }, "a main dish and a sweet")).toContain("are always two orders");
+    // After an order, Genie recited that rule and never searched.
+    expect(await about({ city: "Bengaluru" }, "something sweet")).toMatch(/- Sweets: search for them now.*then call offer_dishes/);
     expect(await about({ city: "Mumbai", diet: "jain" }, "kuch meetha")).toMatch(/No restaurant in Mumbai sells sweets.*nothing to do with their diet/);
     expect(await about({ city: "Bengaluru" }, "a dosa")).not.toMatch(/sweets/i);
   });

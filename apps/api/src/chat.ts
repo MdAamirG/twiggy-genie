@@ -301,10 +301,10 @@ async function aboutSweets(user: User, { cart, run }: Awaited<ReturnType<typeof 
       : `- Sweets: No restaurant in ${user.city} sells sweets now. That has nothing to do with their diet or allergies. Say so and offer something else.`;
   }
   const main = cart.restaurant && cart.restaurant.cuisine !== "Desserts";
-  return (
-    "- Sweets: they come only from dessert restaurants, which sell nothing else, so a main dish and a sweet are always two orders. " +
-    (main
-      ? "The cart has a main dish, so say this now if you haven't yet, and offer to order the main dish first and the sweet right after it."
-      : "If the user wants both, say this now, and start with the main dish: the sweet can be ordered right after it.")
-  );
+  const rule = "they come only from dessert restaurants, which sell nothing else, so a main dish and a sweet are always two orders";
+  // The action comes first: with the rule first, Genie recited it and never searched.
+  return main
+    ? `- Sweets: ${rule}. The cart has a main dish, so say this now if you haven't yet, and offer to order the main dish first and the sweet right after it.`
+    : '- Sweets: search for them now with cuisine "Desserts", then call offer_dishes. Only if this message also asks for a main dish, start with ' +
+        `that instead, and say that the sweet can be ordered right after it: ${rule}.`;
 }
