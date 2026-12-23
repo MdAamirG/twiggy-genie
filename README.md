@@ -10,7 +10,7 @@ Cursor or Twiggy's own chat, **Genie**, and get it right, safely, every time.
 
 | What | URL |
 |---|---|
-| Genie web app | https://twiggy-genie-web-beta.vercel.app (placeholder page for now) |
+| Genie web app | https://twiggy-genie-web-beta.vercel.app (log in with one click as a demo user) |
 | MCP endpoint | https://twiggy-genie-web-beta.vercel.app/mcp |
 | API directly, without Vercel | https://twiggy-genie-api-2oec.onrender.com (also serves `/mcp`) |
 | API docs | https://twiggy-genie-web-beta.vercel.app/api/docs |
@@ -19,8 +19,8 @@ Cursor or Twiggy's own chat, **Genie**, and get it right, safely, every time.
 
 - **Twiggy Commerce API**: restaurants, menus, carts, orders and an order-status simulator, seeded from the official
   dataset (120 restaurants, 3,000 dishes, 6 cities).
-- **Twiggy MCP server**: remote Streamable HTTP at `/mcp`, per-user bearer auth (and OAuth for connectors), 8 typed tools.
-- **Genie**: Twiggy's own web agent on the same MCP tools: streaming chat, visible tool calls, live cart, voice, Hinglish.
+- **Twiggy MCP server**: remote Streamable HTTP at `/mcp`, per-user bearer auth, 8 typed tools.
+- **Genie**: Twiggy's own web agent on the same MCP tools: streaming chat, visible tool calls, live cart, Hinglish.
 
 ## Quick start (local)
 
@@ -37,7 +37,14 @@ contract the way a grader would; it defaults to the local server. So far the API
 eight MCP tools, from search to tracking and cancelling an order. On the live link an order is delivered in about 15
 minutes, because the simulation runs 3× faster than real time. The same tools are available
 over REST, documented at [`/api/docs`](https://twiggy-genie-web-beta.vercel.app/api/docs). In the web app, you can log in and ask
-Genie for food: it searches, fills the cart and previews the order. Placing it from the chat comes next.
+Genie for food, in English or Hinglish. It searches, fills the cart, previews the order, and places it only after your yes. You can
+change, track and cancel an order in the same chat.
+
+On a deployed address, `pnpm smoke` also places and cancels one order through Genie, which takes 3 requests of the free Gemini quota.
+
+**Which model Genie uses:** `gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite` when the first nears its limit for the minute, then a
+free OpenRouter model. For local work, set `LLM_MODEL=gemma-4-31b-it` and leave `LLM_FALLBACK_MODEL` empty, so that you don't use the live
+link's quota.
 
 ## Get a test token (for MCP clients and automated tests)
 
@@ -113,17 +120,17 @@ These accounts are public and shared, so don't put anything personal in them. Th
 
 | ID | Feature | Status |
 |---|---|---|
-| M1 | Auth and profile | ⬜ |
-| M2 | Commerce API (filters, ETA, lifecycle, closed rules) | ⬜ |
-| M3 | MCP server (8 tools, schemas, auth, confirmation flow) | ⬜ |
-| M4 | Genie agent (multi-turn, one clarifying question, preview + "yes") | ⬜ |
-| M5 | Guardrails in code (allergens, diet, ₹2,000, injections) | ⬜ |
+| M1 | Auth and profile | 🟡 in the app: log in, sign up; the profile page is next |
+| M2 | Commerce API (filters, ETA, lifecycle, closed rules) | ✅ |
+| M3 | MCP server (8 tools, schemas, auth, confirmation flow) | ✅ |
+| M4 | Genie agent (multi-turn, one clarifying question, preview + "yes") | ✅ |
+| M5 | Guardrails in code (allergens, diet, ₹2,000, injections) | ✅ |
 | M6 | Evals (40 intents + multi-turn, metrics in README) | ⬜ |
-| G1 | Streaming replies + readable tool-call trace | ⬜ |
+| G1 | Streaming replies + readable tool-call trace | ✅ |
 | G2 | Preference memory ("your usual from …?") | ⬜ |
 | G3 | Live order tracking pushed to chat (SSE) | ⬜ |
 | B | Voice in/out | ⬜ |
-| B | Hinglish | ⬜ |
+| B | Hinglish | ✅ |
 | B | Group orders via shared link | ⬜ |
 | B | Time-of-day / weather suggestions | ⬜ |
 | + | OAuth 2.1 so Twiggy can be added as a connector by URL | ⬜ |

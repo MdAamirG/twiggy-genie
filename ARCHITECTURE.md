@@ -1,6 +1,6 @@
 # Architecture
 
-Design as of 21 Dec 2026, before any code. Sections marked _TBD_ are filled in as they are built.
+As built on 23 Dec 2026, after Milestone 2. Not built yet: SSE, weather, OAuth, group orders and the eval runner.
 
 ## 1. System diagram
 
@@ -21,17 +21,17 @@ flowchart LR
     REST[REST /api/*]
     MCP[/mcp · MCP TS SDK<br/>Streamable HTTP/]
     AG[Genie agent<br/>AI SDK + MCP client]
-    SSE[SSE /api/events]
+    SSE[SSE /api/events, planned]
     CORE[packages/core<br/>rules · guardrails · ETA · simulator]
   end
 
   DB[(Neon Postgres)]
-  LLM[Gemini Flash<br/>fallback: OpenRouter]
-  WX[Open-Meteo weather]
+  LLM[Gemini 3.5 Flash-Lite<br/>then 3.1 Flash-Lite, then OpenRouter]
+  WX[Open-Meteo weather, planned]
 
   U --> WEB
   WEB -- "/api/*, /mcp proxied" --> API
-  EXT -- "Bearer / OAuth" --> MCP
+  EXT -- "Bearer, OAuth planned" --> MCP
   GR -- "POST /api/eval/token, /mcp" --> API
   API --> REST & MCP & AG & SSE
   REST --> CORE
@@ -52,21 +52,21 @@ has and no more.
 |---|---|
 | `packages/db` | Drizzle schema, migrations, seed from `data/*.json` |
 | `packages/core` | All business rules: search, ETA, opening hours, cart, preview/confirm, orders, simulator, guardrails, sanitiser, audit log. Zod schemas shared by REST and MCP |
-| `apps/api` | Hono app: auth, REST, `/mcp`, `/api/eval/token`, Genie chat endpoint (streams), SSE, OAuth endpoints |
+| `apps/api` | Hono app: auth, REST, `/mcp`, `/api/eval/token`, Genie chat endpoint (streams). Planned: SSE, OAuth endpoints |
 | `apps/web` | Next.js product UI + Genie chat; proxies `/api/*` and `/mcp` to the API so the web URL also serves them |
-| `evals` | Eval runner and reports |
+| `evals` | Planned: eval runner and reports |
 
 ## 3. Data model (Postgres)
 
 ```
-users            id, email (unique), password_hash (argon2id), name, phone,
+users            id, email (unique), password_hash (argon2id), name,
                  address_text null, city, lat, lng, diet (veg|jain|eggetarian|nonveg),
                  allergens text[] (canonical keys), default_budget int null,
                  is_eval bool, last_active_at, created_at          (email and password null for eval users)
-auth_tokens      token_hash (sha256, PK), id (shown to the user), name null, user_id, kind (session|mcp|eval|oauth_access|oauth_refresh),
-                 client_id null, expires_at null, created_at (revoking deletes the row)
-oauth_clients    client_id, name, redirect_uris[], created_at                 (dynamic client registration)
-oauth_codes      code_hash, client_id, user_id, code_challenge, redirect_uri, expires_at, used_at
+auth_tokens      token_hash (sha256, PK), id (shown to the user), name null, user_id, kind (session|mcp|eval; planned: oauth_access, oauth_refresh),
+                 expires_at null, created_at (revoking deletes the row; planned: client_id null)
+oauth_clients    client_id, name, redirect_uris[], created_at                 (planned: dynamic client registration)
+oauth_codes      planned: code_hash, client_id, user_id, code_challenge, redirect_uri, expires_at, used_at
 
 restaurants      id 'R001' (PK, from dataset), name, city, cuisine, description_raw (sealed;
                  cleaned on read, D39), lat, lng, rating,
@@ -79,8 +79,8 @@ carts            id, user_id (unique), exclude_allergens text[] (said in chat, c
                  (the restaurant is its lines'; planned: group_id null)
 cart_items       cart_id, dish_id, quantity, PK(cart_id, dish_id)
                  planned, for group orders: added_by_user_id
-group_orders     id, code (share link), host_user_id, cart_id, status (open|locked|ordered), expires_at
-group_members    group_id, user_id, joined_at
+group_orders     planned: id, code (share link), host_user_id, cart_id, status (open|locked|ordered), expires_at
+group_members    planned: group_id, user_id, joined_at
 
 order_previews   confirmation_id 'cf_…' (PK), user_id, cart_hash, ack_reasons text[] (empty: no
                  acknowledgement needed), expires_at          (used once an order has its id, D43)
@@ -182,6 +182,7 @@ sequenceDiagram
 3. **Act** on a named dish: pick the best match for the stated constraints, state any assumption in the preview
    ("2 × Chicken Biryani, for two") so the user can correct it.
    Once the cart has changed and the model has replied, code makes the preview and asks for consent, which saves a request (D92).
+   "Make it two" and "something less spicy" are about the dish in focus, which code works out (D94).
 4. **Never empty the cart** for another restaurant unless the user asked for it or said yes to code's question (G-CART).
 5. **Never order without consent.** The model never gets `place_order`. Code calls it, through `/mcp`, only when a preview is
    pending and the user's latest message is an explicit yes to it (D49, D53). The server's confirmation id is the second, independent lock.
@@ -200,7 +201,7 @@ Status is a pure function of time since `placed_at` (scaled by `SIM_SPEED`):
 PLACED → ACCEPTED (+1 min) → PREPARING (+2) → OUT_FOR_DELIVERY (+2 + prep) → DELIVERED (+prep + travel, which is the ETA).
 These are delivery minutes, like every ETA. At `SIM_SPEED=3`, as in production, 3 pass in a real one, so a typical order is
 delivered in about 15 real minutes (D44).
-An SSE endpoint pushes each transition to the chat and the order page.
+Planned: an SSE endpoint pushes each transition to the chat and the order page.
 
 ### 5.5 Opening hours
 
@@ -217,8 +218,8 @@ with overnight ranges like 18:00–02:00 handled.
 - Web auth: httpOnly, SameSite=Lax session cookie, Secure over HTTPS, on the web origin (API proxied, so no third-party cookies).
 - Token powers (D24): `/mcp` takes any valid bearer token and never cookies; profile edits and token creation or
   revocation need a web login session.
-- MCP auth: `Authorization: Bearer`; 401 with `WWW-Authenticate` for missing or invalid tokens. OAuth 2.1
-  (PKCE + dynamic client registration) on top, for connectors.
+- MCP auth: `Authorization: Bearer`; 401 with `WWW-Authenticate` for missing or invalid tokens. Planned on top, for connectors: OAuth 2.1
+  (PKCE + dynamic client registration).
 - Eval users inactive for 7 days are deleted on startup and daily, with their carts and orders (D27).
 - Smoke-test accounts (`smoke-…@twiggy.test`) are deleted after 24 hours, by the same cleanup (D47).
 - Rate limiting per token and per IP, in memory (D27, D47); request ids in structured logs; CORS restricted to the web origin.

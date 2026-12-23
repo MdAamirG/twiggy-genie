@@ -35,8 +35,9 @@ live link.
 - [x] Genie goes over to the second Gemini model before the first reaches its limit, and an order takes 3 requests instead of 4 (D92, D93)
 - [x] Changing the order in a few words: "make it two", "something less spicy" (issue 29, D94)
 - [x] A card offers to save an allergy said in chat to the profile (issue 28, D95)
-- [ ] Agent loop (AI SDK + MCP client on own `/mcp`), ask-vs-act policy, consent gate on `place_order`
-- [ ] Streaming chat UI with tool-call cards + live cart panel (G1)
+- [x] Checked on the live link: orders in English and Hinglish, a second yes, a refused allergy, an edit, a cancellation, phone and keyboard (issue 33)
+- [x] Agent loop (AI SDK + MCP client on own `/mcp`), ask-vs-act policy, consent gate on `place_order`
+- [x] Streaming chat UI with tool-call cards + live cart panel (G1)
 - [x] Multi-turn edits: make it two, swap for less spicy, change restaurant
 - [x] Conversation persistence
 
@@ -92,3 +93,10 @@ live link.
 
 ### 23 Dec
 - Issue 23: chat with Genie, who searches, fills the cart and previews. Sign-up returns every mistake at once.
+- Issues 24, 26, 30, 31 and 32: orders after a yes, one question at most, tracking and cancelling, the next model after a failure, chats
+  that survive a reload, and message limits.
+- Issues 25, 27, 28 and 29: limits and allergies said in chat are applied by code, a card offers to save an allergy, and an order can be
+  changed in a few words. Demo accounts can't save an allergy.
+- Genie goes over to its second model before the first reaches its limit for the minute (D92). Local checks with real models use Gemma (D93).
+- Issue 33, the live check: all the orders worked. It found a swap that left both dishes in the cart, fixed in the note for the model and by
+  a refusal (D94). `pnpm smoke` now also places and cancels an order through Genie on a deployed address.

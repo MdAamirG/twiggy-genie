@@ -1,5 +1,6 @@
 // Checks the public contract of a running API the way a grader would, and stops at the first failure.
 // Usage: pnpm smoke [base-url]
+// On a deployed address it also orders through Genie, which takes 3 requests of the model's free quota.
 import assert from "node:assert/strict";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
@@ -9,7 +10,10 @@ const TOOLS = ["get_menu", "search_restaurants", "add_to_cart", "view_cart", "pr
 const base = process.argv[2] ?? "http://localhost:8787";
 const url = (path: string) => new URL(path, base);
 const send = (path: string, init?: RequestInit) =>
-  fetch(url(path), { ...init, signal: AbortSignal.timeout(60_000) }); // a sleeping free service is slow to wake
+  fetch(url(path), { ...init, signal: AbortSignal.timeout(90_000) }); // a sleeping free service is slow to wake, and a turn of Genie may take 75 seconds
+
+const sendJson = (method: string, path: string, body?: object, headers: Record<string, string> = {}) =>
+  send(path, { method, headers: { "content-type": "application/json", ...headers }, body: body && JSON.stringify(body) });
 
 async function check<T>(name: string, run: () => T | Promise<T>): Promise<T> {
   try {
@@ -227,8 +231,6 @@ await check("the API docs are served", async () => {
 
 // ---- A real account. Each run leaves one behind; the API deletes it after 24 hours, going by its address.
 const account = { email: `smoke-${crypto.randomUUID()}@twiggy.test`, password: crypto.randomUUID() };
-const sendJson = (method: string, path: string, body?: object, headers: Record<string, string> = {}) =>
-  send(path, { method, headers: { "content-type": "application/json", ...headers }, body: body && JSON.stringify(body) });
 
 await check("sign-up creates an account", async () => {
   const res = await sendJson("POST", "/api/auth/signup", { name: "Smoke test", city: "Pune", allergens: ["nuts"], ...account });
@@ -275,5 +277,43 @@ await check("a revoked token is refused at once, and logging out ends the sessio
   assert.equal((await sendJson("POST", "/api/auth/logout", undefined, { cookie })).status, 204);
   assert.equal((await sendJson("GET", "/api/profile", undefined, { cookie })).status, 401);
 });
+
+// ---- Genie comes last, so that a busy free model doesn't hide the checks above.
+type Chunk = { type: string; delta?: string; data?: { kind?: string }; output?: Tracked; messageMetadata?: { chat_id?: string; turn?: { models: string[] } } };
+
+if (base.startsWith("https:")) {
+  const say = async (body: object) => {
+    const res = await sendJson("POST", "/api/chat", body, { authorization: `Bearer ${token}` });
+    assert.equal(res.status, 200, res.ok ? "" : await res.text());
+    const events = (await res.text()).split("\n\n").filter((event) => event.startsWith("data: {"));
+    const chunks = events.map((event) => JSON.parse(event.slice("data: ".length)) as Chunk);
+    return {
+      chat_id: chunks[0]!.messageMetadata!.chat_id!,
+      models: chunks.flatMap((chunk) => chunk.messageMetadata?.turn?.models ?? []),
+      question: chunks.findLast((chunk) => chunk.type === "data-question")?.data,
+      stopped: chunks.some((chunk) => chunk.type === "data-retry"),
+      text: chunks.flatMap((chunk) => chunk.delta ?? []).join(""),
+      outputs: chunks.flatMap((chunk) => chunk.output ?? []),
+    };
+  };
+
+  const chat_id = await check("Genie previews a dish asked for in the chat, and orders nothing yet", async () => {
+    const message = "one masala dosa";
+    let turn = await say({ message });
+    if (turn.stopped) turn = await say({ message, chat_id: turn.chat_id, retry: true }); // the free models are busy at times
+    assert.equal(turn.question?.kind, "consent", `Genie said: ${turn.text || "nothing, because no model answered"}`);
+    assert.ok(!turn.outputs.some((output) => output.order_id), "nothing may be ordered before a yes");
+    console.log(`      Answered by ${turn.models.join(", ")}.`);
+    return turn.chat_id;
+  });
+
+  await check("a yes in the chat places that order, and it can be cancelled", async () => {
+    const { outputs, text } = await say({ message: "yes", chat_id });
+    const order = outputs.find((output) => output.order_id);
+    assert.equal(order?.status, "PLACED", text);
+    const cancelled = await sendJson("POST", `/api/orders/${order.order_id}/cancel`, undefined, { authorization: `Bearer ${token}` });
+    assert.equal(((await cancelled.json()) as Tracked).status, "CANCELLED");
+  });
+}
 
 console.log("All checks passed");
