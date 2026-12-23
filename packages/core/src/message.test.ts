@@ -196,6 +196,7 @@ describe("allergies in a message (D54, D89)", () => {
     ["I'm allergic, no paneer please", ["dairy"], []],
     ["no cheese, it makes me sick", ["dairy"], []],
     ["no paneer, it makes me ill", ["dairy"], []],
+    ["no paneer, it makes my son ill", ["dairy"], []],
     ["I'm vegan, no paneer", ["dairy"], []],
     ["I can't eat paneer", ["dairy"], []],
     ["main paneer nahi kha sakta", ["dairy"], []],
