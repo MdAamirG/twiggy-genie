@@ -171,7 +171,7 @@ async function answer(
             onStepEnd: ({ response, usage, finishReason }) => {
               if (finishReason === "error") return;
               messages.push(...response.messages);
-              if (!turn.models.includes(response.modelId)) turn.models.push(response.modelId);
+              turn.models.push(response.modelId); // one for each step
               turn.steps++;
               turn.input_tokens += usage.inputTokens ?? 0;
               turn.output_tokens += usage.outputTokens ?? 0;

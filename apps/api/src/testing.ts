@@ -63,14 +63,14 @@ export const chunksOf = async (res: Response) =>
     .filter((event) => event.startsWith("data: {"))
     .map((event) => JSON.parse(event.slice("data: ".length)) as UIMessageChunk);
 
-export async function startApi({ enforceOpenHours = false, simSpeed = 1, genieDailyLimit = 40, model = undefined as LanguageModel | undefined } = {}) {
+export async function startApi({ enforceOpenHours = false, simSpeed = 1, genieDailyLimit = 40, model = undefined as (() => LanguageModel) | undefined } = {}) {
   const conn = await openDb("memory://");
   await conn.migrate();
   await seed(conn.db);
 
   const clock = { now: new Date("2026-12-22T12:00:00+05:30") };
   const genie = scriptedModel();
-  const app = createApp({ db: conn.db, now: () => clock.now, enforceOpenHours, confirmTtlSeconds: 300, simSpeed, genieDailyLimit, model: model ?? genie.model });
+  const app = createApp({ db: conn.db, now: () => clock.now, enforceOpenHours, confirmTtlSeconds: 300, simSpeed, genieDailyLimit, model: model ?? (() => genie.model) });
 
   const post = (path: string, body: unknown) =>
     app.request(path, {

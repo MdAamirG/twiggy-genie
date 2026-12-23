@@ -85,7 +85,8 @@ type Options = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds" | "
   /** Messages to Genie a day per visitor (D56). */
   genieDailyLimit: number;
   /** What Genie thinks with. Tests pass a scripted one. */
-  model: LanguageModel;
+  /** Genie's model, for one turn. */
+  model: () => LanguageModel;
 };
 
 export function createApp({ now, model, genieDailyLimit, ...settings }: Options) {
@@ -226,7 +227,7 @@ export function createApp({ now, model, genieDailyLimit, ...settings }: Options)
     // Genie shops through our own /mcp with the user's own token, like any other assistant (D3).
     const token = bearerToken(c) ?? getCookie(c, SESSION_COOKIE)!;
     const mcp: typeof fetch = async (url, init) => app.request(url, init);
-    return chat({ db, user, token, mcp, model, now, turns }, await jsonBody(c));
+    return chat({ db, user, token, mcp, model: model(), now, turns }, await jsonBody(c));
   });
   app.get("/api/chat/:chat_id", async (c) => c.json(await readChat(db, await shopper(c), now(), c.req.param(), turns)));
 

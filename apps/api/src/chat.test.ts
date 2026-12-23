@@ -155,7 +155,7 @@ describe("when models fail (issue 30)", () => {
     const { lines } = (await (await two.send("GET", "/api/cart", user)).json()) as { lines: object[] };
     expect(lines).toMatchObject([{ dish_id: "D0001", quantity: 1 }]);
     const { turn, chat_id } = Object.assign({}, ...chunks.map((chunk) => ("messageMetadata" in chunk ? chunk.messageMetadata : {}))) as { turn: object; chat_id: string };
-    expect(turn).toEqual({ models: ["a", "b"], steps: 3, input_tokens: 3, output_tokens: 3, ms: expect.any(Number) as number });
+    expect(turn).toEqual({ models: ["a", "b", "b"], steps: 3, input_tokens: 3, output_tokens: 3, ms: expect.any(Number) as number });
     expect(chat_id).toBeTruthy();
     await two.stop();
   });
@@ -1531,7 +1531,7 @@ describe("chats survive reloads and dropped connections (issue 31)", () => {
         return { stream: ReadableStream.from(parts) as never };
       },
     });
-    const slow = await startApi({ model });
+    const slow = await startApi({ model: () => model });
     const user = { bearer: await slow.evalToken() };
     const post = (body: object, sender: Sender = user) => slow.send("POST", "/api/chat", { ...sender, body });
     /** Lets the model go on, once it has been asked. */
