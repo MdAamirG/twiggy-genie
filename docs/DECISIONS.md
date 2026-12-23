@@ -713,9 +713,11 @@ Numbers D64 to D69 are left for Milestone 2, which was built at the same time.
 - **Context:** without orders, nobody would see a usual on a demo account until they had ordered the same dish twice.
 - **Decision:** three delivered orders each, with fixed ids and dates, that produce a usual. Every start restores them, like the demo
   profiles (D45). Restoring is idempotent, and the cleanup never deletes them.
+- **Visitors' orders on demo accounts are deleted after 24 hours** by the daily cleanup (extends D27), so that the usual and the orders list
+  stay stable. The cleanup knows the past orders by their fixed ids, and a test locks in that it never touches them.
 - **The accounts are shared,** so visitors see each other's orders. The orders and profile pages say: "Shared demo account: don't enter
   real details".
-- **Trade-off:** visitors' own orders stay too, and enough of them can change the usual. "Where's my food?" on a demo account with no new
+- **Trade-off:** until the next cleanup, a visitor's orders can still change the usual. "Where's my food?" on a demo account with no new
   order now answers with an old delivered one.
 
 ### D83 · Checkout in the shop ✅ 23 Dec
