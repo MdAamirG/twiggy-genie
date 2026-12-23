@@ -13,7 +13,7 @@ export const CUISINE_WORDS = {
   Healthy: ["healthy"],
   Seafood: ["seafood", "sea food"],
   Biryani: ["biryani"],
-  Desserts: ["dessert", "sweet"],
+  Desserts: ["dessert", "sweet", "meetha", "meethi", "mithai"],
 };
 export type Cuisine = keyof typeof CUISINE_WORDS;
 

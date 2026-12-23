@@ -174,14 +174,16 @@ sequenceDiagram
 
 ### 5.2 Genie: ask vs act (decided in code, not only in the prompt)
 
-1. **Ask** (exactly one question) when a required slot cannot be filled: nothing to order ("something nice"),
-   a reference that resolves to nothing ("make it two" with an empty cart and no dish in context), or a named
-   restaurant that does not exist. Asking is a tool, `ask_user`, that ends the turn and is removed for the next one (D50).
-2. **Act** otherwise: pick the best match for the stated constraints, state any assumption in the preview
+1. **Offer** 2 or 3 safe dishes as buttons for a craving or a category ("something sweet", "something nice"). This is a tool of
+   Genie's own, `offer_dishes`, that ends the turn. It is removed when the user leaves the choice to Genie (D67).
+2. **Ask** one question when a reference resolves to nothing ("make it two" with an empty cart and no dish in context), or a named
+   restaurant does not exist (D50; planned as a tool, `ask_user`, in issue 26).
+3. **Act** on a named dish: pick the best match for the stated constraints, state any assumption in the preview
    ("2 × Chicken Biryani, for two") so the user can correct it.
-3. **Never order without consent.** The model never gets `place_order`. Code calls it, through `/mcp`, only when a preview is
+4. **Never empty the cart** for another restaurant unless the user asked for it or said yes to code's question (G-CART).
+5. **Never order without consent.** The model never gets `place_order`. Code calls it, through `/mcp`, only when a preview is
    pending and the user's latest message is an explicit yes to it (D49, D53). The server's confirmation id is the second, independent lock.
-4. Impossible requests are refused with the reason and the closest safe alternative.
+6. Impossible requests are refused with the reason and the closest safe alternative.
 
 ### 5.3 ETA
 

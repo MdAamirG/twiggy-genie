@@ -9,6 +9,13 @@ export const chatInput = z.strictObject({
   message: typedText(2000).describe("What the user says"),
 });
 
+/** For Genie only, so it isn't on /mcp (D50). */
+export const offerDishesInput = z.object({
+  question: z.string().min(1).max(200).describe("One short question, in the user's language. Don't list the dishes in it"),
+  dish_ids: z.array(z.string()).min(2).max(3).describe("From this turn's search_restaurants: different dishes, best first"),
+});
+export type OfferDishes = z.output<typeof offerDishesInput>;
+
 /** `parts` is the AI SDK's, which this package doesn't know. */
 export type ChatMessage = Pick<typeof messages.$inferSelect, "role" | "parts">;
 

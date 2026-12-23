@@ -635,9 +635,10 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   the tokens. The browser and the saved chat get the same.
 - **Tool calls in one step run one after the other,** because small models add a dish and preview it in the same step.
 - **A turn that ends without words,** or with a failed model, still ends with a sentence written by code.
-- **The model isn't told that it could place orders,** and says that it can't yet, until issue 24.
+- **The model isn't told that it could place orders.** Until issue 24, code answers a yes with "coming soon".
 - **The stream is sent with `no-transform`,** so that no proxy compresses it. Next.js did so locally, and every step then arrived at once at the
-  end, 16 seconds late.
+  end, 16 seconds late. Checked on the live link through Vercel on 23 December: the first step showed after 2 seconds, and the reply
+  after 16 and 8.
 - **Saved as `json`, not `jsonb`,** which would reorder the keys of tool calls that go back to the model.
 - **The log gets only an error's message.** The AI SDK's errors hold the whole request, with what the user wrote.
 - **Trade-off:** in the audit log, Genie's calls look like any other MCP client's.
@@ -657,7 +658,20 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Decision:** the visitor's protocol decides, from `X-Forwarded-Proto` behind a proxy. HttpOnly and SameSite=Lax are always set. The smoke
   test checks that both live addresses still set Secure.
 
-Numbers D67 to D69 are left for Milestone 2, which is being built at the same time.
+### D67 · What Genie may not decide by itself (changes D50, D54) ✅ 23 Dec
+- **Context:** in the owner's first long chat, Genie emptied the cart three times unasked, picked a dessert nobody had chosen, and
+  described a preview as if it had been ordered (EVALS.md).
+- **Emptying the cart** for another restaurant takes the user's own words: a fixed list ("change restaurant", "empty my cart"), or a yes to
+  a question that code asks. "Instead" isn't on the list, because the owner didn't mean it that way. This lets in one restaurant, once.
+- **Code writes the questions that matter** and saves each with its message. A yes counts only for the question in Genie's most recent
+  message (D86). A question that the model words itself agrees to nothing, so the user may be asked again.
+- **A craving gets a choice** of 2 or 3 safe dishes as buttons, through a tool that isn't on `/mcp`. A named dish is still acted on at once, and
+  "you choose" or "whichever is fastest" lets Genie pick. This replaces "at most one question, then act" in D50.
+- **A tap sends text,** as if the user had typed it, so the chat endpoint still takes nothing but a message (D55).
+- **`DIFFERENT_RESTAURANT` got `details`** with both restaurants, for code's question. Nothing was renamed.
+- **Trade-off:** a craving takes one more message, and the eval runner's scripted user must pick an option.
+
+Numbers D68 and D69 are left for Milestone 2, which is being built at the same time.
 
 ### D70 · Build order of the shop, and what is dropped first ✅ 23 Dec
 - **Order:** theme, header, home and menu; cart and checkout; live order page with status pushed to the chat (G3); "your usual" (G2);

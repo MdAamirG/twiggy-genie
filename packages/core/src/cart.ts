@@ -144,6 +144,9 @@ export async function viewCart(ctx: Context, input: unknown): Promise<Cart> {
   return describeCart(ctx, lines, eater);
 }
 
+export const restaurantOf = async (db: Db, dishId: string) =>
+  (await db.select({ id: dishes.restaurant_id }).from(dishes).where(eq(dishes.id, dishId)))[0]?.id;
+
 /** Emptying a cart ends its exclusions, so an assistant must be told to say them again. */
 export const endedWarning = (exclusions: string[]) =>
   exclusions.length === 0
@@ -198,6 +201,14 @@ function refusal(ctx: Context, args: Args, item: Item | undefined, lines: Line[]
       "DIFFERENT_RESTAURANT",
       `The cart has dishes from ${current.name}, and ${dish.name} is from ${restaurant.name}. An order can only have one ` +
         "restaurant. Ask the user whether to empty the cart; if they agree, call again with replace_cart true.",
+      {
+        cart: {
+          restaurant: current.name,
+          cuisine: current.cuisine,
+          dishes: lines.map((line) => `${line.quantity} × ${line.dish.name}`).join(", "),
+        },
+        dish: { id: dish.id, name: dish.name, price: dish.price, restaurant_id: restaurant.id, restaurant: restaurant.name, cuisine: restaurant.cuisine },
+      },
     );
   }
   const total = newQuantity(args, lines);
