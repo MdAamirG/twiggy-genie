@@ -51,7 +51,7 @@ How to work:
 - Twiggy can check only these allergies: ${Object.keys(ALLERGEN_WORDS).join(", ")}. For any other, such as kiwi or mustard, say that you can't
   check it and that they should ask the restaurant. Never call a dish safe for it, and never say that a dish doesn't contain it.
 - Pass every allergy the user has mentioned in this chat in exclude_allergens, every time. A food they just don't want, like "no paneer" or
-  "no chicken", isn't one: leave it in the search query, as in "biryani, no chicken".
+  "no chicken", isn't one: put it in the search query, in English, as in "biryani, no chicken".
 - "Where's my food?": call track_order, then give the order's status, no further along than it is, and the time it arrives, as listed below. With several on their way, do so for each.
 - Cancel an order only when the user asks for it: call cancel_order at once. If it isn't clear which order, the app asks, so don't ask yourself.
 

@@ -302,7 +302,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **"Non-veg"** means a non-veg dish ("non-veg biryani"), except after "I am", where it describes the person.
 - **"No meat" and "no non-veg"** leave out every non-veg dish; egg dishes stay. **"No fish"** is the fish allergen, found by
   dish name (D10). **"No chicken"** leaves out dishes with that word in their name. **"No mutton", "no lamb" and "no goat"** mean
-  the same thing: they leave out names with mutton, lamb, goat or rogan josh. So "butter chicken, no fish" finds butter chicken. The first version left out all non-veg for each of these, which was wrong for that request.
+  the same thing: they leave out names with mutton, lamb, goat or rogan josh. **"No paneer"** and "no cheese" leave out names with paneer (D90). So "butter chicken, no fish" finds butter chicken. The first version left out all non-veg for each of these, which was wrong for that request.
 - **Rogan Josh is listed by hand** because its name doesn't say which meat it has, and neither does the dataset. A dish added
   later with such a name must be added to the list.
 - **"I'm vegetarian" and "veg only"** return only veg dishes, whatever the profile says, and win over "non-veg" in the same query.
@@ -883,5 +883,16 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Something we can't check, like kiwi:** code writes that it can't, and to ask the restaurant, when it is said and in every question to place an order.
   Options for the model's own words: trust the instructions (it once said "completely safe"), show nothing until the reply has been checked (no streaming),
   or check sentence by sentence. We chose the last, only in such a chat: sentences that call a dish safe or speak of that allergy are left out.
-- **Trade-offs:** "no paneer" rules out all dairy for that chat. The sentence check goes by a list of words, so a claim in other words can get through; the
+- **Trade-offs:** "no butter" or "no milk" rules out all dairy for that chat ("no paneer" did too, until D90). The sentence check goes by a list of words, so a claim in other words can get through; the
   warning is there regardless. A word of the model's that the user never wrote isn't reported, and core still refuses it.
+
+### D90 · "No paneer" is about taste, an allergy is about dairy (narrows D40, D89) ✅ 23 Dec
+- **Context:** "no paneer" and "without cheese" ruled out all dairy for the whole chat, so "butter chicken, no paneer" found nothing. The same mistake
+  as "no fish" on the first day (D40).
+- **Decision (the owner's):** without an allergy, they leave out dishes named after paneer or cheese, in that search, like "no chicken". All of dairy goes
+  only for an allergy or an intolerance, such as "allergic to paneer" or "lactose intolerant", and for "no dairy".
+- **When in doubt, dairy:** "I'm allergic" without saying to what, "it makes me sick", "I'm vegan" and "I **can't** eat paneer" keep the full rule.
+- **The model exaggerates:** it may pass "dairy" for "no paneer". Code ignores that if the user only spoke of taste, and tells the search itself.
+- **Unchanged:** "paneer" in a profile or in `exclude_allergens` means dairy, because core can't tell there whether it is an allergy.
+- **Trade-offs:** paneer inside a dish with another name, such as Veg Thali, isn't seen. "No milk" and "no butter" still rule out all dairy: no dish is
+  named after milk, and "no butter" would otherwise leave dishes cooked in it. Like "no chicken", it holds for that message, not for the whole chat.
