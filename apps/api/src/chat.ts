@@ -108,7 +108,7 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
           ...(agreed?.kind === "replace" && !added
             ? [`- The user has just agreed to empty the cart for ${agreed.quantity} × ${agreed.dish_id}. Add it now, then call preview_order.`]
             : []),
-          ...(last?.kind === "open" ? ["- You asked a question last time, so don't ask another one, in any words. Act on this answer: search, add the best match and call preview_order."] : []),
+          ...(last?.kind === "open" ? ["- You asked a question last time, so don't ask another one like it, in any words. If this answer names a dish, add the best match and call preview_order. If it is a craving or a category, call offer_dishes. If they no longer want anything, add nothing."] : []),
           ...(last?.kind === "cancel" && genie.toCancel.length === 1 ? [`- The user has just agreed to cancel order ${genie.toCancel[0]}. Call cancel_order for it now.`] : []),
         ];
         // Beside the message, because with an instruction further up a small model went on in the language of its last reply.
@@ -271,7 +271,7 @@ function report(error: unknown) {
 }
 
 /** Written by code, so that a small model needn't work these out from the chat (D54). */
-function stateOf(user: User, { cart, active }: { cart: Cart; active: ActiveOrder[] }) {
+function stateOf(user: User, { cart, active }: { cart: Cart; active: { all: object[]; listed: ActiveOrder[] } }) {
   const lines = cart.lines.map(
     ({ quantity, name, dish_id, line_total, blocked_reason }) =>
       `${quantity} × ${name} (${dish_id}), ₹${line_total}${blocked_reason ? `. Can't be ordered: ${blocked_reason}` : ""}`,
@@ -282,7 +282,8 @@ function stateOf(user: User, { cart, active }: { cart: Cart; active: ActiveOrder
     lines.length > 0
       ? `- Cart, from ${cart.restaurant!.name} (${cart.restaurant!.id}): ${lines.join("; ")}. Total ₹${cart.total}. Also excluded: ${cart.exclusions.join(", ") || "nothing"}. For a dish from anywhere else, call add_to_cart: the app asks the user.`
       : "- Cart: empty.",
-    ...(active.length > 0 ? active.map((order) => `- Order ${order.order_id}: ${describeOrder(order)}${arrivalOf(order)}.`) : ["- Orders on their way: none."]),
+    ...(active.all.length > 0 ? active.listed.map((order) => `- Order ${order.order_id}: ${describeOrder(order)}${arrivalOf(order)}.`) : ["- Orders on their way: none."]),
+    ...(active.all.length > active.listed.length ? [`- And ${active.all.length - active.listed.length} older order(s) on their way, which track_order lists.`] : []),
   ];
 }
 

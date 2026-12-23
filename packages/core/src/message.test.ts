@@ -105,7 +105,7 @@ describe("which orders a message lets Genie cancel (D87)", () => {
 
   test("all of them, if the user says so", () => {
     for (const message of ["cancel both orders", "cancel all my orders", "dono order cancel kar do"]) {
-      expect(ordersToCancel(message, [dosa, curry])).toEqual({ ids: ["ord_1", "ord_2"], most: 2 });
+      expect(ordersToCancel(message, [dosa, curry])).toEqual({ ids: ["ord_1", "ord_2"], most: Infinity });
     }
   });
 
@@ -121,11 +121,16 @@ describe("which orders a message lets Genie cancel (D87)", () => {
     expect(reply("Cancel number 2")).toEqual({ ids: ["ord_2"], most: 1 });
     expect(reply("Keep them")).toEqual(none);
     expect(reply("the second one")).toEqual({ ids: ["ord_1", "ord_2"], most: 1 }); // the model works out which
-    expect(reply("both")).toEqual({ ids: ["ord_1", "ord_2"], most: 2 });
-    for (const message of ["yes", "no", "no, keep them", "nahi rehne do"]) expect(reply(message), message).toEqual(none);
+    expect(reply("both")).toEqual({ ids: ["ord_1", "ord_2"], most: Infinity });
+    for (const message of ["yes", "no", "no, keep them", "nahi rehne do", "none", "neither of them", "forget it", "leave them", "never mind"]) expect(reply(message), message).toEqual(none);
 
     const [one, , keep] = which as [(typeof which)[0], (typeof which)[0], (typeof which)[0]];
     expect(reply("yes", [one, keep])).toEqual({ ids: ["ord_1"], most: 1 });
     expect(reply("add a coke", [one, keep])).toEqual(none);
+    const yes = [{ order_id: "ord_1", message: "Yes, cancel it" }, keep];
+    for (const message of ["yes, cancel it", "cancel it", "haan cancel karo", "YES CANCEL IT!"]) {
+      expect(ordersToCancel(message, [dosa], { answers: yes, inCart: true }), message).toEqual({ ids: ["ord_1"], most: 1 });
+    }
+    expect(ordersToCancel("don't cancel it", [dosa], { answers: yes, inCart: true })).toEqual(none);
   });
 });

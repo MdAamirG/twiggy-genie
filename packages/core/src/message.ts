@@ -75,7 +75,7 @@ type Answers = { message: string; order_id?: string }[];
 const CANCEL = /\b(cancel|cancle)\b/;
 const ALL = /\b(all|both|everything|dono|sab|sabhi|saare)\b/;
 /** A refusal or a question. "Can I cancel?" isn't an instruction yet. */
-const NOT_A_CANCEL = /\b(dont|do not|not|never|no|nahi|mat|rehne|keep|did|was|were|why|is|if|how|(can|could|may|should) i)\b/;
+const NOT_A_CANCEL = /\b(dont|do not|not|never|no|nahi|mat|rehne|keep|none|neither|forget|leave|did|was|were|why|is|if|how|(can|could|may|should) i)\b/;
 
 /**
  * Which of the active orders the user's message lets Genie cancel, and how many of them (D87). A cancelled order can't be brought
@@ -89,15 +89,16 @@ export function ordersToCancel(
   const these = (ids: string[], most = ids.length) => ({ ids, most });
   const text = plain(message);
   const offered = (answers ?? []).flatMap(({ order_id }) => order_id ?? []);
-  const tapped = answers?.find((answer) => answer.message === message);
+  const tapped = answers?.find((answer) => plain(answer.message) === text);
   if (tapped) return these(tapped.order_id ? [tapped.order_id] : []);
   if (isYes(message)) return these(offered.length === 1 ? offered : []);
   if (NOT_A_CANCEL.test(text) || previewed || (!CANCEL.test(text) && offered.length < 2)) return these([]);
 
-  if (ALL.test(text)) return these(active.map(({ order_id }) => order_id));
+  if (ALL.test(text)) return these(active.map(({ order_id }) => order_id), Infinity);
   const named = active.filter(({ restaurant }) => ` ${text} `.includes(` ${plain(restaurant)} `));
   if (named.length === 1) return these([named[0]!.order_id]);
   if (offered.length > 1) return these(offered, 1); // "the second one": the model works out which
+  if (offered.length === 1) return these(offered);
   // With food in the cart, "cancel it" may be about that.
   return these(active.length === 1 && (!inCart || /\border\b/.test(text)) ? [active[0]!.order_id] : []);
 }

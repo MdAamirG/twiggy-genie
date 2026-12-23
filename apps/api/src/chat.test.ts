@@ -868,7 +868,7 @@ describe("Genie asks at most one question, and only when something is missing (D
     genie.script.push({ calls: [ask()] }, { text: "I took two dosas." });
     const next = await say(user, "the usual", chat_id);
     expect(toolsOf(genie.requests[1])).not.toContain("ask_user");
-    expect(instructionsOf(genie.requests[1])).toContain("don't ask another one");
+    expect(instructionsOf(genie.requests[1])).toContain("don't ask another");
     expect(next.question).toBeUndefined();
     expect(next.text).toBe("I took two dosas.");
 
@@ -1031,6 +1031,34 @@ describe("tracking and cancelling orders in the chat (D59, D87)", () => {
     if (res.status !== 200) throw new Error(await res.text());
     await res.text();
     expect(await cancelled(ids)).toEqual([true, false]);
+    log.mockRestore();
+  });
+
+  test("with more orders than Genie lists, the oldest is just as safe", async () => {
+    const user = await newUser();
+    const ids = await place(user, "D0001", "D0001", "D0001", "D0001", "D0001", "D0001");
+    genie.script.push({ calls: [cancel(ids[0])] });
+    const { question, text } = await say(user, "where's my food?");
+    expect(await cancelled(ids)).toEqual(ids.map(() => false));
+    expect(instructionsOf(genie.requests[0])).toContain("And 1 older order");
+    expect(text).toContain("You have 6 orders");
+    expect(question!.options).toHaveLength(6); // five, and "Keep them all"
+  });
+
+  test("an order Genie doesn't know to be on its way is never passed on", async () => {
+    genie.script.push({ calls: [cancel("ord_unknown")] }, { text: "I can't find it." });
+    expect((await say(await newUser(), "cancel my order")).outputs).toMatchObject([{ error: { code: "ORDER_NOT_FOUND" } }]);
+  });
+
+  test("a retry goes on with \"both\"", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = await newUser();
+    const ids = await place(user, "D0001", "D2114");
+    genie.script.push({ calls: [cancel(ids[0])] }, { error: new Error("down") });
+    const { chat_id } = await say(user, "cancel both orders");
+    genie.script.push({ calls: [cancel(ids[1])] }, { text: "Both are cancelled." });
+    await (await api.send("POST", "/api/chat", { ...user, body: { chat_id, message: "cancel both orders", retry: true } })).text();
+    expect(await cancelled(ids)).toEqual([true, true]);
     log.mockRestore();
   });
 

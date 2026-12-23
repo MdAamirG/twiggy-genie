@@ -20,7 +20,7 @@ type Outputs = {
   add_to_cart: Cart;
   preview_order: Preview;
   place_order: Placed;
-  track_order: ActiveOrder & { other_active_orders?: { order_id: string }[] };
+  track_order: ActiveOrder & { other_active_orders?: { order_id: string; restaurant: string }[] };
   search_restaurants: { restaurants: { name: string; dishes: FoundDish[] }[]; excluded_summary: { count: number } };
 };
 
@@ -64,18 +64,20 @@ export async function genieTools({ client, db, language, now, message, mayReplac
     return (structuredContent ?? JSON.parse(content[0]!.text)) as N extends keyof Outputs ? Outputs[N] : object;
   };
 
-  /** The user's orders that are neither delivered nor cancelled, newest first. */
-  async function activeOrders(): Promise<ActiveOrder[]> {
+  /** The user's orders that are neither delivered nor cancelled, newest first, and the details of the newest few. */
+  async function activeOrders() {
     const latest = await run("track_order", {});
-    if (failed(latest)) return []; // no orders yet
-    const others = await Promise.all((latest.other_active_orders ?? []).slice(0, MOST_ORDERS).map(({ order_id }) => run("track_order", { order_id })));
-    return [latest, ...others].flatMap((order) => (failed(order) || ["DELIVERED", "CANCELLED"].includes(order.status) ? [] : [order])).slice(0, MOST_ORDERS);
+    if (failed(latest)) return { all: [], listed: [] }; // no orders yet
+    const { other_active_orders = [], order_id, restaurant, status } = latest;
+    const all = [...(["DELIVERED", "CANCELLED"].includes(status) ? [] : [{ order_id, restaurant: restaurant.name }]), ...other_active_orders];
+    const listed = await Promise.all(all.slice(0, MOST_ORDERS).map(({ order_id }) => run("track_order", { order_id })));
+    return { all, listed: listed.filter((order): order is ActiveOrder => !failed(order)) };
   }
 
   const start = (await run("view_cart", {})) as Cart;
   // Looked up once, or after one of two is cancelled, the other would be "the only one".
   const active = await activeOrders();
-  const toCancel = ordersToCancel(message, active.map(({ order_id, restaurant }) => ({ order_id, restaurant: restaurant.name })), {
+  const toCancel = ordersToCancel(message, active.all, {
     answers: last?.kind === "cancel" ? last.options : undefined,
     inCart: start.lines.length > 0,
     previewed: last?.kind === "consent",
@@ -136,12 +138,14 @@ export async function genieTools({ client, db, language, now, message, mayReplac
 
   /** An order on its way is cancelled only if the user's message lets it, or else code asks (D87). Core decides whether it is too late. */
   async function cancelOrder(input: { order_id: string }) {
-    const known = active.some(({ order_id }) => order_id === input.order_id);
-    if (known && toCancel.ids.length === 0 && cancelled === 0) {
-      asked = askToCancel(language, active, last?.kind === "consent");
+    if (!active.all.some(({ order_id }) => order_id === input.order_id)) {
+      return failure("ORDER_NOT_FOUND", "None of the user's orders on their way has this id. It may have been delivered or cancelled already: track_order tells.");
+    }
+    if (toCancel.ids.length === 0 && cancelled === 0) {
+      asked = askToCancel(language, active.listed, active.all.length, last?.kind === "consent");
       return failure("ASK_FIRST", "The app is asking the user which order to cancel. Wait for the answer.");
     }
-    if (known && (!toCancel.ids.includes(input.order_id) || cancelled >= toCancel.most)) {
+    if (!toCancel.ids.includes(input.order_id) || cancelled >= toCancel.most) {
       return failure("NOT_ASKED", "The user didn't ask to cancel this order, so it stays.");
     }
     const output = await run("cancel_order", input);

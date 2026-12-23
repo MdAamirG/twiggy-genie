@@ -82,10 +82,10 @@ export const describeOrder = ({ lines, restaurant, total, status, placed_at }: A
   `${listOf(lines)} from ${restaurant.name}, ${rupees(total)}, placed at ${clockOf(placed_at)}${status === "PLACED" ? "" : `, now ${status.toLowerCase().replaceAll("_", " ")}`}`;
 export const arrivalOf = ({ expected_delivery_at }: ActiveOrder) => (expected_delivery_at ? `, arrives by ${clock(expected_delivery_at)}` : "");
 
-/** Code asks this, not the model, because a cancelled order can't be brought back (D87). `orders` are the newest first. */
-export function askToCancel(language: Language, orders: ActiveOrder[], previewed: boolean): { text: string; question: Question } {
+/** Code asks this, not the model, because a cancelled order can't be brought back (D87). `orders` are the newest of `count`. */
+export function askToCancel(language: Language, orders: ActiveOrder[], count: number, previewed: boolean): { text: string; question: Question } {
   const english = language === "English";
-  const one = orders.length === 1;
+  const one = count === 1;
   const options = orders.map((order, index) => {
     const name = `${listOf(order.lines)} from ${order.restaurant.name}`;
     return {
@@ -99,11 +99,11 @@ export function askToCancel(language: Language, orders: ActiveOrder[], previewed
   const keep = english ? (one ? "Keep it" : "Keep them all") : "Rehne do";
   const text = english
     ? (previewed ? "The preview wasn't ordered, so there is nothing to cancel there. " : "") +
-      (one ? `Shall I cancel your order of ${describeOrder(orders[0]!)}?` : `You have ${orders.length} orders on their way. Which one shall I cancel?`)
+      (one ? `Shall I cancel your order of ${describeOrder(orders[0]!)}?` : `You have ${count} orders on their way${count > orders.length ? ", and these are the newest" : ""}. Which one shall I cancel?`)
     : (previewed ? "Preview order nahi hua tha, isliye wahan cancel karne ko kuch nahi hai. " : "") +
       (one
         ? `${orders[0]!.restaurant.name} ka order (${listOf(orders[0]!.lines)}, ${rupees(orders[0]!.total)}) cancel kar doon?`
-        : `Aapke ${orders.length} order raaste mein hain. Kaunsa cancel karoon?`);
+        : `Aapke ${count} order raaste mein hain${count > orders.length ? ", yeh sabse naye hain" : ""}. Kaunsa cancel karoon?`);
   return { text, question: { kind: "cancel", options: [...options, { label: keep, message: keep }] } };
 }
 
