@@ -86,7 +86,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 
 ### D14 · Web app: Next.js + Tailwind + shadcn/ui, own brand ✅
 - **Decision:** Swiggy-level quality, but Twiggy's own look; no copying another brand's logo or styling.
-- Dish photos: free-licence photos (Unsplash licence) for the 230 unique dish names, stored in the repo.
+- Dish photos: free-licence photos (Unsplash licence) for the 230 unique dish names, stored in the repo. Revised by D77.
 
 ### D15 · Claude Code skills: three from mattpocock/skills, not ECC ✅
 - **Decision:** `to-issues`, `tdd`, `git-guardrails-claude-code`.
@@ -621,3 +621,55 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   compares the demo users, and signs up with every city and diet offered.
 - **shadcn/ui** components are copied in. Its own package and the animation package it adds were left out, as nothing here needs them.
 - **Trade-off:** the API checks the shape of all fields first and allergies after that, so an unknown allergy may show up on a second try.
+
+Numbers D64 to D69 are left for Milestone 2, which was built at the same time.
+
+### D70 · Build order of the shop, and what is dropped first ✅ 23 Dec
+- **Order:** theme, header, home and menu; cart and checkout; live order page with status pushed to the chat (G3); "your usual" (G2);
+  orders list, then profile and tokens; dish photos; rider map; map pin picker. If time runs out, the last ones are dropped first.
+- **Why:** the brief scores G2 and G3. It doesn't score photos or a map.
+- **Moved out of Milestone 3:** the safety log page.
+
+### D71 · How two milestones share the code ✅ 23 Dec
+- **Context:** the shop needs new rules in core while Milestone 2 is changing core, and both need a database migration.
+- **Decision:** the shop adds new files to core and changes existing ones by a few lines at most. Milestone 2's migration (issue 23)
+  lands first; the shop generates its own after rebasing.
+- **Shared components:** the shop builds the theme and the header first. Issue 24 builds the cart panel and the preview card so that
+  they take only data, and the shop reuses them for its cart drawer and checkout.
+- **Trade-off:** the shop's cart and checkout wait for issue 24.
+
+### D72 · No browsing without logging in ✅ 23 Dec
+- **Decision:** logged out, `/` is a landing page with the one-click demo users. Logged in, it is the shop, and logging in leads there
+  instead of to the chat (changes D63). Every page has a way to Genie.
+- **Why:** a dish can't be called safe for someone whose diet and allergies we don't know.
+- **Trade-off:** one more click before a visitor sees food.
+
+### D73 · The city changes only together with the address ✅ 23 Dec
+- **Context:** search uses the profile's city, and changing it clears the address and the pin (D45). A city dropdown on the home page
+  would wipe the address of someone who is only looking.
+- **Decision:** the header shows the delivery address. Tapping it opens one form for city and address, which says that moving to another
+  city replaces the address.
+
+### D74 · The home page has its own search route, for up to 20 restaurants ✅ 23 Dec
+- **Context:** a city has 20 restaurants, and `search_restaurants` returns at most 10.
+- **Options:** raise the tool's maximum; a separate browse function; or one core function that takes the maximum.
+- **Decision:** the last one. `search_restaurants` keeps its maximum of 10. The home page calls a REST route of its own, which passes 20.
+- **Why:** the search box reads a sentence exactly as Genie does, and nothing changes for assistants.
+- **Restaurants that are closed or have nothing safe** stay hidden, as in search. The page says how many dishes were left out, and why.
+
+### D75 · One menu card per dish, with its versions inside ✅ 23 Dec
+- **Context:** a menu has 25 rows but only 4 to 8 different dishes, and 739 names appear more than once in the same restaurant.
+  Allergens, veg type and Jain status never differ between versions of a dish. Price, spice, rating and time do.
+- **Decision:** the card carries the photo, the veg mark, the allergens and why it isn't safe. Each version is a row with its size, price,
+  spice, rating, time and an Add button.
+- **Versions with the same name all stay,** because an assistant may order any of them by id.
+
+### D76 · Colours: aubergine and marigold, light mode only (details of D14) ✅ 23 Dec
+- **Decision:** deep aubergine as the main colour, marigold as the accent, warm white behind, and a wordmark with a lamp and a twig.
+- **Why:** orange and red belong to Swiggy and Zomato, and green and red are needed for the veg and non-veg marks.
+
+### D77 · 46 dish photos, from several free sources (revises D14) ✅ 23 Dec
+- **Context:** the 230 dish names are 46 dishes in different versions. Stock sites may not have accurate photos of all of them.
+- **Decision:** one photo per dish, stored in the repo. Unsplash, Pexels, and Wikimedia photos under CC0, CC BY or CC BY-SA are allowed,
+  with a credits page. The owner approves the candidates before any are downloaded.
+- **Without an accurate photo,** the card shows a plain tile. A wrong photo is worse than none, above all egg or meat on a veg dish.

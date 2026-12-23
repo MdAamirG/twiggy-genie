@@ -14,6 +14,11 @@ _Avoid_: Open now, available
 A dish that fits the user's diet and contains none of their allergens or exclusions.
 _Avoid_: Allowed, suitable
 
+**Version**:
+One of several forms of the same dish on a menu, such as Regular, Large or Combo. Two versions can share a name and still differ in
+price, spice or time.
+_Avoid_: Variant, size, duplicate
+
 **Exclusion**:
 An allergen the user rules out in conversation, for the current cart only. It adds to the allergens in their profile.
 _Avoid_: Filter, temporary allergy
