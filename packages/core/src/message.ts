@@ -149,7 +149,7 @@ const ASKS_FOR_IT = /\b(sure|ensure|please|pls|plz|should|must)\b/;
 const LEFT_OUT = /^(free|ke bina|(mat|nahin?|na) (da+l\w*|de|dena|do|rakh\w*|bhej\w*|kha+\w*|cha+hi?ye|chalega|lena))\b/;
 
 /** With one of these, "no paneer" is about more than taste, so it rules out all dairy (D90). Allergy words are read on their own. */
-const NOT_ABOUT_TASTE = /\b(sick|ill|upsets?|stomach|digest\w*|tolerate|react\w*|rash|vomit\w*|vegan|doctor|bimaa?r|ulti|tabiyat|pet (dard|kharab))\b/i;
+const NOT_ABOUT_TASTE = /\b(sick|((makes?|made) (me|us)|feel|felt|get|got|fall|fell|am|was) ill|upsets?|stomach|digest\w*|tolerate|react\w*|rash|vomit\w*|vegan|doctor|bimaa?r|ulti|tabiyat|pet (dard|kharab))\b/i;
 
 /** Every allergen that the words may stand for. "Tree nut" is one, but "peanut butter" two. */
 function allergensOfWords(words: string[]) {

@@ -195,6 +195,7 @@ describe("allergies in a message (D54, D89)", () => {
     ["no paneer please, I'm allergic", ["dairy"], []],
     ["I'm allergic, no paneer please", ["dairy"], []],
     ["no cheese, it makes me sick", ["dairy"], []],
+    ["no paneer, it makes me ill", ["dairy"], []],
     ["I'm vegan, no paneer", ["dairy"], []],
     ["I can't eat paneer", ["dairy"], []],
     ["main paneer nahi kha sakta", ["dairy"], []],
@@ -210,6 +211,7 @@ describe("allergies in a message (D54, D89)", () => {
     ...["does this have peanuts?", "isme peanut hai kya?", "paneer nahi hai kya", "egg fried rice mat bhejna", "one egg biryani and a fish curry"],
     ...["I am not lactose intolerant", "does the restaurant allow allergic people", "paneer tikka please. I have an allergy"],
     ...["I'm not allergic to peanuts", "I have no allergies", "I don't have any allergies", "no nut allergy", "koi allergy nahi hai", "mujhe peanut se allergy nahi hai"],
+    ...["ill have the butter chicken, no paneer", "I'll take a dosa, no cheese"],
     ...["no paneer", "a pizza without cheese", "paneer nahi chahiye", "I don't eat paneer", "cheese-free please", "bina paneer ke", "I have no allergies, just no paneer"],
     ...["do you check allergies?", "any food allergy info?", "I have a severe allergy", "what about my allergies", "without onions", "one dosa", ""],
   ])("%j names none", (message) => expect(allergiesIn(message)).toEqual({ known: [], unknown: [] }));
