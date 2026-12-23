@@ -29,7 +29,7 @@ live link.
 - [ ] Conversation persistence
 
 ### Day 4 · Thu 24 Dec: the product
-- [x] Design settled (D70 to D85)
+- [x] Design settled (D70 to D86)
 - [ ] Home (location, search, cuisine chips, filters, restaurant cards with ETA), menu page, cart, checkout
 - [ ] Orders page with live timeline; SSE tracking pushed into chat (G3)
 - [ ] Profile (diet, allergens, budget, address + map pin), tokens for assistants
