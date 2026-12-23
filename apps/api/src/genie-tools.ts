@@ -35,6 +35,8 @@ type Settings = {
   allergies: { messages: string[]; passed: string[] };
   /** What the user wrote up to their last order in this chat, and since. */
   written: { ordered: string[]; since: string[] };
+  /** The last budget that the model passed to a preview since that order. */
+  passedBudget: number | undefined;
   newChat: boolean;
   /** On a retry, what this turn's searches had found before it stopped. */
   searched: object[];
@@ -64,7 +66,7 @@ const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
  * The tools, and what code still has to ask once the model is done. A result is reduced to its structured content, or to our error:
  * MCP repeats the same data as text, which would double what the model reads.
  */
-export async function genieTools({ client, db, user, language, now, message, allergies: { messages, passed }, written, newChat, mayReplaceFor, searched, last, unseen, cancelled, mayChoose }: Settings) {
+export async function genieTools({ client, db, user, language, now, message, allergies: { messages, passed }, written, passedBudget, newChat, mayReplaceFor, searched, last, unseen, cancelled, mayChoose }: Settings) {
   const remote = await client.tools();
 
   /** Those in the profile are core's already. */
@@ -75,13 +77,16 @@ export async function genieTools({ client, db, user, language, now, message, all
   let allergies = readAllergies();
 
   /** Every call that takes allergies gets all of the chat's, whoever makes it and whatever it passes (G-CARRY). */
-  const withAllergies = (input: { exclude_allergens?: string[] }) => ({
+  const withAllergies = (input: { exclude_allergens?: string[]; budget?: number }) => ({
     ...input,
     exclude_allergens: [...allergies.known, ...(input.exclude_allergens ?? []).filter((word) => toAllergens(word).length === 0 && !saidUncheckable(messages, word))],
   });
 
-  /** Likewise the limit for the whole order, for every preview (D91). */
-  const withBudget = (input: object) => ({ ...input, budget: budgetFor(written, (input as { budget?: number }).budget) });
+  /** Likewise the limit for the whole order, for every preview (D91). One in words, which only the model understands, is kept too (D92). */
+  const withBudget = (input: { budget?: number }) => {
+    passedBudget = input.budget ?? passedBudget;
+    return { ...input, budget: budgetFor(written, passedBudget) };
+  };
 
   const run = async <N extends string>(name: N, input: object): Promise<(N extends keyof Outputs ? Outputs[N] : object) | Failure> => {
     const { structuredContent, content } = (await remote[name]!.execute(name === "preview_order" ? withBudget(withAllergies(input)) : USE_ALLERGIES.has(name) ? withAllergies(input) : input, { toolCallId: name, messages: [], context: {} })) as {
@@ -204,10 +209,10 @@ export async function genieTools({ client, db, user, language, now, message, all
   }
 
   /** The question that must follow every preview. */
-  const consentTo = ({ confirmation_id, total, expires_in_s, needs_acknowledgement }: Preview, budget?: number) => ({
+  const consentTo = ({ confirmation_id, total, expires_in_s, needs_acknowledgement }: Preview) => ({
     text: [cantCheck(language, allergies.unknown), askForConsent(language, total)].filter(Boolean).join(" "),
     question: {
-      ...{ kind: "consent" as const, confirmation_id, total, needs_acknowledgement, budget },
+      ...{ kind: "consent" as const, confirmation_id, total, needs_acknowledgement, budget: passedBudget },
       options: consentButton(language),
       expires_at: new Date(now().getTime() + expires_in_s * 1000).toISOString(),
     },
@@ -226,7 +231,7 @@ export async function genieTools({ client, db, user, language, now, message, all
     // The model tends to call paneer an allergy instead, which doesn't count, and then the search wouldn't know about it (D90).
     const output = await run(name, name === "search_restaurants" && rulesOutPaneer(message) ? { ...input, query: `${query}, no paneer` } : input);
     if (failed(output)) return output;
-    if (name === "preview_order") preview = consentTo(output as Preview, (input as { budget?: number }).budget);
+    if (name === "preview_order") preview = consentTo(output as Preview);
     if (name === "search_restaurants") {
       const { restaurants, excluded_summary } = output as Outputs["search_restaurants"];
       // Only in the user's own words, or a guess of the model's would be called missing.

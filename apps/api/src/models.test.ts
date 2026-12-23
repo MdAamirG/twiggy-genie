@@ -145,6 +145,18 @@ describe("withFallback", () => {
       expect((await ask(fallback(slow("only", 400)))).answeredBy).toBe("only");
     });
 
+    test("also when all are being skipped, and one that comes after it is out for the day", async () => {
+      const [a, b] = [slow("a", 400), scriptedModel("b")];
+      const newTurn = turns([a, b], 2);
+      const answer = a.model.doStream;
+      a.model.doStream = () => Promise.reject(apiError(503));
+      b.script.push({ error: apiError(429, undefined, "Please retry in 9h0m0s.") });
+      expect((await ask(newTurn())).error).toBeDefined();
+      a.model.doStream = answer;
+      expect((await ask(newTurn())).answeredBy).toBe("a");
+      expect(b.requests).toHaveLength(1);
+    });
+
     test("but not for ever", async () => {
       const started = performance.now();
       expect((await ask(fallback(hanging()))).error).toMatchObject({ message: "nothing after 600 ms" });
@@ -255,6 +267,8 @@ describe("withFallback", () => {
 
   test.each([
     ["a minute's limit", "Please retry in 21.5s.", 22_000],
+    ["a minute's limit, nearly over", "Please retry in 432ms.", 1_000],
+    ["a minute's limit, nearly over, with a fraction", "Please retry in 836.04ms.", 1_000],
     ["a day's limit", "Quota exceeded. Please retry in 16h51m55.94s.", (16 * 3600 + 51 * 60 + 56) * 1000],
   ])("%s: Google says in the message when to come back", async (_name, message, wait) => {
     const [a, b] = [scriptedModel("a"), scriptedModel("b")];

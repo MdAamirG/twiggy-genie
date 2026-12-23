@@ -921,6 +921,8 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Code makes the preview.** Once the cart has changed and the model has replied, code runs `preview_order`, shows the card and asks for
   consent. The model only searches, adds and replies: 3 requests for an order, 2 for "make it two". Not if the models gave up, because the cart may
   be half full; Retry makes it then.
+- **The model previews itself only when the cart stays as it is:** to order what is already in it, after an "ok" that isn't a clear yes, or to pass a limit
+  in words. Such a limit is kept until the order is placed, because the previews that code makes must respect it too (G-BUDGET).
 - **`view_cart` isn't offered to Genie's model,** which reads the cart in its instructions and in each result of `add_to_cart`. MCP clients still have it.
 - **Rejected:** fixed text instead of the model's reply, which would save one more request, but streamed replies are part of what the chat is judged on (G1).
 - **The turn report names the model of each step** in `models`, in order.

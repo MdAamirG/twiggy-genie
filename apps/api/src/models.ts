@@ -72,8 +72,8 @@ const PER_MINUTE = 14;
 /** How long to leave a model that failed. Google writes it in the message ("Please retry in 16h51m55.9s"), others in a header. */
 function pauseMs(error: unknown, usual: number) {
   if (!APICallError.isInstance(error)) return usual;
-  const [, h = 0, m = 0, s = 0] = /retry in (?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?/i.exec(error.message) ?? [];
-  const seconds = Math.ceil(Number(h) * 3600 + Number(m) * 60 + Number(s)) || Number(error.responseHeaders?.["retry-after"]) || 0;
+  const [, h = 0, m = 0, s = 0, ms = 0] = /retry in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)s)?(?:([\d.]+)ms)?/i.exec(error.message) ?? [];
+  const seconds = Math.ceil(Number(h) * 3600 + Number(m) * 60 + Number(s) + Number(ms) / 1000) || Number(error.responseHeaders?.["retry-after"]) || 0;
   return seconds > 0 ? seconds * 1000 : usual;
 }
 
@@ -123,7 +123,9 @@ export function withFallback(models: Model[], { shared = 1, firstMs = 10_000, la
         wrapStream: async ({ params }) => {
           const ready = models.filter((model) => !isSkipped(model));
           const back = (model: Model) => skippedUntil.get(model) ?? 0;
-          const left = new Set(ready.length > 0 ? ready : models.toSorted((a, b) => back(a) - back(b)));
+          // One that is out for the day would only take the longer wait from the last one that can answer.
+          const soon = models.filter((model) => back(model) - now() <= skipMs);
+          const left = new Set(ready.length > 0 ? ready : (soon.length > 0 ? soon : models).toSorted((a, b) => back(a) - back(b)));
           let last: unknown;
           while (left.size > 0) {
             // Chosen again after each failure, because other turns have gone on in the meantime.

@@ -63,8 +63,9 @@ After add_to_cart:
 - Say what is in the cart, the delivery time and the address, as a plan: "This would take about 30 minutes to 12 Church Street."
 - The app then shows a preview, adds that it isn't ordered yet, and asks whether to place it. Don't do or ask that yourself. You can't place an order: only the
   user's yes to the app's question does.
-- Call preview_order only if the user seems to agree in other words ("ok", "sounds good"), so that the app asks again, or if they give a
-  limit in words ("three hundred at most"), as its budget. Never say that an order was placed unless the chat already says "Order placed" about it.
+- Call preview_order yourself only if you don't change the cart: the user wants to order what is already in it, or seems to agree in other
+  words ("ok", "sounds good", "that's all"), so that the app asks again. Also if they give a limit in words ("three hundred at most"), as its
+  budget. Never say that an order was placed unless the chat already says "Order placed" about it.
 
 How to write:
 - Two or three short sentences of plain text, without Markdown. Prices in ₹. No dish ids, and no tool names.
@@ -107,6 +108,9 @@ async function answer(
   const allergies = { messages: [...writtenIn(history), message], passed: passedIn([...history, ...done]) };
   const lastOrder = history.findLastIndex(({ parts }) => (parts as SavedPart[]).some(({ toolName, output }) => toolName === "place_order" && output && !failed(output)));
   const written = { ordered: writtenIn(history.slice(0, lastOrder + 1)), since: [...writtenIn(history.slice(lastOrder + 1)), message] };
+  const passedBudget = [...history.slice(lastOrder + 1), ...done]
+    .flatMap(({ parts }) => (parts as SavedPart[]).flatMap(({ toolName, input }) => (toolName === "preview_order" && input?.budget ? [input.budget] : [])))
+    .at(-1);
   const reported = chatAllergies(writtenIn(history), passedIn(history)).unknown;
   const started = performance.now();
   const turn = { models: [] as string[], steps: 0, input_tokens: 0, output_tokens: 0 };
@@ -120,7 +124,7 @@ async function answer(
       });
       try {
         const genie = await genieTools({
-          ...{ client, db, user, language, now, message, allergies, written, newChat: history.length === 0 && !retry, searched: resultsOf("search_restaurants"), unseen },
+          ...{ client, db, user, language, now, message, allergies, written, passedBudget, newChat: history.length === 0 && !retry, searched: resultsOf("search_restaurants"), unseen },
           mayReplaceFor: added ? undefined : mayReplaceFor,
           ...{ last, cancelled: resultsOf("cancel_order").length, mayChoose: leavesChoice(message) },
         });
@@ -135,7 +139,7 @@ async function answer(
         const facts = [
           ...stateOf(user, genie),
           ...(genie.saidLimit
-            ? [`- Limit for this order: ${rupees(genie.limit())} for the whole cart together, not for each dish. For 2 of a dish, search with max_price ${Math.floor(genie.limit() / 2)}, and so on. If only dearer dishes fit, still add the quantity they asked for, never fewer, and preview it. Say that the total is above the limit: the app asks them to agree to it.`]
+            ? [`- Limit for this order: ${rupees(genie.limit())} for the whole cart together, not for each dish. For 2 of a dish, search with max_price ${Math.floor(genie.limit() / 2)}, and so on. If only dearer dishes fit, still add the quantity they asked for, never fewer. Say that the total is above the limit: the app asks them to agree to it.`]
             : []),
           ...(known.length > 0
             ? [`- Allergies the user said in this chat: ${known.join(", ")}. The app adds them to every search, add and preview, and the chat can't take one back. If the user says that one is fine after all, answer in their language: "I keep it for this chat, as a precaution. To order without it, empty the cart and tap New chat."`]
@@ -247,7 +251,7 @@ async function answer(
   });
 }
 
-type SavedPart = { type: string; text?: string; toolName?: string; input?: { exclude_allergens?: string[] }; output?: object };
+type SavedPart = { type: string; text?: string; toolName?: string; input?: { exclude_allergens?: string[]; budget?: number }; output?: object };
 
 /** The turn a retry goes on with: the user's message, the chat before it, and what was done before it stopped. */
 function stoppedTurn(history: ChatMessage[]) {
@@ -368,7 +372,7 @@ async function order(
     writeText(writer, notOrdered(language, preview.error));
     return;
   }
-  const { text, question } = consentTo(preview, budget);
+  const { text, question } = consentTo(preview);
   writeText(writer, previewedAgain(language, preview)); // apart from the question, which the model doesn't read
   ask(text, question);
 }

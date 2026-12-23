@@ -387,6 +387,23 @@ describe("code makes the preview, which saves a request (D92)", () => {
     expect(question).toMatchObject({ kind: "consent", needs_acknowledgement: true });
   });
 
+  test("a limit in words, which only the model understands, also counts for the previews that code makes", async () => {
+    const user = await newUser({ budget: 2000 });
+    genie.script.push({ calls: [add("D0001"), ["preview_order", { budget: 400 }], add("D0001")] }, { text: "." });
+    const first = await say(user, "a dosa, four hundred at most");
+    expect(first.question).toMatchObject({ kind: "consent", total: 686, needs_acknowledgement: true });
+    genie.script.push({ calls: [add("D0001")] }, { text: "." });
+    const second = await say(user, "make it three", first.chat_id);
+    expect(second.question).toMatchObject({ kind: "consent", total: 1029, needs_acknowledgement: true });
+
+    // Until the order is placed.
+    genie.script.push({ calls: [add("D0001", { mode: "set", quantity: 1 }), ["preview_order", { budget: 400 }]] }, { text: "." });
+    expect((await say(user, "just one", first.chat_id)).question).toMatchObject({ total: 343, needs_acknowledgement: false });
+    await say(user, "yes", first.chat_id);
+    genie.script.push({ calls: [add("D0001", { quantity: 2 })] }, { text: "." });
+    expect((await say(user, "two more dosas", first.chat_id)).question).toMatchObject({ total: 686, needs_acknowledgement: false });
+  });
+
   test("a preview that is refused is explained, and nothing is asked", async () => {
     const user = await newUser();
     await api.db.update(users).set({ address_text: null });
