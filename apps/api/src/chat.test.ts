@@ -497,6 +497,75 @@ describe("G-CONSENT: code places the order, only after a yes to the question ask
     });
   });
 
+  test.each([["one masala dosa"], ["ek masala dosa bhej do"]])("after %j, tapping the buttons as they are sent orders, also above the budget", async (message) => {
+    const { user, chat_id, question } = await previewed({ message, profile: { budget: 300 } });
+    const tapped = async ({ options, confirmation_id }: Consent) =>
+      chunksOf(await api.send("POST", "/api/chat", { ...user, body: { chat_id, message: options[0]!.message, confirmation_id } }));
+    const second = (await tapped(question)).flatMap((chunk) => (chunk.type === "data-question" ? [chunk.data as Consent] : []))[0]!;
+    expect(second.acknowledged).toBe(true);
+    await tapped(second);
+    expect(await ordersOf(user)).toHaveLength(1);
+  });
+
+  describe("a yes that can't be carried out is explained in words for the user, not the model", () => {
+    const forTheModel = /confirmation|preview the order|add_to_cart|D\d{4}|remove them/i;
+
+    test.each([
+      ["yes", /cart is empty.*nothing was ordered/i],
+      ["haan", /cart khaali hai.*order nahi hua/i],
+    ])("%j after the cart was emptied elsewhere", async (yes, reply) => {
+      const { user, chat_id } = await previewed();
+      await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001", mode: "set", quantity: 0 } });
+      const { text, question } = await say(user, yes, chat_id);
+      expect(text).toMatch(reply);
+      expect(text).not.toMatch(forTheModel);
+      expect(question).toBeUndefined();
+    });
+
+    test("after an allergy was added to the profile that blocks a dish", async () => {
+      const user = await newUser();
+      genie.script.push({ calls: [["add_to_cart", { dish_id: "D0153" }], ["preview_order", {}]] }, { text: "." });
+      const { chat_id } = await say(user, "one fruit custard");
+      const { id } = (await userForToken(api.db, api.clock.now, user.bearer))!;
+      await api.db.update(users).set({ allergens: ["dairy"] }).where(eq(users.id, id));
+      const { text } = await say(user, "yes", chat_id);
+      expect(text).toMatch(/Fruit Custard.*nothing was ordered/i);
+      expect(text).not.toMatch(forTheModel);
+      expect(await ordersOf(user)).toEqual([]);
+    });
+  });
+
+  test("an allergy said only in the chat still counts after the preview had to be renewed", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0001" }], ["preview_order", { exclude_allergens: ["soy"] }]] }, { text: "." });
+    const { chat_id } = await say(user, "a masala dosa, I can't have soy");
+    api.clock.now = new Date(api.clock.now.getTime() + 301_000);
+    expect((await say(user, "yes", chat_id)).outputs.at(-1)).toMatchObject({ exclusions: ["soy"] });
+  });
+
+  test("the model still reads what code said about a renewed preview and a second question, or it would find gaps", async () => {
+    const { user, chat_id } = await previewed({ profile: { budget: 300 } });
+    await say(user, "yes", chat_id);
+    api.clock.now = new Date(api.clock.now.getTime() + 301_000);
+    await say(user, "yes", chat_id);
+    await say(user, "make it two", chat_id);
+    const read = JSON.stringify(genie.requests[0]!.prompt.slice(1));
+    expect(read).toContain("above the limit for a single yes");
+    expect(read).toContain("out of date");
+    expect(read).not.toMatch(/Place (this order|it) for/);
+  });
+
+  test("the reply says that deliveries are simulated when they are", async () => {
+    const fast = await startApi({ simSpeed: 3 });
+    const user = { bearer: await fast.evalToken() };
+    const send = async (message: string, chat_id?: string) => chunksOf(await fast.send("POST", "/api/chat", { ...user, body: { chat_id, message } }));
+    fast.genie.script.push(dosa(), { text: "." });
+    const [start] = await send("one masala dosa");
+    const { chat_id } = (start as { messageMetadata: { chat_id: string } }).messageMetadata;
+    expect(JSON.stringify(await send("yes", chat_id))).toContain("This is a simulation: orders move 3× faster");
+    await fast.stop();
+  });
+
   test("the model learns that the order was placed from code's words, and never sees a call it could copy", async () => {
     const { user, chat_id } = await previewed();
     await say(user, "yes", chat_id);

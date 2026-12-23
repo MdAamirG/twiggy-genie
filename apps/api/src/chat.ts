@@ -14,7 +14,7 @@ import {
   type UIMessageStreamWriter,
 } from "ai";
 import { failed, genieTools } from "./genie-tools.ts";
-import { askAboutSweets, askAgain, CODE_CALL, type Consent, consentButton, forModel, lastQuestion, ordered, previewedAgain, type Question, wantedSweets } from "./question.ts";
+import { askAboutSweets, askAgain, CODE_CALL, type Consent, consentButton, forModel, lastQuestion, notOrdered, ordered, previewedAgain, type Question, wantedSweets } from "./question.ts";
 
 const MAX_STEPS = 8;
 /** A turn must end well before Vercel gives up on it after 120 seconds (D52, D56). */
@@ -170,7 +170,9 @@ async function order(
   const { total, budget } = agreed;
   if (confirmation_id === agreed.confirmation_id) {
     if (agreed.needs_acknowledgement && !agreed.acknowledged) {
-      ask(askAgain(language, total), { ...agreed, acknowledged: true, options: consentButton(language, total) });
+      const { why, text } = askAgain(language, total);
+      writeText(writer, why);
+      ask(text, { ...agreed, acknowledged: true, options: consentButton(language, total) });
       return;
     }
     const placed = await show("place_order", { confirmation_id, ...(agreed.acknowledged && { acknowledge_total: total }) });
@@ -183,17 +185,18 @@ async function order(
       return;
     }
     if (!["CONFIRMATION_EXPIRED", "CONFIRMATION_INVALID", "CART_CHANGED", "CART_BLOCKED", "ACKNOWLEDGEMENT_REQUIRED"].includes(placed.error.code)) {
-      writeText(writer, placed.error.message);
+      writeText(writer, notOrdered(language, placed.error));
       return;
     }
   }
   const preview = await show("preview_order", { budget });
   if (failed(preview)) {
-    writeText(writer, preview.error.message);
+    writeText(writer, notOrdered(language, preview.error));
     return;
   }
   const { text, question } = consentTo(preview, budget);
-  ask(`${previewedAgain(language, preview)} ${text}`, question);
+  writeText(writer, previewedAgain(language, preview)); // apart from the question, which the model doesn't read
+  ask(text, question);
 }
 
 /** Logs only the message, because the error itself holds the whole chat, and gives the user a sentence without details. */

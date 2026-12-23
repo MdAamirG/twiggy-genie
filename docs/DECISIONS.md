@@ -637,7 +637,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   the tokens. The browser and the saved chat get the same.
 - **Tool calls in one step run one after the other,** because small models add a dish and preview it in the same step.
 - **A turn that ends without words,** or with a failed model, still ends with a sentence written by code.
-- **The model isn't told that it could place orders.** Until issue 24, code answers a yes with "coming soon".
+- **The model isn't told that it could place orders.** Code does it after a yes (D53).
 - **The stream is sent with `no-transform`,** so that no proxy compresses it. Next.js did so locally, and every step then arrived at once at the
   end, 16 seconds late. Checked on the live link through Vercel on 23 December: the first step showed after 2 seconds, and the reply
   after 16 and 8.

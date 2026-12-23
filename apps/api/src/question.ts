@@ -108,11 +108,32 @@ export const askForConsent = (language: Language, total: number) =>
     ? `Not ordered yet. Place this order for ${rupees(total)}?`
     : `Abhi order nahi hua hai. ${rupees(total)} ka yeh order kar doon?`;
 
-/** The second question, for a total above ₹2,000 or the user's budget. */
+/** The second question, for a total above ₹2,000 or the user's budget, and why it is asked. */
 export const askAgain = (language: Language, total: number) =>
   language === "English"
-    ? `${rupees(total)} is above the limit for a single yes, so I'm asking once more. Not ordered yet. Place it for exactly ${rupees(total)}?`
-    : `${rupees(total)} ek haan ki limit se zyada hai, isliye ek baar aur confirm kar dein. Abhi order nahi hua hai. Poore ${rupees(total)} ka order kar doon?`;
+    ? {
+        why: `${rupees(total)} is above the limit for a single yes, so I'm asking once more.`,
+        text: `Not ordered yet. Place it for exactly ${rupees(total)}?`,
+      }
+    : {
+        why: `${rupees(total)} ek haan ki limit se zyada hai, isliye ek baar aur confirm kar dein.`,
+        text: `Abhi order nahi hua hai. Poore ${rupees(total)} ka order kar doon?`,
+      };
+
+/** Why a yes brought no order, for the user. Core's own messages tell a model what to do next. */
+export function notOrdered(language: Language, { code, details }: { code: string; details?: unknown }) {
+  const names = ((details as { blocked?: { name: string }[] } | undefined)?.blocked ?? []).map(({ name }) => name).join(", ");
+  const [english, hinglish] = {
+    CART_EMPTY: ["Your cart is empty now, so nothing was ordered.", "Aapka cart khaali hai, isliye order nahi hua."],
+    CART_BLOCKED: [`${names} can't be ordered for you any more, so nothing was ordered.`, `${names} ab aapke liye order nahi ho sakta, isliye order nahi hua.`],
+    CONFIRMATION_USED: ["That was already ordered, so I didn't order it again.", "Yeh pehle hi order ho chuka hai, isliye dobara nahi kiya."],
+    ADDRESS_REQUIRED: [
+      "There's no delivery address in your profile, so nothing was ordered. Please add one first.",
+      "Aapki profile mein address nahi hai, isliye order nahi hua. Pehle address daal dijiye.",
+    ],
+  }[code] ?? ["I couldn't place the order just now. Ask me for a preview to try again.", "Abhi order nahi ho paya. Dobara koshish ke liye preview maang lijiye."];
+  return language === "English" ? english! : hinglish!;
+}
 
 /** Before the question, when a yes came too late or the cart is no longer what was previewed. */
 export const previewedAgain = (language: Language, { lines, restaurant, address, eta_min }: Previewed) =>
