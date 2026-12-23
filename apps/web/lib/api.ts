@@ -20,6 +20,13 @@ export class ApiError extends Error {
 
 type ErrorBody = { error?: { code: string; message: string; details?: { fields?: Record<string, string[]> } } };
 
+/** Why a call failed. Nothing to read means that the API couldn't be reached. */
+export async function errorFrom(res: Response | undefined) {
+  const { error } = ((await res?.json().catch(() => undefined)) ?? {}) as ErrorBody;
+  if (!error) return new ApiError("Couldn't reach Twiggy. Please try again in a moment.");
+  return new ApiError(error.message, error.code, error.details?.fields);
+}
+
 /** Calls our API with the login cookie. Any failure is an ApiError whose message can be shown. */
 export async function callApi<T = undefined>(method: "GET" | "POST", path: string, body?: object): Promise<T> {
   const res = await fetch(path, {
@@ -27,11 +34,8 @@ export async function callApi<T = undefined>(method: "GET" | "POST", path: strin
     headers: { "content-type": "application/json" },
     body: body && JSON.stringify(body),
   }).catch(() => undefined);
-  const data: unknown = await res?.json().catch(() => undefined); // logging out answers with nothing
-  if (res?.ok) return data as T;
-  const error = (data as ErrorBody | undefined)?.error;
-  if (!error) throw new ApiError("Couldn't reach Twiggy. Please try again in a moment.");
-  throw new ApiError(error.message, error.code, error.details?.fields);
+  if (!res?.ok) throw await errorFrom(res);
+  return (await res.json().catch(() => undefined)) as T; // logging out answers with nothing
 }
 
 export const logIn = (login: { email: string; password: string }) => callApi<Profile>("POST", "/api/auth/login", login);

@@ -23,6 +23,7 @@ live link.
 - [x] Design settled (D35, D49 to D59)
 - [x] Risk checks: streaming through Vercel (D60), switching models mid-turn (D61), Next.js in place of the placeholder (D62)
 - [x] Log in with one-click demo users, and sign up (D63)
+- [x] Ask Genie for food: streamed replies, tool cards, saved messages (issue 23, D64)
 - [ ] Agent loop (AI SDK + MCP client on own `/mcp`), ask-vs-act policy, consent gate on `place_order`
 - [ ] Streaming chat UI with tool-call cards + live cart panel (G1)
 - [ ] Multi-turn edits: make it two, swap for less spicy, change restaurant
@@ -77,3 +78,6 @@ live link.
 - **Milestone 1 is done.** From the Claude Desktop test: every tool now has annotations, and `place_order` gives the real arrival time.
 - Tickets 1 to 4 of Milestone 2: the three risk checks (D60 to D62), and allergies mentioned after the cart is filled.
 - Issue 22: log in with one-click demo users, and sign up in one form.
+
+### 23 Dec
+- Issue 23: chat with Genie, who searches, fills the cart and previews. Sign-up returns every mistake at once.

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { Conversation } from "@/components/conversation";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { ApiError, callApi, type Profile } from "@/lib/api";
@@ -51,10 +52,10 @@ export function Chat() {
         </Button>
       </div>
       <FieldError>{error}</FieldError>
-      <p>You are logged in. Genie is still being built, and will chat with you here.</p>
-      <p className="text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Diet: {profile.diet}. Allergies: {profile.allergens.join(", ") || "none"}. Delivery to: {profile.address ?? profile.city}.
       </p>
+      <Conversation />
     </>
   );
 }

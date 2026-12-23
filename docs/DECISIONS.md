@@ -641,6 +641,8 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Saved as `json`, not `jsonb`,** which would reorder the keys of tool calls that go back to the model.
 - **The log gets only an error's message.** The AI SDK's errors hold the whole request, with what the user wrote.
 - **Trade-off:** in the audit log, Genie's calls look like any other MCP client's.
+- **In the browser,** each tool call is a card whose label is written by code from the result ("Updated the cart: 2 × Schezwan Fried Rice,
+  ₹456"). It opens to show the tool's name, input and answer as they were.
 
 ### D65 · "Whichever delivers fastest" compares every option (extends D30, D40) ✅ 23 Dec
 - **Context:** search returns the 5 best-rated restaurants, so an assistant could only pick the fastest of those. For "dosa" the first
