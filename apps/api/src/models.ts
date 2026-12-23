@@ -68,8 +68,9 @@ async function* stepOf(model: Model, params: StreamParams, firstMs: number, step
 /**
  * One model made of several, tried in this order (D35, D69). If one fails before it has said a word, the next does the step instead.
  * After that the step ends in an error: whoever shows the words must clear them and ask again, and then gets the next model.
+ * The last one left to try gets `lastFirstMs` to start, because a slow answer is better than none.
  */
-export function withFallback(models: Model[], { firstMs = 10_000, stepMs = 20_000, skipMs = 90_000, now = Date.now } = {}) {
+export function withFallback(models: Model[], { firstMs = 10_000, lastFirstMs = 25_000, stepMs = 20_000, skipMs = 90_000, now = Date.now } = {}) {
   const skippedUntil = new Map<Model, number>();
 
   function skip(model: Model, error: unknown) {
@@ -84,9 +85,11 @@ export function withFallback(models: Model[], { firstMs = 10_000, stepMs = 20_00
       specificationVersion: "v4",
       wrapStream: async ({ params }) => {
         const ready = models.filter((model) => (skippedUntil.get(model) ?? 0) <= now());
+        const toTry = ready.length > 0 ? ready : models;
         let last: unknown;
-        for (const model of ready.length > 0 ? ready : models) {
-          const step = stepOf(model, params, firstMs, stepMs);
+        for (const model of toTry) {
+          const longer = model === toTry.at(-1) ? lastFirstMs - firstMs : 0;
+          const step = stepOf(model, params, firstMs + longer, stepMs + longer);
           const opening: StreamPart[] = [];
           try {
             // Up to the first word, or to the end of a step without any.

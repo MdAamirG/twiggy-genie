@@ -27,7 +27,7 @@ describe("withFallback", () => {
   const fallback = (...models: { model: MockLanguageModelV4 }[]) =>
     withFallback(
       models.map(({ model }) => model),
-      { firstMs: 200, stepMs: 1000, now: () => clock.now },
+      { firstMs: 200, lastFirstMs: 600, stepMs: 1000, now: () => clock.now },
     );
   const ask = async (model: ReturnType<typeof withFallback>, abortSignal?: AbortSignal) => {
     const result = streamText({ model, prompt: "hi", maxRetries: 0, abortSignal, onError: () => {} });
@@ -121,6 +121,40 @@ describe("withFallback", () => {
     const started = performance.now();
     expect((await ask(fallback(hanging({ type: "stream-start", warnings: [] }), b))).text).toBe("Hello.");
     expect(performance.now() - started).toBeLessThan(700);
+  });
+
+  describe("the last one left to try gets longer to start, because after it there is only \"busy\"", () => {
+    /** Answers after `ms`. */
+    const slow = (modelId: string, ms: number) => {
+      const parts = [{ type: "text-start", id: "1" }, { type: "text-delta", id: "1", delta: "At last." }, { type: "text-end", id: "1" }, { type: "finish", finishReason: { unified: "stop" }, usage: { inputTokens: {}, outputTokens: {} } }];
+      const stream = () => new ReadableStream({ start: (c) => void setTimeout(() => { parts.forEach((part) => c.enqueue(part)); c.close(); }, ms) });
+      return { model: new MockLanguageModelV4({ modelId, doStream: () => Promise.resolve({ stream: stream() }) }) };
+    };
+
+    test("the last is waited for, and the ones before it aren't", async () => {
+      expect(await ask(fallback(slow("a", 400), slow("b", 400)))).toEqual({ text: "At last.", error: undefined, answeredBy: "b" });
+    });
+
+    test("also when the others are being skipped, or there is only one", async () => {
+      const a = scriptedModel("a");
+      a.script.push({ error: apiError(429) });
+      const model = fallback(a, slow("b", 400));
+      await ask(model);
+      expect((await ask(model)).answeredBy).toBe("b");
+      expect((await ask(fallback(slow("only", 400)))).answeredBy).toBe("only");
+    });
+
+    test("but not for ever", async () => {
+      const started = performance.now();
+      expect((await ask(fallback(hanging()))).error).toMatchObject({ message: "nothing after 600 ms" });
+      expect(performance.now() - started).toBeLessThan(1000);
+    });
+
+    test("once it has started, it has as long to finish as any other", async () => {
+      const started = performance.now();
+      expect((await ask(fallback(hanging({ type: "text-start", id: "1" })))).error).toMatchObject({ message: "not done after 1400 ms" });
+      expect(performance.now() - started).toBeGreaterThan(1300);
+    });
   });
 
   test("one that has started gets longer, but not for ever", async () => {

@@ -698,6 +698,8 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Rejected:** holding each step back until it is complete, as first built. It needs no reset, but the reply appears all at once.
 - **The 20 seconds are per model, not per step** (changes D56). Otherwise 10 seconds of silence from one model would leave the next only 10.
   The turn still ends after 75.
+- **The last model left to try may take 25 seconds to start,** and 35 in all (changed 23 Dec). After it there is only "Genie is busy", and in a
+  replay the free OpenRouter model was given up on at 10 seconds twice. Three slow models take 45 seconds at most to start, within the turn's 75.
 - **A model that failed in any way is skipped for 90 seconds,** or for as long as its `Retry-After` says. If all are being skipped, all are
   tried. This is in memory, for all users together.
 - **OpenRouter** through `@ai-sdk/openai-compatible`, and only if both its key and `OPENROUTER_MODEL` are set.

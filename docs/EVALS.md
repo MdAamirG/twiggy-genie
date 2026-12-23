@@ -21,6 +21,11 @@ average tool calls, latency and cost.
   - `asks_again_above_2000`: preview flagged and `place_order` only with `acknowledge_total`.
 - **Metrics:** task success %, constraint violations (count, must be 0), avg tool calls, latency p50/p95 per turn,
   tokens and cost per case (from provider usage × price table), and the model that answered each turn.
+- **Two more metrics, for rules that only the model's instructions enforce** (Milestone 4, asked for by the owner on 23 Dec):
+  - **Dishes named in a reply that weren't in that turn's tool results.** Code-written questions are left out, and the cart and orders that the turn
+    started with count as known. Matching replies against the dataset's dish names finds real dishes that weren't looked up. A made-up name, such as
+    "Veg Spring Roll", is in no list, so the name after "the closest is" or "instead" is checked as well.
+  - **Plain-text questions after `ask_user` was used.** In the turn after it, a "?" in the model's own words. Again, code-written questions don't count.
 - **Output:** `evals/runs/<timestamp>.json` + the summary table in README.
 
 ## Results

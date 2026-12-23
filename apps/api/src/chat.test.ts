@@ -841,6 +841,28 @@ describe("a craving gets a choice", () => {
     expect([outputs[0], outputs[2]]).toMatchObject([{ error: { code: "VALIDATION_ERROR" } }, { error: { code: "VALIDATION_ERROR" } }]);
   });
 
+  test("G-BUTTON: a dish that search didn't return is never a button, whatever else the model has read or says", async () => {
+    const user = await newUser();
+    const [one, two] = await sweets(user);
+    genie.script.push(
+      { calls: [search, ["get_menu", { restaurant_id: "R001" }], offer([one.id, "D0001"]), offer([one.id, two.id, "D9999"]), offer(["Veg Spring Roll", "Fruit Salad"])] },
+      { calls: [["offer_dishes", { question: "Which?", dish_ids: [one.id, two.id], options: [{ label: "Veg Spring Roll", message: "Veg Spring Roll" }] }]] },
+    );
+    const { outputs, question } = await say(user, "something sweet");
+    expect(outputs.slice(2, 5)).toMatchObject([1, 2, 3].map(() => ({ error: { code: "VALIDATION_ERROR" } })));
+    expect(question!.options.map(({ label }) => label)).toEqual([one.name, two.name]);
+    expect(JSON.stringify(question)).not.toContain("Spring Roll");
+  });
+
+  test("G-BUTTON: nor is one from an earlier turn's search", async () => {
+    const user = await newUser();
+    const [one, two] = await sweets(user);
+    genie.script.push({ calls: [search] }, { text: "There are sweets." });
+    const { chat_id } = await say(user, "any sweets?");
+    genie.script.push({ calls: [offer([one.id, two.id])] }, { text: "Let me look." });
+    expect((await say(user, "something sweet", chat_id)).question).toBeUndefined();
+  });
+
   test("the tool isn't on /mcp", async () => {
     const client = await api.connect["SDK v2 client"](await api.evalToken());
     expect((await client.listTools()).tools.map((tool) => tool.name)).not.toContain("offer_dishes");
