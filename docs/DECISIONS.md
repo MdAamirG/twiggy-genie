@@ -689,6 +689,8 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 ### D69 · How Genie changes model, and what Retry does (details of D35, D56, D61) ✅ 23 Dec
 - **Genie's words are shown as the model writes them,** because streamed replies are part of what the chat is judged on (G1). A tool call is
   passed on only once its step is complete, so one that was cut off never runs.
+- **One word every 25 ms,** with the AI SDK's `smoothStream`, because Gemini sends one or two whole sentences at a time. A usual reply takes
+  about a second longer to finish.
 - **A model that fails before its first word** is replaced without a trace.
 - **After its first word,** the server sends a `data-reset` part. The page clears the words that are out, and the next model goes on from the
   last finished step, so nothing is done twice. The broken words aren't saved and the next model doesn't see them. At most three replies

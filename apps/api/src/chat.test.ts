@@ -190,19 +190,22 @@ describe("when models fail (issue 30)", () => {
     const slow = await startApi({ model });
     const res = await slow.send("POST", "/api/chat", { bearer: await slow.evalToken(), body: { message: "hi" } });
     send.enqueue({ type: "text-start", id: "1" } as never);
-    send.enqueue({ type: "text-delta", id: "1", delta: "Hel" } as never);
+    send.enqueue({ type: "text-delta", id: "1", delta: "Hello " } as never);
     const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
     let read = "";
     // Would run into the test's time limit if it were held back.
     for (let part = await reader.read(); !part.done; part = await reader.read()) {
       read += part.value;
-      if (read.includes('"Hel"')) break;
+      if (read.includes('"Hello "')) break;
     }
-    expect(read).toContain('"Hel"');
-    send.enqueue({ type: "text-delta", id: "1", delta: "lo" } as never);
+    expect(read).toContain('"Hello "');
+    send.enqueue({ type: "text-delta", id: "1", delta: "there, " } as never);
+    send.enqueue({ type: "text-delta", id: "1", delta: "what would you like?" } as never);
     send.enqueue({ type: "finish", finishReason: { unified: "stop" }, usage: { inputTokens: {}, outputTokens: {} } } as never);
     for (let part = await reader.read(); !part.done; part = await reader.read()) read += part.value;
-    expect(read).toContain('"lo"');
+    // Gemini sends whole sentences at once. The browser still gets one word after the other.
+    const words = read.split("\n\n").flatMap((event) => (event.includes('"text-delta"') ? [(JSON.parse(event.slice(6)) as { delta: string }).delta] : []));
+    expect(words).toEqual(["Hello ", "there, ", "what ", "would ", "you ", "like?"]);
     await slow.stop();
   });
 

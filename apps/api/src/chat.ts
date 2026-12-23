@@ -8,6 +8,7 @@ import {
   createUIMessageStreamResponse,
   isStepCount,
   type LanguageModel,
+  smoothStream,
   streamText,
   toUIMessageStream,
   type UIMessage,
@@ -118,6 +119,7 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
             stopWhen: [isStepCount(MAX_STEPS - before), genie.isAsking],
             prepareStep: ({ stepNumber }) => ({ activeTools: before + stepNumber === MAX_STEPS - 1 ? [] : usual }),
             timeout: { toolMs: TIMEOUT.toolMs, totalMs: Math.max(1, Math.round(TIMEOUT.totalMs - (performance.now() - started))) },
+            experimental_transform: smoothStream({ delayInMs: 25 }), // word by word, though Gemini sends whole sentences
             maxRetries: 0, // the next model is asked instead
             onStepEnd: ({ response, usage, finishReason }) => {
               if (finishReason === "error") return;
