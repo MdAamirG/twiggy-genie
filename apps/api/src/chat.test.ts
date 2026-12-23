@@ -567,6 +567,36 @@ describe("changing the order in a few words (issue 29, D54)", () => {
     expect(await cartOf(user)).toMatchObject({ lines: [{ dish_id: "D0001" }], exclusions: ["peanut"] });
   });
 
+  test("a first message about spice isn't about the dish that was left in the cart", async () => {
+    const user = await newUser();
+    await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001" } });
+    genie.script.push({ text: "." }, { text: "." });
+    const { chat_id } = await say(user, "something not too spicy");
+    expect(told()).not.toContain("- Milder");
+    await say(user, "one biryani, not too spicy", chat_id);
+    expect(told()).toMatch(/- Milder.*Only if.*in its place.*names another dish.*question/);
+  });
+
+  test("a cart that is put back twice in a turn isn't doubled", async () => {
+    const user = await newUser({ allergens: ["peanut"] });
+    await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001" } });
+    // The first is refused for its peanuts, the second because of the restaurant.
+    genie.script.push({ calls: [add("D0001", { mode: "set", quantity: 0 }), add("D2103"), add("D2114")] });
+    await say(user, "order sweet instead");
+    expect((await cartOf(user)).lines).toMatchObject([{ dish_id: "D0001", quantity: 1 }]);
+  });
+
+  test("on a retry, what the stopped turn added wasn't left from before", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = await newUser();
+    genie.script.push({ calls: [add("D0001")] }, { error: new Error("down") }, { text: "One dosa." });
+    const { chat_id } = await say(user, "a dosa");
+    await (await api.send("POST", "/api/chat", { ...user, body: { chat_id, message: "a dosa", retry: true } })).text();
+    expect(told()).toContain("in focus: 1 × Mysore Masala Dosa");
+    expect(told()).not.toMatch(/left from before this chat/);
+    log.mockRestore();
+  });
+
   test("a cart left from earlier is mentioned in a new chat, once", async () => {
     const user = await newUser();
     await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001" } });

@@ -147,7 +147,7 @@ export async function genieTools({ client, db, user, language, now, message, all
       // Emptying the cart ended its exclusions, but this is a swap, whichever call came first (D54).
       await keepExclusions({ db, user, now: now() }, kept.exclusions as Allergen[]);
       // A model may also empty the cart dish by dish and then go elsewhere. The cart is put back, so that the add below is refused.
-      if (kept.restaurant.id !== to) for (const { dish_id, quantity } of kept.lines) await run("add_to_cart", { dish_id, quantity });
+      if (kept.restaurant.id !== to) for (const { dish_id, quantity } of kept.lines) await run("add_to_cart", { dish_id, quantity, mode: "set" });
     }
     const output = await run("add_to_cart", { ...input, replace_cart });
     if (failed(output)) {

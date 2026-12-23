@@ -143,8 +143,8 @@ async function answer(
         const filter = claimFilter(() => genie.allergies().unknown);
         const facts = [
           ...stateOf(user, genie),
-          ...(await aboutChanges(genie, focus, asksForMilder(message) && !added)),
-          ...(history.length === 0 && genie.cart.lines.length > 0
+          ...(await aboutChanges(genie, focus, history.length > 0 && asksForMilder(message) && !added)),
+          ...(history.length === 0 && !added && genie.cart.lines.length > 0
             ? ["- This cart is left from before this chat. Say what was already in it. If the user wants something else instead, call add_to_cart all the same: the app asks about the cart."]
             : []),
           ...(genie.saidLimit
@@ -434,11 +434,12 @@ async function aboutChanges({ cart, run }: Genie, focus: Cart["lines"][number] |
     .sort((a, b) => difference(a) - difference(b))
     .filter(({ name }, at, all) => all.findIndex((other) => withoutSize(other.name) === withoutSize(name)) === at)
     .slice(0, 3);
+  const when = "Only if the user wants something milder in its place. If their message names another dish, search for that one. If it only asks a question, answer it.";
   return [
     ...facts,
     closest.length > 0
-      ? `- Milder than ${name} (spice ${current.spice_level}) and safe, the most alike first: ${closest.map((dish) => `${dish.name} (${dish.id}), spice ${dish.spice_level}, ${rupees(dish.price)}`).join("; ")}. If the user wants a milder dish instead, swap it now for the first, with quantity ${quantity}, and say so. Don't search.`
-      : `- Milder: nothing that is safe for the user at ${cart.restaurant!.name} is milder than ${name} (spice ${current.spice_level}). Say so, then search for mild dishes with spice_max ${Math.max(0, current.spice_level - 1)} and call offer_dishes.`,
+      ? `- Milder than ${name} (spice ${current.spice_level}) and safe, the most alike first: ${closest.map((dish) => `${dish.name} (${dish.id}), spice ${dish.spice_level}, ${rupees(dish.price)}`).join("; ")}. ${when} To swap: take the first, with quantity ${quantity}, without a search, and say so.`
+      : `- Milder: nothing that is safe for the user at ${cart.restaurant!.name} is milder than ${name} (spice ${current.spice_level}). ${when} Then say that there is nothing milder, search for mild dishes with spice_max ${Math.max(0, current.spice_level - 1)} and call offer_dishes.`,
   ];
 }
 
