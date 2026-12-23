@@ -928,6 +928,9 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **`view_cart` isn't offered to Genie's model,** which reads the cart in its instructions and in each result of `add_to_cart`. MCP clients still have it.
 - **Rejected:** fixed text instead of the model's reply, which would save one more request, but streamed replies are part of what the chat is judged on (G1).
 - **The turn report names the model of each step** in `models`, in order.
+- **Measured on the live site, 23 Dec, after the change:** 25 requests in 9 turns that ended in a preview, 2.8 on average (4.2 before, in 13 turns).
+  A new order takes 3, "make it two" 2, tracking 2, cancelling 2, and a yes none. `gemini-3.1-flash-lite` answered all of these, because the
+  first model was out of quota for the day.
 - **Trade-offs:** a restart forgets the count, which is why one request is left over. During a deploy two servers run for a moment and don't
   count each other. The first model also uses up its 500 requests a day sooner than if both shared the turns.
 

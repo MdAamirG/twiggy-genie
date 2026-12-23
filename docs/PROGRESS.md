@@ -98,5 +98,5 @@ live link.
 - Issues 25, 27, 28 and 29: limits and allergies said in chat are applied by code, a card offers to save an allergy, and an order can be
   changed in a few words. Demo accounts can't save an allergy.
 - Genie goes over to its second model before the first reaches its limit for the minute (D92). Local checks with real models use Gemma (D93).
-- Issue 33, the live check: all the orders worked. It found a swap that left both dishes in the cart, fixed in the note for the model and by
-  a refusal (D94). `pnpm smoke` now also places and cancels an order through Genie on a deployed address.
+- Issue 33, the live check: all the orders worked, some after a "busy" turn. It found a swap that left both dishes in the cart. The note for the model is
+  now explicit, and removing the wrong dish is refused (D94); a real model is still to confirm it. `pnpm smoke` now also places and cancels an order through Genie on a deployed address.

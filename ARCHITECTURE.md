@@ -134,7 +134,8 @@ them are documented at `/api/docs`, from the specification at `/api/openapi.json
 | `GET /api/orders/latest`, `GET /api/orders/:order_id` | `track_order` |
 | `POST /api/orders/:order_id/cancel` | `cancel_order` |
 
-**Genie over REST** (D64): `POST /api/chat` with `{chat_id?, message}` answers with the AI SDK's UI message stream. Without a
+**Genie over REST** (D64): `POST /api/chat` with `{chat_id?, message, confirmation_id?, retry?}` answers with the AI SDK's UI message stream. `confirmation_id`
+says which preview the order button belongs to, and `retry` goes on with a turn that stopped. Without a
 `chat_id` it starts a new chat, whose id is in the stream's first event. `GET /api/chat/:chat_id` reads a chat back after a reload (D88). It takes a login session or a bearer token, like the routes above.
 
 **Error codes.** Append-only: never rename or remove one (D33).
