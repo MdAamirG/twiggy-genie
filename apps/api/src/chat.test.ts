@@ -1257,6 +1257,46 @@ describe("G-UNKNOWN: an allergy that we can't check (D54, D89)", () => {
     expect(JSON.stringify(await api.db.select().from(messages).where(eq(messages.conversation_id, chat_id)))).not.toMatch(/completely safe|It's safe|bilkul safe/);
   });
 
+  test.each<[string, string, string]>([
+    ["These are all safe for your kiwi allergy. Which one?", "something sweet", "Which one?"],
+    ["Which of these is safe for you?", "something sweet", "Which one would you like?"],
+    ["Inmein se kaunsa aapke liye safe hai?", "kuch meetha chahiye", "Inmein se kaunsa chahiye?"],
+  ])("nor in a question the model words, with its buttons: %j", async (question, message, asked) => {
+    const user = await newUser({ city: "Bengaluru" });
+    const { chat_id } = await say(user, "I have a kiwi allergy");
+    genie.script.push({ calls: [["search_restaurants", { cuisine: "Desserts" }]] });
+    const sweets = await say(user, "sweets", chat_id);
+    const dishes = (sweets.outputs[0] as { restaurants: { dishes: { id: string; name: string }[] }[] }).restaurants.flatMap((place) => place.dishes);
+    const names = (name: string) => name.replace(/ \(.*\)$/, "");
+    const dish_ids = dishes.filter((dish, at) => dishes.findIndex((other) => names(other.name) === names(dish.name)) === at).slice(0, 2).map(({ id }) => id);
+    genie.script.length = 0;
+    genie.script.push({ calls: [["search_restaurants", { cuisine: "Desserts" }]] }, { calls: [["offer_dishes", { question, dish_ids }]] });
+    const { text, question: shown } = await say(user, message, chat_id);
+    expect(text.endsWith(asked)).toBe(true);
+    expect(text).toMatch(/can't check for kiwi|jaanch/);
+    expect(text).not.toContain("safe");
+    expect(shown).toMatchObject({ kind: "choice", options: [{}, {}] });
+  });
+
+  test("a word like \"still\" doesn't mention til, sesame in Hindi", async () => {
+    genie.script.push({ text: "It is still open. There is til in it." });
+    expect((await say(await newUser(), "mujhe til se allergy hai")).text).toMatch(/^It is still open\. Til ki jaanch/);
+  });
+
+  test("the second question for a high total warns as well", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0001", quantity: 7 }], ["preview_order", {}]] }, { text: "." });
+    const { chat_id } = await say(user, "7 dosas, I have a kiwi allergy");
+    expect((await say(user, "yes", chat_id)).text).toContain(`${WARNING} Not ordered yet. Place it for exactly ₹2,401?`);
+  });
+
+  test("a model that breaks off within its first sentence is still replaced by the next one", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    genie.script.push({ text: "Let me look for", breaks: true }, { text: "What would you like?" });
+    expect((await say(await newUser(), "I have a kiwi allergy")).text).toContain("What would you like?");
+    log.mockRestore();
+  });
+
   test("without such an allergy, Genie may say that a dish is safe", async () => {
     genie.script.push({ text: "It's safe for you: it has no peanuts." });
     expect((await say(await newUser(), "I'm allergic to peanuts, is the dosa ok?")).text).toBe("It's safe for you: it has no peanuts.");

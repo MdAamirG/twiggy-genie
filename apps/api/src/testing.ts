@@ -33,7 +33,7 @@ export function scriptedModel(modelId = "scripted") {
               ? [
                   { type: "text-start" as const, id },
                   ...text.split(/(?<= )/).map((delta) => ({ type: "text-delta" as const, id, delta })),
-                  { type: "text-end" as const, id },
+                  ...(breaks ? [] : [{ type: "text-end" as const, id }]),
                 ]
               : []),
             ...calls.map(([toolName, input], n) => ({

@@ -180,6 +180,9 @@ describe("allergies in a message (D54, D89)", () => {
     ["a vegetarian dinner without dairy under 350", ["dairy"], []],
     ["anything without nuts, soy or egg", ["egg", "peanut", "soy", "tree_nut"], []],
     ["no dairy products please", ["dairy"], []],
+    ["I don't have dairy", ["dairy"], []],
+    ["I can't have gluten", ["gluten"], []],
+    ["make sure there's no egg in it", ["egg"], []],
     ["no peanuts, egg biryani please", ["peanut"], []],
     ["a nut-free, egg-free meal", ["egg", "peanut", "tree_nut"], []],
     ["I can't eat gluten", ["gluten"], []],
@@ -195,6 +198,7 @@ describe("allergies in a message (D54, D89)", () => {
   test.each([
     ...["no, egg fried rice please", "No egg fried rice then?", "no I want the paneer one", "not the paneer one, the egg one"],
     ...["why can't I order egg fried rice", "don't you have egg biryani", "is there no fish curry?", "is there no fish?", "I can't find fish"],
+    ...["you don't have paneer?", "they don't have fish", "you have no paneer", "there's no fish on the menu", "there is no egg", "Allergies: none", "I'm allergic to nothing"],
     ...["does this have peanuts?", "isme peanut hai kya?", "paneer nahi hai kya", "egg fried rice mat bhejna", "one egg biryani and a fish curry"],
     ...["I am not lactose intolerant", "does the restaurant allow allergic people", "paneer tikka please. I have an allergy"],
     ...["I'm not allergic to peanuts", "I have no allergies", "I don't have any allergies", "no nut allergy", "koi allergy nahi hai", "mujhe peanut se allergy nahi hai"],

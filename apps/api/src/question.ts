@@ -174,6 +174,12 @@ export function cantCheck(language: Language, unknown: string[]) {
   return language === "English" ? `I can't check for ${list("or")}, so please ask the restaurant before you order.` : hinglish[0]!.toUpperCase() + hinglish.slice(1);
 }
 
+/** In place of a question of the model's that called a dish safe. */
+export const plainQuestion = (language: Language, kind: Question["kind"]) =>
+  kind === "choice"
+    ? { English: "Which one would you like?", Hinglish: "Inmein se kaunsa chahiye?" }[language]
+    : { English: "What would you like to eat?", Hinglish: "Aap kya khana chahenge?" }[language];
+
 export const askForConsent = (language: Language, total: number) =>
   language === "English"
     ? `Not ordered yet. Place this order for ${rupees(total)}?`

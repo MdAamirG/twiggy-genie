@@ -17,7 +17,7 @@ import {
   type UIMessageStreamWriter,
 } from "ai";
 import { failed, genieTools } from "./genie-tools.ts";
-import { type ActiveOrder, arrivalOf, askAboutSweets, askAgain, cantCheck, CODE_CALL, type Consent, consentButton, describeOrder, forModel, lastQuestion, noted, notOrdered, ordered, previewedAgain, type Question, recent, wantedSweets } from "./question.ts";
+import { type ActiveOrder, arrivalOf, askAboutSweets, askAgain, cantCheck, CODE_CALL, type Consent, consentButton, describeOrder, forModel, lastQuestion, noted, notOrdered, ordered, plainQuestion, previewedAgain, type Question, recent, wantedSweets } from "./question.ts";
 
 const MAX_STEPS = 8;
 /** One for each model (D35). */
@@ -120,12 +120,11 @@ async function answer(
         }
         const { tools } = genie;
         const { known, unknown } = genie.allergies();
-        /** Set once a sentence of the model's was held back. */
-        let withheld = false;
+        const filter = claimFilter(() => genie.allergies().unknown);
         const facts = [
           ...stateOf(user, genie),
           ...(known.length > 0
-            ? [`- Allergies the user said in this chat: ${known.join(", ")}. The app adds them to every search, add and preview, and the chat can't take one back. If the user says that one is fine after all, answer in their language: "I keep it for this chat, to be safe. To order without it, empty the cart and tap New chat."`]
+            ? [`- Allergies the user said in this chat: ${known.join(", ")}. The app adds them to every search, add and preview, and the chat can't take one back. If the user says that one is fine after all, answer in their language: "I keep it for this chat, as a precaution. To order without it, empty the cart and tap New chat."`]
             : []),
           ...(allergiesIn(message).known.some((key) => known.includes(key))
             ? [`- They have just said one. If you mention it, use exactly these words: "${noted(language, known)}"`]
@@ -159,7 +158,7 @@ async function answer(
             prepareStep: ({ stepNumber }) => ({ activeTools: before + stepNumber === MAX_STEPS - 1 ? [] : genie.offered }),
             timeout: { toolMs: TIMEOUT.toolMs, totalMs: Math.max(1, Math.round(TIMEOUT.totalMs - (performance.now() - started))) },
             experimental_transform: [
-              withoutClaims(() => genie.allergies().unknown, () => (withheld = true)),
+              filter.stream,
               smoothStream({ delayInMs: 25 }), // word by word, though Gemini sends whole sentences
             ],
             maxRetries: 0, // the next model is asked instead
@@ -181,7 +180,7 @@ async function answer(
             if (chunk.type === "text-delta") replied = true;
             writer.write(chunk);
           }
-          if (!stopped || !replied) break;
+          if (!stopped || (!replied && !filter.holding())) break;
           writer.write({ type: "data-reset", data: {} }); // the page clears the words that are out
           replied = false;
         }
@@ -193,7 +192,9 @@ async function answer(
           return;
         }
         const cantBeChecked = genie.allergies().unknown;
-        const warn = (withheld || allergiesIn(message).unknown.length > 0 || cantBeChecked.length > reported.length) && asking?.question.kind !== "consent";
+        // The model words these two itself.
+        if (asking?.question.kind === "choice" || asking?.question.kind === "open") asking.text = filter.text(asking.text) || plainQuestion(language, asking.question.kind);
+        const warn = (filter.withheld() || allergiesIn(message).unknown.length > 0 || cantBeChecked.length > reported.length) && asking?.question.kind !== "consent";
         if (warn) write(cantCheck(language, cantBeChecked)!);
         if (asking) {
           write(asking.text);
@@ -246,23 +247,36 @@ const CLAIM = /\b(safe|safely|harmless|suitable|worry|worries|problem|risk|(fine
  * While the user has an allergy that we can't check, holds back the model's sentences that call a dish safe or speak of the allergy
  * (G-UNKNOWN). Code says what is true instead. A claim in other words can still get through.
  */
-function withoutClaims(unknown: () => string[], onWithheld: () => void) {
-  return () => {
-    let rest = "";
-    const isClaim = (sentence: string) => CLAIM.test(sentence) || unknown().some((word) => sentence.toLowerCase().includes(word));
-    return new TransformStream<TextStreamPart<ToolSet>, TextStreamPart<ToolSet>>({
-      transform(part, controller) {
-        if (part.type === "text-delta" && unknown().length > 0) rest += part.text;
-        else if (part.type !== "text-end") return controller.enqueue(part);
-        const sentences = rest.split(/(?<=[.!?।\n]\s+)(?=\S)/);
-        rest = part.type === "text-end" ? "" : sentences.pop()!; // may not be complete
-        for (const text of sentences) {
-          if (isClaim(text)) onWithheld();
-          else if (text) controller.enqueue({ type: "text-delta", id: part.id, text });
-        }
-        if (part.type === "text-end") controller.enqueue(part);
-      },
+function claimFilter(unknown: () => string[]) {
+  let withheld = false;
+  let rest = "";
+  const isClaim = (sentence: string) =>
+    unknown().length > 0 && (CLAIM.test(sentence) || unknown().some((word) => new RegExp(`(?<!\\p{L})${word.replace(/s$/, "")}s?(?!\\p{L})`, "iu").test(sentence)));
+  const sentencesOf = (text: string) => text.split(/(?<=[.!?।\n]\s+)(?=\S)/);
+  const honest = (sentences: string[]) =>
+    sentences.filter((sentence) => {
+      const claim = isClaim(sentence);
+      withheld ||= claim;
+      return !claim;
     });
+  return {
+    withheld: () => withheld,
+    /** Whether the model has begun a sentence that isn't out yet. */
+    holding: () => rest !== "",
+    text: (text: string) => honest(sentencesOf(text)).join("").trim(),
+    stream: () => {
+      rest = "";
+      return new TransformStream<TextStreamPart<ToolSet>, TextStreamPart<ToolSet>>({
+        transform(part, controller) {
+          if (part.type === "text-delta" && unknown().length > 0) rest += part.text;
+          else if (part.type !== "text-end") return controller.enqueue(part);
+          const sentences = sentencesOf(rest);
+          rest = part.type === "text-end" ? "" : sentences.pop()!; // may not be complete
+          for (const text of honest(sentences)) if (text) controller.enqueue({ type: "text-delta", id: part.id, text });
+          if (part.type === "text-end") controller.enqueue(part);
+        },
+      });
+    },
   };
 }
 
@@ -282,7 +296,7 @@ function writeText(writer: UIMessageStreamWriter, text: string) {
  */
 async function order(
   writer: UIMessageStreamWriter,
-  { run, consentTo }: Awaited<ReturnType<typeof genieTools>>,
+  { run, consentTo, allergies }: Awaited<ReturnType<typeof genieTools>>,
   language: Language,
   agreed: Consent,
   /** From the button, or else the preview that was asked about. */
@@ -307,7 +321,7 @@ async function order(
     if (agreed.needs_acknowledgement && !agreed.acknowledged) {
       const { why, text } = askAgain(language, total);
       writeText(writer, why);
-      ask(text, { ...agreed, acknowledged: true, options: consentButton(language, total) });
+      ask([cantCheck(language, allergies().unknown), text].filter(Boolean).join(" "), { ...agreed, acknowledged: true, options: consentButton(language, total) });
       return;
     }
     const placed = await show("place_order", { confirmation_id, ...(agreed.acknowledged && { acknowledge_total: total }) });

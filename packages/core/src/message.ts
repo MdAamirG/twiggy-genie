@@ -129,7 +129,7 @@ const NOT_A_FOOD = new Set(
     "every both only just too really very again now today tonight instead then so because since do does did can could would want need like love give show " +
     "severe serious bad mild slight strong terrible huge known common food foods dish dishes product products item items allergy allergies allergic allergen " +
     "allergens intolerant intolerance please pls plz thanks find order check checking handle list tell avoid consider mind remember update save add added " +
-    "remove filter something anything things stuff one two make " +
+    "remove filter something anything nothing none things stuff one two make " +
     "mujhe muje mere meri mera mein main hum humko hai hain hu hoon ho ko ka ki ke se bhi aur ya koi kuch kya bahut thoda sab yeh ye woh wo toh bhai yaar"
   ).split(" "),
 );
@@ -142,6 +142,9 @@ const NOT_ALLERGIC = [
 ];
 /** Each stands right before the food to leave out: "no peanuts", "don't add egg", "bina anda ke". */
 const LEAVE_OUT = /\b(no|without|avoid|avoiding|exclude|excluding|bina|(dont|do not|cant|cannot) (eat|have|add|put|include|take|tolerate|digest|want))( any| added)?$/;
+/** "You don't have paneer?" and "there's no fish" are about the menu, but "make sure there's no egg" isn't. */
+const ABOUT_MENU = /\b((you|u|they) (dont|do not) have|(have|there|theres|there (is|are)) no)( any)?$/;
+const ASKS_FOR_IT = /\b(sure|ensure|please|pls|plz|should|must)\b/;
 /** And these right after it: "egg free", "peanut mat dalna", "ande ke bina". */
 const LEFT_OUT = /^(free|ke bina|(mat|nahin?|na) (da+l\w*|de|dena|do|rakh\w*|bhej\w*|kha+\w*|cha+hi?ye|chalega|lena))\b/;
 
@@ -201,7 +204,9 @@ export function allergiesIn(message: string): Allergies {
       }
 
       // Only an allergen on its own: in "no egg fried rice", the egg is part of a dish.
-      if (LEAVE_OUT.test(tokens.slice(Math.max(0, at - 2), at + 1).join(" ")) && !(token === "no" && sentence.trimEnd().endsWith("?"))) {
+      const upToHere = tokens.slice(Math.max(0, at - 4), at + 1).join(" ");
+      const aboutMenu = (token === "no" && sentence.trimEnd().endsWith("?")) || (ABOUT_MENU.test(upToHere) && !ASKS_FOR_IT.test(words));
+      if (LEAVE_OUT.test(upToHere) && !aboutMenu) {
         for (let from = at + (["any", "added"].includes(tokens[at + 1] ?? "") ? 2 : 1); ; from++) {
           const length = [2, 1].find((count) => tokens.slice(from, from + count).every(isFood) && toAllergens(tokens.slice(from, from + count).join(" ")).length > 0);
           if (!length || isFood(tokens[from + length])) break;
