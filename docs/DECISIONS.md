@@ -896,3 +896,16 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Unchanged:** "paneer" in a profile or in `exclude_allergens` means dairy, because core can't tell there whether it is an allergy.
 - **Trade-offs:** paneer inside a dish with another name, such as Veg Thali, isn't seen. "No milk" and "no butter" still rule out all dairy: no dish is
   named after milk, and "no butter" would otherwise leave dishes cooked in it. Like "no chicken", it holds for that message, not for the whole chat.
+
+### D91 · How the limit for an order is read and kept (details of D58) ✅ 23 Dec
+- **Read by code** from each message, in English and Hinglish: "under 300", "budget 400", "300 ke andar", "under 1k", "budget 300-400" (the higher).
+  A price per dish ("each under 150", "150 per plate"), a time and "max 2 dosas" aren't limits. Of two in one message, the lower counts.
+- **Kept without a table:** worked out from the chat's saved messages since its last order, like the allergies (D89). So it ends with the order.
+- **The newest wins,** also when it is higher. Core still caps it at the profile's budget.
+- **Passed to every preview, whatever the model passes.** Without a limit from the user, the model's own number counts, because it may understand
+  what code doesn't ("three hundred"). Not if it is a limit that has ended or a price per dish.
+- **A new limit cancels the pending preview** without code of its own: that message isn't a yes, and a yes counts only for Genie's latest question (D86).
+- **The second question says why:** "₹686 is above your limit of ₹400", or that it is above the limit for a single yes (₹2,000).
+- **Not forced on search:** Genie is told to look for cheaper dishes, but the user may still choose a dearer one, with the second yes.
+- **Trade-offs:** a limit in words or in Devanagari counts only if the model passes it on. A question such as "is it under 300?" sets a limit too, which
+  costs at most one more yes.

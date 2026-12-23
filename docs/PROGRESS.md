@@ -30,6 +30,8 @@ live link.
 - [x] Asking once, tracking and cancelling in the chat (issue 26, D87)
 - [x] Chats survive reloads and dropped connections (issue 31, D88)
 - [x] Allergies said in chat are applied by code, and kiwi is reported (issue 27, D89)
+- [x] "No paneer" leaves out paneer dishes, not all dairy (D90)
+- [x] A limit said in chat holds for the whole cart, with a second yes above it (issue 25, D91)
 - [ ] Agent loop (AI SDK + MCP client on own `/mcp`), ask-vs-act policy, consent gate on `place_order`
 - [ ] Streaming chat UI with tool-call cards + live cart panel (G1)
 - [ ] Multi-turn edits: make it two, swap for less spicy, change restaurant

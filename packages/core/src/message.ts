@@ -276,3 +276,52 @@ export function chatAllergies(messages: string[], passed: string[]): Allergies {
   }
   return { known: [...new Set([...written.flatMap(({ known }) => known), ...understood])].sort(), unknown: [...new Set(unknown)].sort() };
 }
+
+/** "300", "₹1,000", "1.5k" or "300-400", of which the last number counts. */
+const AMOUNT = /(₹|\b(?:rs|inr) ?)?\b(?:\d[\d,]* ?(?:-|to) ?)?(?:₹|rs )?(\d[\d,]*(?:\.\d+)?)( ?k\b)?( ?(?:rupees?|rupa?ye|rs|inr)\b)?/g;
+/** Right before an amount, or right after it. */
+const LIMIT_BEFORE =
+  /\b(under|below|within|(less|cheaper|not more|no more) than|not (over|above)|at most|up ?to|max(imum)?( of)?|(budget|limit)( (is|of|to|now|only|around|about|hai|ka|mera|abhi))*|spend( only)?|(only have|have only)|(mere|humare) paas( (sirf|bas))?)$/;
+const LIMIT_AFTER = /^((ke|k) (andar|under)|se (kam|niche|neeche)|se (zyada|jyada|upar) (nahin?|na|mat)|tak|max(imum)?|ka budget|budget|or (less|below|under)|at most)\b/;
+/** Beside the limit, these make it a price per dish: "each under 150", "under 150 per plate". */
+const EACH = "(each|apiece|har ek|per (dish|plate|item|piece|person|head))";
+const EACH_BEFORE = new RegExp(`\\b${EACH}( (one|dish|of (them|these)|should be|is|costing|priced|at))*$`);
+const EACH_AFTER = new RegExp(`^(max )?(${EACH}|a (dish|plate|piece))\\b`);
+const NOT_MONEY = /^(min|mins|minutes?|hrs?|hours?|baje|am|pm|km|kms|people|persons|log|stars?)\b/;
+/** The cheapest dish costs ₹92. A smaller number is money only if the message says so: "max 2 dosas" isn't. */
+const LEAST = 90;
+
+/** The limits in a message, in rupees: for the whole order, and for each dish. */
+function limitsIn(message: string) {
+  const text = message.normalize("NFKC").toLowerCase().replace(/['’]/g, "").replace(/\brs\./g, "rs").replace(/[:=]/g, " ").replace(/\s+/g, " ");
+  const limits = { total: [] as number[], each: [] as number[] };
+  for (const match of text.matchAll(AMOUNT)) {
+    const [whole, currency, number, thousand, rupees] = match;
+    const before = text.slice(0, match.index).trimEnd();
+    const after = text.slice(match.index + whole.length).trimStart();
+    const amount = Number(number!.replaceAll(",", "")) * (thousand ? 1000 : 1);
+    const said = LIMIT_BEFORE.exec(before);
+    const beside = said ? before.slice(0, said.index).trimEnd() : before;
+    if (NOT_MONEY.test(after) || (amount < LEAST && !currency && !rupees && !said?.[0].startsWith("budget"))) continue;
+    if (EACH_BEFORE.test(beside) || EACH_AFTER.test(after)) limits.each.push(amount);
+    else if (said || LIMIT_AFTER.test(after)) limits.total.push(amount);
+  }
+  return limits;
+}
+
+/** The most the user wants to spend on the whole order, if the message says so (D58). Of two, the lower. */
+export const limitIn = (message: string) => {
+  const { total } = limitsIn(message);
+  return total.length > 0 ? Math.min(...total) : undefined;
+};
+
+/**
+ * The budget for a preview: the newest limit the user wrote `since` their last order in this chat, whatever the model passes. Without
+ * one, what the model passed, unless it is a limit that ended with an order or a price per dish (D91).
+ */
+export function budgetFor({ ordered, since }: { ordered: string[]; since: string[] }, passed?: number) {
+  const limit = since.map(limitIn).findLast((amount) => amount !== undefined);
+  if (limit !== undefined || passed === undefined) return limit;
+  const others = [...ordered.flatMap((message) => limitsIn(message).total), ...[...ordered, ...since].flatMap((message) => limitsIn(message).each)];
+  return others.includes(passed) ? undefined : passed;
+}

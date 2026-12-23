@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { allergiesIn, asksToChangeRestaurant, chatAllergies, ordersToCancel, isYes, languageOf, leavesChoice, wantsSweets } from "./message.ts";
+import { allergiesIn, asksToChangeRestaurant, budgetFor, chatAllergies, limitIn, ordersToCancel, isYes, languageOf, leavesChoice, wantsSweets } from "./message.ts";
 
 describe("what counts as a yes (D49)", () => {
   test.each(["yes", "Yes!", " YES. ", "yep", "yeah", "yes please", "Yes, please", "yes, place it", "haan", "ha ji", "Haan, kar do", "theek hai", "kar do", "ok do it", "go ahead", "place it", "order it", "confirm", "👍", "👍🏽"])(
@@ -239,5 +239,58 @@ describe("the allergies of a chat (G-CARRY)", () => {
   });
   test("a later message takes nothing back", () => {
     expect(chatAllergies(["soy allergy", "actually soy is fine, I'm not allergic to soy"], []).known).toEqual(["soy"]);
+  });
+});
+
+describe("a limit for the whole order (G-BUDGET, D58, D91)", () => {
+  test.each<[string, number]>([
+    ["2 spicy dosas under 300", 300],
+    ["order something spicy under 300 that arrives in 30 minutes", 300],
+    ["a dosa within ₹250 within 30 minutes", 250],
+    ["budget 400", 400],
+    ["my budget is ₹1,000", 1000],
+    ["Budget: Rs. 400", 400],
+    ["raise the budget to 500", 500],
+    ["not more than 300", 300],
+    ["keep it below 300 rupees", 300],
+    ["300 max please", 300],
+    ["I only have 200", 200],
+    ["biryani under 1k", 1000],
+    ["dinner under 1.5k", 1500],
+    ["budget 300-400", 400],
+    ["under 90 rupees", 90],
+    // Hinglish
+    ["300 ke andar kuch spicy", 300],
+    ["300 se kam mein dosa", 300],
+    ["500 ka budget hai", 500],
+    ["mera budget 400 hai", 400],
+    ["300 se zyada nahi", 300],
+    ["200 rupaye tak", 200],
+    // "Each" is about the price only right beside it.
+    ["one each of dosa and idli, under 300", 300],
+    ["each under 150, total under 400", 400],
+    ["under 500, no, under 300", 300],
+  ])("%j", (message, limit) => expect(limitIn(message)).toBe(limit));
+
+  test.each([
+    ...["2 dosas, each under 150", "under 150 each", "3 dosas, each one under ₹150", "150 per plate", "under 200 per person", "budget 150 each", "har ek 150 se kam"],
+    ...["under 30 minutes", "within 30-40 min", "in under 100 minutes", "30 minute ke andar", "8 baje tak", "within 2 km"],
+    ...["max 2 dosas", "the ₹148 one", "kam se kam 300", "at least 300", "over 300", "Spice House 7", "chicken 65", "10 paneer biryanis", "low budget", ""],
+  ])("%j is none", (message) => expect(limitIn(message)).toBeUndefined());
+});
+
+describe("the budget for a preview (D91)", () => {
+  const budget = (given: Partial<Parameters<typeof budgetFor>[0]>, passed?: number) => budgetFor({ ordered: [], since: [], ...given }, passed);
+
+  test("the newest limit since the last order, whatever the model passes", () => {
+    expect(budget({ since: ["2 dosas under 300", "make it spicy"] })).toBe(300);
+    expect(budget({ since: ["under 300", "ok, budget 500"] })).toBe(500);
+    expect(budget({ since: ["under 300"] }, 5000)).toBe(300);
+    expect(budget({ ordered: ["under 300"], since: ["a dosa"] })).toBeUndefined();
+  });
+  test("else the model's, which may understand what code doesn't, unless it is a limit that has ended or a price per dish", () => {
+    expect(budget({ since: ["three hundred at most"] }, 300)).toBe(300);
+    expect(budget({ ordered: ["under 300"], since: ["a dosa"] }, 300)).toBeUndefined();
+    expect(budget({ since: ["2 dosas, each under 150"] }, 150)).toBeUndefined();
   });
 });

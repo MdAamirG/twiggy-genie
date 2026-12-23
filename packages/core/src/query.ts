@@ -81,7 +81,7 @@ const STOPWORDS = new Set(
     "food foods dish dishes meal meals lunch dinner breakfast snack snacks supper eat eating craving hungry " +
     "restaurant restaurants place places office home people person guests " +
     "nice good great best tasty yummy delicious light quick fast very really too so quite bit little just " +
-    "today tonight now arrive arrives arriving deliver delivers delivered delivery rupees rs inr new " +
+    "budget each apiece per plate total today tonight now arrive arrives arriving deliver delivers delivered delivery rupees rs inr new " +
     "but only pure strictly contain contains containing " +
     "one two three four five six seven eight nine ten couple free allergy allergies allergic intolerant intolerance"
   ).split(" "),
@@ -101,12 +101,13 @@ export function parseQuery(query: string): ParsedQuery {
       return " ";
     });
   };
+  text = text.replace(/\b(\d+(?:\.\d+)?) ?k\b/g, (_match, thousands: string) => String(Number(thousands) * 1000));
   const number = (value: string) => Number(value.replaceAll(",", ""));
 
   // Phrases first, before the text is split into words.
   take(/(?:\b(?:in|within|under|less than) )?\b(\d+) ?min(?:ute)?s?\b/g, (n) => (parsed.max_eta_min = number(n)));
   take(
-    /(?:\b(?:under|below|within|less than|up ?to|max(?:imum)?) ?(?:rs\.?|inr|₹)?|\brs\.?|\binr|₹) ?(\d[\d,]*)(?: ?(?:rupees|rs|inr)\b)?/g,
+    /(?:\b(?:under|below|within|(?:less|(?:not|no) more) than|up ?to|max(?:imum)?|budget(?: is| of)?) ?(?:rs\.?|inr|₹)?|\brs\.?|\binr|₹) ?(\d[\d,]*)(?: ?(?:rupees|rs|inr)\b)?/g,
     (n) => (parsed.max_price = number(n)),
   );
   take(/\b(\d[\d,]*) ?(?:rupees|rs|inr)\b/g, (n) => (parsed.max_price = number(n)));

@@ -1,7 +1,7 @@
 // What Genie's model may do: our MCP tools, minus placing orders, plus offering a choice. The checks here are about consent. Safety
 // and prices are core's, behind /mcp.
 import type { createMCPClient } from "@ai-sdk/mcp";
-import { type AskUser, askUserInput, type Cart, chatAllergies, forgetExclusions, keepExclusions, type Language, type OfferDishes, offerDishesInput, ordersToCancel, restaurantOf, rulesOutPaneer, saidUncheckable, toAllergens, type User } from "@twiggy/core";
+import { type AskUser, askUserInput, budgetFor, type Cart, chatAllergies, forgetExclusions, keepExclusions, type Language, type OfferDishes, offerDishesInput, ordersToCancel, restaurantOf, rulesOutPaneer, saidUncheckable, toAllergens, type User } from "@twiggy/core";
 import type { Db } from "@twiggy/db";
 import { dynamicTool, type ToolSet } from "ai";
 import { type ActiveOrder, askForConsent, askToCancel, askToReplace, cantCheck, type Clash, type Consent, consentButton, type Placed, type Previewed, type Question, rupees } from "./question.ts";
@@ -33,6 +33,8 @@ type Settings = {
   message: string;
   /** Everything the user wrote in this chat, and every word the model passed as an allergy. */
   allergies: { messages: string[]; passed: string[] };
+  /** What the user wrote up to their last order in this chat, and since. */
+  written: { ordered: string[]; since: string[] };
   newChat: boolean;
   /** On a retry, what this turn's searches had found before it stopped. */
   searched: object[];
@@ -60,7 +62,7 @@ const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
  * The tools, and what code still has to ask once the model is done. A result is reduced to its structured content, or to our error:
  * MCP repeats the same data as text, which would double what the model reads.
  */
-export async function genieTools({ client, db, user, language, now, message, allergies: { messages, passed }, newChat, mayReplaceFor, searched, last, cancelled, mayChoose }: Settings) {
+export async function genieTools({ client, db, user, language, now, message, allergies: { messages, passed }, written, newChat, mayReplaceFor, searched, last, cancelled, mayChoose }: Settings) {
   const remote = await client.tools();
 
   /** Those in the profile are core's already. */
@@ -76,8 +78,11 @@ export async function genieTools({ client, db, user, language, now, message, all
     exclude_allergens: [...allergies.known, ...(input.exclude_allergens ?? []).filter((word) => toAllergens(word).length === 0 && !saidUncheckable(messages, word))],
   });
 
+  /** Likewise the limit for the whole order, for every preview (D91). */
+  const withBudget = (input: object) => ({ ...input, budget: budgetFor(written, (input as { budget?: number }).budget) });
+
   const run = async <N extends string>(name: N, input: object): Promise<(N extends keyof Outputs ? Outputs[N] : object) | Failure> => {
-    const { structuredContent, content } = (await remote[name]!.execute(USE_ALLERGIES.has(name) ? withAllergies(input) : input, { toolCallId: name, messages: [], context: {} })) as {
+    const { structuredContent, content } = (await remote[name]!.execute(name === "preview_order" ? withBudget(withAllergies(input)) : USE_ALLERGIES.has(name) ? withAllergies(input) : input, { toolCallId: name, messages: [], context: {} })) as {
       structuredContent?: object;
       content: { text: string }[];
     };
@@ -252,6 +257,9 @@ export async function genieTools({ client, db, user, language, now, message, all
     offered: Object.keys(tools).filter((name) => (name !== "offer_dishes" || !mayChoose) && (name !== "ask_user" || (last?.kind !== "open" && last?.kind !== "cancel"))),
     cart: start,
     allergies: () => allergies,
+    /** The most this order may cost without a second yes: what the user said, or their profile's budget if that is lower. */
+    limit: (passed?: number) => Math.min(user.default_budget ?? Infinity, budgetFor(written, passed) ?? Infinity),
+    saidLimit: budgetFor(written) !== undefined,
     active,
     toCancel: toCancel.ids,
     run,

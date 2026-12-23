@@ -663,12 +663,90 @@ describe("G-CONSENT: code places the order, only after a yes to the question ask
 
   test("a limit said in the chat still counts after the preview had to be renewed", async () => {
     const user = await newUser({ budget: 1000 });
-    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0001" }], ["preview_order", { budget: 300 }]] }, { text: "." });
+    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0001" }], ["preview_order", {}]] }, { text: "." });
     const { chat_id } = await say(user, "a masala dosa, budget 300");
     api.clock.now = new Date(api.clock.now.getTime() + 301_000);
     await say(user, "yes", chat_id);
     await say(user, "yes", chat_id); // brings the second question, not the order
     expect(await ordersOf(user)).toEqual([]);
+  });
+
+  describe("a limit said in the chat (issue 25, D58, D91)", () => {
+    // D0001 is ₹343, two are ₹686.
+    const previewWith = (input: object, quantity = 1) => genie.script.push({ calls: [["add_to_cart", { dish_id: "D0001", quantity, mode: "set" }], ["preview_order", input]] }, { text: "." });
+
+    test.each([["the model passes none", {}], ["the model passes far more", { budget: 5000 }]])("is for the whole cart: above it, only a second yes to the exact total orders, though %s", async (_name, input) => {
+      const user = await newUser({ budget: 1000 });
+      previewWith(input, 2);
+      const { chat_id, outputs } = await say(user, "2 spicy dosas under 400");
+      expect(outputs[1]).toMatchObject({ needs_acknowledgement: true });
+      expect(instructionsOf(genie.requests[0])).toContain("Limit for this order: ₹400");
+
+      const { text, question } = await say(user, "yes", chat_id);
+      expect(await ordersOf(user)).toEqual([]);
+      expect(text).toBe("₹686 is above your limit of ₹400, so I'm asking once more.Not ordered yet. Place it for exactly ₹686?");
+      expect(question).toMatchObject({ kind: "consent", total: 686, acknowledged: true });
+      await say(user, "yes", chat_id);
+      expect(await ordersOf(user)).toMatchObject([{ total: 686 }]);
+    });
+
+    test("the reason is given in Hinglish too, and is ₹2,000 when no limit is exceeded", async () => {
+      const user = await newUser({ budget: 5000 });
+      previewWith({});
+      const { chat_id } = await say(user, "300 ke andar ek dosa chahiye");
+      expect((await say(user, "haan", chat_id)).text).toContain("₹343 aapki ₹300 ki limit se zyada hai");
+      const other = await previewed({ quantity: 6, profile: { budget: 5000 } });
+      expect((await say(other.user, "yes", other.chat_id)).text).toContain("₹2,058 is above the limit for a single yes");
+    });
+
+    test("a newer one replaces it, up to the profile's budget", async () => {
+      const needs = async (budget: number, ...said: string[]) => {
+        const user = await newUser({ budget });
+        let chat_id: string | undefined;
+        for (const message of said) {
+          previewWith({});
+          const { outputs, ...turn } = await say(user, message, chat_id);
+          chat_id = turn.chat_id;
+          if (message === said.at(-1)) return outputs[1]!.needs_acknowledgement;
+        }
+      };
+      expect(await needs(1000, "a dosa under 300", "ok, budget 500")).toBe(false);
+      expect(await needs(320, "a dosa under 300", "ok, budget 500")).toBe(true);
+      expect(await needs(1000, "a dosa under 500", "make that under 300")).toBe(true);
+    });
+
+    test("a new one cancels a pending preview: neither a yes nor its button orders any more", async () => {
+      const { user, chat_id, question } = await previewed({ profile: { budget: 1000 } });
+      genie.script.push({ text: "Alright, I'll keep to that." });
+      await say(user, "keep it under 300", chat_id);
+      genie.script.push({ text: "What would you like?" });
+      await say(user, "yes", chat_id);
+      expect(await ordersOf(user)).toEqual([]);
+      await chunksOf(await api.send("POST", "/api/chat", { ...user, body: { chat_id, message: "Yes, place it", confirmation_id: question.confirmation_id } }));
+      expect(await ordersOf(user)).toEqual([]);
+    });
+
+    test("it ends with the order, even if the model passes it again", async () => {
+      const user = await newUser({ budget: 1000 });
+      previewWith({});
+      const { chat_id } = await say(user, "a dosa under 300");
+      await say(user, "yes", chat_id);
+      await say(user, "yes", chat_id);
+      expect(await ordersOf(user)).toHaveLength(1);
+
+      genie.requests.length = 0;
+      previewWith({ budget: 300 });
+      expect((await say(user, "another dosa", chat_id)).outputs[1]).toMatchObject({ needs_acknowledgement: false });
+      expect(instructionsOf(genie.requests[0])).not.toContain("Limit for this order");
+    });
+
+    test("one that only the model understood counts too, but not a price per dish", async () => {
+      const user = await newUser({ budget: 1000 });
+      previewWith({ budget: 300 });
+      expect((await say(user, "a dosa, three hundred at most")).outputs[1]).toMatchObject({ needs_acknowledgement: true });
+      previewWith({ budget: 350 }, 2);
+      expect((await say(user, "2 dosas, each under 350")).outputs[1]).toMatchObject({ needs_acknowledgement: false });
+    });
   });
 
   describe("the button", () => {
@@ -761,7 +839,7 @@ describe("G-CONSENT: code places the order, only after a yes to the question ask
     await say(user, "yes", chat_id);
     await say(user, "make it two", chat_id);
     const read = JSON.stringify(genie.requests[0]!.prompt.slice(1));
-    expect(read).toContain("above the limit for a single yes");
+    expect(read).toContain("above your limit of ₹300");
     expect(read).toContain("out of date");
     expect(read).not.toMatch(/Place (this order|it) for/);
   });

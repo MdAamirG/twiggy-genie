@@ -56,6 +56,11 @@ describe("limits", () => {
     ["dosa below ₹200", { words: ["dosa"], max_price: 200 }],
     ["dosa for Rs. 1,000", { words: ["dosa"], max_price: 1000 }],
     ["dosa 250 rupees", { words: ["dosa"], max_price: 250 }],
+    ["dosa, budget 400", { words: ["dosa"], max_price: 400 }],
+    ["dosas each under 150", { words: ["dosa"], max_price: 150 }],
+    ["dosa under 150 per plate", { words: ["dosa"], max_price: 150 }],
+    ["dosa under 1k", { words: ["dosa"], max_price: 1000 }],
+    ["dosa, not more than 300", { words: ["dosa"], max_price: 300 }],
     ["dosa within 25 mins", { words: ["dosa"], max_eta_min: 25 }],
     ["2 dosas", { words: ["dosa"] }],
     ["chicken 65", { words: ["chicken", "65"] }], // part of a dish's name, not a quantity

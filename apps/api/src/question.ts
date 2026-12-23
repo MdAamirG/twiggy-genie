@@ -185,15 +185,15 @@ export const askForConsent = (language: Language, total: number) =>
     ? `Not ordered yet. Place this order for ${rupees(total)}?`
     : `Abhi order nahi hua hai. ${rupees(total)} ka yeh order kar doon?`;
 
-/** The second question, for a total above ₹2,000 or the user's budget, and why it is asked. */
-export const askAgain = (language: Language, total: number) =>
+/** The second question, for a total above ₹2,000 or the user's own limit, and why it is asked. */
+export const askAgain = (language: Language, total: number, limit = Infinity) =>
   language === "English"
     ? {
-        why: `${rupees(total)} is above the limit for a single yes, so I'm asking once more.`,
+        why: `${rupees(total)} is above ${total > limit ? `your limit of ${rupees(limit)}` : "the limit for a single yes"}, so I'm asking once more.`,
         text: `Not ordered yet. Place it for exactly ${rupees(total)}?`,
       }
     : {
-        why: `${rupees(total)} ek haan ki limit se zyada hai, isliye ek baar aur confirm kar dein.`,
+        why: `${rupees(total)} ${total > limit ? `aapki ${rupees(limit)} ki` : "ek haan ki"} limit se zyada hai, isliye ek baar aur confirm kar dein.`,
         text: `Abhi order nahi hua hai. Poore ${rupees(total)} ka order kar doon?`,
       };
 

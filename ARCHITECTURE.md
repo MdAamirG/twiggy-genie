@@ -91,7 +91,7 @@ orders           id 'ord_…', user_id, restaurant_id, total, address_text,
 order_items      order_id, dish_id, name, quantity, price, PK(order_id, dish_id)
                  planned, for group orders: added_by_user_id
 
-conversations    id, user_id, created_at          (chats with Genie; planned: mentioned allergies, budget, dish in focus, pending preview)
+conversations    id, user_id, created_at          (chats with Genie. Allergies and the limit are read from the messages, D89 and D91)
 messages         id (also their order), conversation_id, role, parts json (AI SDK UI message parts, unchanged), created_at
 metadata         key (PK), value                              (hash of the last dataset loaded)
 audit_log        id, user_id null, source (seed|mcp|rest|genie), action, decision (blocked|allowed|flagged),

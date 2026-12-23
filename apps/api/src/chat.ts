@@ -17,7 +17,7 @@ import {
   type UIMessageStreamWriter,
 } from "ai";
 import { failed, genieTools } from "./genie-tools.ts";
-import { type ActiveOrder, arrivalOf, askAboutSweets, askAgain, cantCheck, CODE_CALL, type Consent, consentButton, describeOrder, forModel, lastQuestion, noted, notOrdered, ordered, plainQuestion, previewedAgain, type Question, recent, wantedSweets } from "./question.ts";
+import { type ActiveOrder, arrivalOf, askAboutSweets, askAgain, cantCheck, CODE_CALL, type Consent, consentButton, describeOrder, forModel, lastQuestion, noted, notOrdered, ordered, plainQuestion, previewedAgain, type Question, recent, rupees, wantedSweets } from "./question.ts";
 
 const MAX_STEPS = 8;
 /** One for each model (D35). */
@@ -97,6 +97,8 @@ async function answer(
   const agreed = isYes(message) ? last : undefined;
   const mayReplaceFor = asksToChangeRestaurant(message) ? true : agreed?.kind === "replace" ? agreed.restaurant_id : undefined;
   const allergies = { messages: [...writtenIn(history), message], passed: passedIn([...history, ...done]) };
+  const lastOrder = history.findLastIndex(({ parts }) => (parts as SavedPart[]).some(({ toolName, output }) => toolName === "place_order" && output && !failed(output)));
+  const written = { ordered: writtenIn(history.slice(0, lastOrder + 1)), since: [...writtenIn(history.slice(lastOrder + 1)), message] };
   const reported = chatAllergies(writtenIn(history), passedIn(history)).unknown;
   const started = performance.now();
   const turn = { models: [] as string[], steps: 0, input_tokens: 0, output_tokens: 0 };
@@ -110,7 +112,7 @@ async function answer(
       });
       try {
         const genie = await genieTools({
-          ...{ client, db, user, language, now, message, allergies, newChat: history.length === 0 && !retry, searched: resultsOf("search_restaurants") },
+          ...{ client, db, user, language, now, message, allergies, written, newChat: history.length === 0 && !retry, searched: resultsOf("search_restaurants") },
           mayReplaceFor: added ? undefined : mayReplaceFor,
           ...{ last, cancelled: resultsOf("cancel_order").length, mayChoose: leavesChoice(message) },
         });
@@ -124,6 +126,9 @@ async function answer(
         const filter = claimFilter(() => genie.allergies().unknown);
         const facts = [
           ...stateOf(user, genie),
+          ...(genie.saidLimit
+            ? [`- Limit for this order: ${rupees(genie.limit())} for the whole cart together, not for each dish. For 2 of a dish, search with max_price ${Math.floor(genie.limit() / 2)}, and so on. If only dearer dishes fit, preview one and say that the total is above the limit.`]
+            : []),
           ...(known.length > 0
             ? [`- Allergies the user said in this chat: ${known.join(", ")}. The app adds them to every search, add and preview, and the chat can't take one back. If the user says that one is fine after all, answer in their language: "I keep it for this chat, as a precaution. To order without it, empty the cart and tap New chat."`]
             : []),
@@ -297,7 +302,7 @@ function writeText(writer: UIMessageStreamWriter, text: string) {
  */
 async function order(
   writer: UIMessageStreamWriter,
-  { run, consentTo, allergies }: Awaited<ReturnType<typeof genieTools>>,
+  { run, consentTo, allergies, limit }: Awaited<ReturnType<typeof genieTools>>,
   language: Language,
   agreed: Consent,
   /** From the button, or else the preview that was asked about. */
@@ -320,7 +325,7 @@ async function order(
   const { total, budget } = agreed;
   if (confirmation_id === agreed.confirmation_id) {
     if (agreed.needs_acknowledgement && !agreed.acknowledged) {
-      const { why, text } = askAgain(language, total);
+      const { why, text } = askAgain(language, total, limit(budget));
       writeText(writer, why);
       ask([cantCheck(language, allergies().unknown), text].filter(Boolean).join(" "), { ...agreed, acknowledged: true, options: consentButton(language, total) });
       return;
