@@ -3,6 +3,7 @@ import { serve } from "@hono/node-server";
 import { deleteIdleUsers, ensureDemoUsers, recordInjections } from "@twiggy/core";
 import { openConfiguredDb, seed } from "@twiggy/db";
 import { createApp } from "./app.ts";
+import { spaced } from "./models.ts";
 
 /** Refuses to start with a bad value, rather than fail on every call later. */
 function positiveSetting(name: string, fallback: number) {
@@ -12,6 +13,10 @@ function positiveSetting(name: string, fallback: number) {
 }
 const confirmTtlSeconds = positiveSetting("CONFIRM_TTL_SECONDS", 300);
 const simSpeed = positiveSetting("SIM_SPEED", 1);
+const genieDailyLimit = positiveSetting("GENIE_DAILY_LIMIT", 40);
+// The key is only read when Genie is used, so the rest of the API works without one.
+const gemini = google(process.env.LLM_MODEL || "gemini-3.5-flash-lite");
+const model = process.env.LLM_RPM ? spaced(gemini, positiveSetting("LLM_RPM", 1)) : gemini;
 
 const started = performance.now();
 const { db, migrate } = await openConfiguredDb();
@@ -37,8 +42,8 @@ const app = createApp({
   confirmTtlSeconds,
   simSpeed,
   enforceOpenHours: process.env.ENFORCE_OPEN_HOURS === "true",
-  // The key is only read when Genie is used, so the rest of the API works without one.
-  model: google(process.env.LLM_MODEL || "gemini-3.5-flash-lite"),
+  genieDailyLimit,
+  model,
 });
 
 serve({ fetch: app.fetch, port: Number(process.env.PORT ?? 8787) }, ({ port }) => {

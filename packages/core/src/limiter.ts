@@ -1,25 +1,25 @@
 import { AppError } from "./errors.ts";
 
-const WINDOW_MS = 60_000;
+const waitASecond = (_ends: Date, seconds: number) => `Too many requests. Wait ${seconds} seconds, then try again.`;
 
 /**
- * Counts calls in memory, which is enough for one server (D27). A key's minute starts with its first call. The returned
- * function throws once a key is over its limit.
+ * Counts calls in memory, which is enough for one server (D27). A key's window, a minute unless said otherwise, starts with its
+ * first call. The returned function throws once a key is over its limit.
  */
-export function createLimiter(now: () => Date) {
+export function createLimiter(now: () => Date, windowMs = 60_000, messageOf = waitASecond) {
   const windows = new Map<string, { count: number; ends: number }>();
 
   return (key: string, limit: number) => {
     const time = now().getTime();
-    // All windows are equally long, so the oldest come first and memory only holds the last minute.
+    // All windows are equally long, so the oldest come first and memory only holds the last window.
     for (const [old, { ends }] of windows) {
       if (time < ends) break;
       windows.delete(old);
     }
-    const window = windows.get(key) ?? { count: 0, ends: time + WINDOW_MS };
+    const window = windows.get(key) ?? { count: 0, ends: time + windowMs };
     windows.set(key, window);
     if (++window.count <= limit) return;
     const retry_after_s = Math.ceil((window.ends - time) / 1000);
-    throw new AppError("RATE_LIMITED", `Too many requests. Wait ${retry_after_s} seconds, then try again.`, { retry_after_s });
+    throw new AppError("RATE_LIMITED", messageOf(new Date(window.ends), retry_after_s), { retry_after_s });
   };
 }

@@ -21,3 +21,4 @@ every line shipped is understood.
 | 23 Dec | Claude Code | Questioned the design of the shop and live tracking (D70 to D85), then drafted the spec and tickets for Milestone 3 | _To be filled in by me after review_ |
 | 23 Dec | Claude Code | Built issue 23, tests first: sign-up with every mistake at once, the chat endpoint, tool cards | _To be filled in by me after review_ |
 | 23 Dec | Claude Code | Fixed six failures the owner found in a long chat with Genie (D67, G-CART), then built issue 24, tests first: orders after a yes, preview card, cart panel | _To be filled in by me after review_ |
+| 23 Dec | Claude Code | Built issue 32, tests first: message limits per visitor, request spacing for local evals (D68) | _To be filled in by me after review_ |

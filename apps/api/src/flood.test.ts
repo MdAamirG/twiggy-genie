@@ -1,6 +1,6 @@
 import { DEMO_USERS, deleteIdleUsers, ensureDemoUsers } from "@twiggy/core";
 import { auditLog, authTokens, carts, eq, orderPreviews, orders, users } from "@twiggy/db";
-import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { startApi } from "./testing.ts";
 
 const api = await startApi();
@@ -172,5 +172,91 @@ describe("G-FLOOD: cleanup", () => {
 
     await deleteIdleUsers(api.db, new Date(created + 1000 * DAY));
     for (const email of [...keep, ...DEMO_USERS.map((user) => user.email)]) expect(await idOf(email), email).toBeDefined();
+  });
+});
+
+// Last, because these tests move the clock furthest and it should only go forward.
+describe("G-FLOOD: messages to Genie", () => {
+  /** Refused with 400 before it reaches a model, but counted. */
+  const ask = (headers: Record<string, string>) => post("/api/chat", { authorization: `Bearer ${bearer}`, ...headers });
+  let bearer: string;
+  beforeAll(async () => {
+    bearer = await api.evalToken();
+  });
+  /** From one address, never more than 10 a minute. */
+  async function askTimes(times: number, headers: (n: number) => Record<string, string>) {
+    for (let n = 0; n < times; n++) {
+      if (n % 10 === 0) api.clock.now = new Date(api.clock.now.getTime() + MINUTE);
+      expect((await ask(headers(n))).status, `message ${n + 1}`).toBe(400);
+    }
+  }
+
+  test("10 a minute", async () => {
+    for (let n = 0; n < 10; n++) expect((await ask(direct("7.0.0.1"))).status).toBe(400);
+    await expectLimited(await ask(direct("7.0.0.1")), 60);
+    expect((await ask(direct("7.0.0.2"))).status).toBe(400);
+  });
+
+  test("40 a day, and the refusal says in India time when the visitor can go on", async () => {
+    api.clock.now = new Date("2027-01-05T16:29:00+05:30");
+    await askTimes(40, () => direct("7.0.1.1")); // the first at 4:30 PM
+    api.clock.now = new Date("2027-01-05T18:30:00+05:30");
+    const res = await ask(direct("7.0.1.1"));
+    expect(res.headers.get("retry-after")).toBe(String(22 * 60 * 60));
+    const { error } = (await res.json()) as { error: { code: string; message: string } };
+    expect(error.code).toBe("RATE_LIMITED");
+    expect(error.message).toMatch(/6 January.*4:30\spm/i);
+
+    api.clock.now = new Date("2027-01-06T16:30:00+05:30");
+    expect((await ask(direct("7.0.1.1"))).status).toBe(400);
+  });
+
+  test("messages refused for coming too fast don't use up the day", async () => {
+    api.clock.now = new Date("2027-01-08T12:00:00+05:30");
+    for (let n = 0; n < 60; n++) await ask(direct("7.0.2.1"));
+    await askTimes(30, () => direct("7.0.2.1"));
+    api.clock.now = new Date(api.clock.now.getTime() + MINUTE);
+    expect((await ask(direct("7.0.2.1"))).status).toBe(429);
+  });
+
+  test("two visitors through Vercel are told apart, and one over the limit doesn't use up the other's share", async () => {
+    api.clock.now = new Date("2027-01-10T12:00:00+05:30");
+    await askTimes(40, () => throughVercel("7.0.3.1"));
+    for (let n = 0; n < 200; n++) {
+      if (n % 10 === 0) api.clock.now = new Date(api.clock.now.getTime() + MINUTE);
+      expect((await ask(throughVercel("7.0.3.1"))).status).toBe(429);
+    }
+    await askTimes(40, () => throughVercel("7.0.3.2"));
+  });
+
+  test("a forged address gets no further than 3 visitors would", async () => {
+    api.clock.now = new Date("2027-01-12T12:00:00+05:30");
+    await askTimes(120, (n) => forged("7.0.4.1", `9.8.7.${n}`));
+    api.clock.now = new Date(api.clock.now.getTime() + MINUTE);
+    expect((await ask(forged("7.0.4.1", "9.8.8.1"))).status).toBe(429);
+    expect((await ask(direct("7.0.4.2"))).status).toBe(400);
+  });
+
+  test("nor faster than 3 would", async () => {
+    api.clock.now = new Date("2027-01-14T12:00:00+05:30");
+    for (let n = 0; n < 30; n++) expect((await ask(forged("7.0.5.1", `9.8.6.${n}`))).status).toBe(400);
+    expect((await ask(forged("7.0.5.1", "9.8.6.200"))).status).toBe(429);
+  });
+
+  test("the daily limit is a setting", async () => {
+    const small = await startApi({ genieDailyLimit: 2 });
+    const authorization = `Bearer ${await small.evalToken()}`;
+    const statuses = [];
+    for (let n = 0; n < 3; n++) {
+      const headers = { "content-type": "application/json", authorization, ...direct("7.0.6.1") };
+      statuses.push((await small.app.request("/api/chat", { method: "POST", headers, body: "{}" })).status);
+    }
+    expect(statuses).toEqual([400, 400, 429]);
+    await small.stop();
+  });
+
+  test("a request without a login is refused before it counts", async () => {
+    for (let n = 0; n < 11; n++) expect((await post("/api/chat", direct("7.0.7.1"))).status).toBe(401);
+    expect((await ask(direct("7.0.7.1"))).status).toBe(400);
   });
 });

@@ -673,7 +673,18 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **`DIFFERENT_RESTAURANT` got `details`** with both restaurants, for code's question. Nothing was renamed.
 - **Trade-off:** a craving takes one more message, and the eval runner's scripted user must pick an option.
 
-Numbers D68 and D69 are left for Milestone 2, which is being built at the same time.
+Milestone 2, which is being built at the same time, uses D68 and D69.
+
+### D68 · How far a forged address gets with Genie (details of D47, D56) ✅ 23 Dec
+- **Context:** anyone who calls Render directly can write the visitor's address themselves. D47 therefore also limits the connecting
+  address, at 100 times one visitor's limit. For Genie that would be 4,000 messages a day, and the two Gemini models have quota for
+  about 200.
+- **Decision:** for Genie the factor is 3, both for the 10 a minute and for `GENIE_DAILY_LIMIT` a day. One forger gets at most 120 messages.
+- **Trade-off:** everyone whose requests reach us through the same Vercel address shares those 120. Raising `GENIE_DAILY_LIMIT` raises both.
+- **The visitor is counted first,** so someone who goes on past their own limit uses up nobody else's share. The minute is counted before
+  the day, so messages that come too fast don't use up the day.
+- **A day starts with the visitor's first message.** The refusal gives the time in India at which they can go on.
+- **Every message counts,** also a yes, which needs no model. A deploy or restart clears the counts (D27).
 
 ### D70 · Build order of the shop, and what is dropped first ✅ 23 Dec
 - **Order:** theme, header, home and menu; cart and checkout; live order page with status pushed to the chat (G3); "your usual" (G2);

@@ -70,30 +70,40 @@ const jsonBody = (c: Call): Promise<unknown> => c.req.json().catch(() => undefin
 /** For routes where every field can be left out, and so the body too. */
 const optionalBody = async (c: Call): Promise<unknown> => ((await c.req.text()) ? jsonBody(c) : {});
 
+/** Also true for a visitor who is refused because others share their address. */
+const genieIsDone = (ends: Date) => {
+  const minute = new Date(Math.ceil(ends.getTime() / 60_000) * 60_000);
+  const time = minute.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true });
+  return `Genie has reached its limit of messages for today. You can go on after ${time}.`;
+};
+
 type Options = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds" | "simSpeed"> & {
   now: () => Date;
+  /** Messages to Genie a day per visitor (D56). */
+  genieDailyLimit: number;
   /** What Genie thinks with. Tests pass a scripted one. */
   model: LanguageModel;
 };
 
-export function createApp({ now, model, ...settings }: Options) {
+export function createApp({ now, model, genieDailyLimit, ...settings }: Options) {
   const { db } = settings;
   const app = new Hono();
   const limit = createLimiter(now);
+  const limitDay = createLimiter(now, 24 * 60 * 60 * 1000, genieIsDone);
 
   /**
    * Cloudflare, in front of Render, names whoever connected, and that can't be forged. Through Vercel that is Vercel, and the
    * visitor is first in the forwarded list. Anyone can write that list when calling Render directly, so one connection
    * has a limit too, too high for visitors who share a Vercel address to notice (D47). Neither header exists locally, and then
-   * there is no limit per IP.
+   * there is no limit per IP. The visitor comes first, so that one who is over the limit uses up nobody else's share.
    */
-  const limitIp = (c: Call, action: string, perMinute: number) => {
+  const limitIp = (c: Call, action: string, max: number, { count = limit, shared = 100 } = {}) => {
     const connected = c.req.header("cf-connecting-ip");
     if (!connected) return;
     const claimed = c.req.header("x-forwarded-for")?.split(",")[0]!.trim() ?? "";
     const visitor = isIP(claimed) ? claimed : connected;
-    limit(`${action} ${visitor}`, perMinute);
-    if (visitor !== connected) limit(`${action} via ${connected}`, perMinute * 100);
+    count(`${action} ${visitor}`, max);
+    if (visitor !== connected) count(`${action} via ${connected}`, max * shared);
   };
 
   app.onError((thrown, c) => {
@@ -206,6 +216,9 @@ export function createApp({ now, model, ...settings }: Options) {
 
   app.post("/api/chat", async (c) => {
     const user = await shopper(c);
+    // A hundred visitors' worth would be the models' whole quota many times over (D68).
+    limitIp(c, "genie", 10, { shared: 3 });
+    limitIp(c, "genie", genieDailyLimit, { count: limitDay, shared: 3 });
     // Genie shops through our own /mcp with the user's own token, like any other assistant (D3).
     const token = bearerToken(c) ?? getCookie(c, SESSION_COOKIE)!;
     const mcp: typeof fetch = async (url, init) => app.request(url, init);
