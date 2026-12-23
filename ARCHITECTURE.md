@@ -135,7 +135,7 @@ them are documented at `/api/docs`, from the specification at `/api/openapi.json
 | `POST /api/orders/:order_id/cancel` | `cancel_order` |
 
 **Genie over REST** (D64): `POST /api/chat` with `{chat_id?, message}` answers with the AI SDK's UI message stream. Without a
-`chat_id` it starts a new chat, whose id is in the stream's first event. It takes a login session or a bearer token, like the routes above.
+`chat_id` it starts a new chat, whose id is in the stream's first event. `GET /api/chat/:chat_id` reads a chat back after a reload (D88). It takes a login session or a bearer token, like the routes above.
 
 **Error codes.** Append-only: never rename or remove one (D33).
 
@@ -149,7 +149,7 @@ them are documented at `/api/docs`, from the specification at `/api/openapi.json
 | Preview | `ADDRESS_REQUIRED` |
 | Place | `CONFIRMATION_INVALID`, `CONFIRMATION_EXPIRED`, `CONFIRMATION_USED`, `CART_CHANGED`, `ACKNOWLEDGEMENT_REQUIRED` |
 | Cancel | `CANNOT_CANCEL` |
-| `/api/chat` | `CHAT_NOT_FOUND` |
+| `/api/chat` | `CHAT_NOT_FOUND`, `CHAT_BUSY` |
 
 ## 5. Key flows
 

@@ -38,4 +38,7 @@ export async function callApi<T = undefined>(method: "GET" | "POST", path: strin
   return (await res.json().catch(() => undefined)) as T; // logging out answers with nothing
 }
 
+/** Where this browser keeps the id of its latest chat. By browser, not by account, because visitors share the demo accounts (D88). */
+export const CHAT_KEY = "genie-chat";
+
 export const logIn = (login: { email: string; password: string }) => callApi<Profile>("POST", "/api/auth/login", login);

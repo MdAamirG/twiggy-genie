@@ -644,7 +644,9 @@ describe("G-CONSENT: code places the order, only after a yes to the question ask
 
   test("two yeses at once place one order", async () => {
     const { user, chat_id } = await previewed();
-    await Promise.all([say(user, "yes", chat_id), say(user, "yes", chat_id)]);
+    const both = await Promise.all([send(user, "yes", chat_id), send(user, "yes", chat_id)]);
+    await Promise.all(both.map((res) => res.text()));
+    expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
     expect(await ordersOf(user)).toHaveLength(1);
   });
 
@@ -1201,6 +1203,208 @@ describe("the chat is kept on the server", () => {
     expect(await mentions()).toBe(true);
     await api.db.delete(users).where(eq(users.is_eval, true));
     expect(await mentions()).toBe(false);
+  });
+});
+
+describe("chats survive reloads and dropped connections (issue 31)", () => {
+  type Saved = { chat_id: string; running: boolean; messages: { id: string; role: string; parts: { type: string; text?: string; output?: object }[] }[] };
+  const open = (sender: Sender, chat_id: string, on = api) => on.send("GET", `/api/chat/${chat_id}`, sender);
+  const read = async (...args: Parameters<typeof open>) => (await (await open(...args)).json()) as Saved;
+
+  /** An API whose model waits until it is told what to say. */
+  async function slowApi() {
+    const waiting: ((step: "answer" | "fail") => void)[] = [];
+    const model = new MockLanguageModelV4({
+      doStream: async () => {
+        if ((await new Promise((resolve) => waiting.push(resolve))) === "fail") throw new Error("down");
+        const parts = [{ type: "text-start", id: "1" }, { type: "text-delta", id: "1", delta: "Here I am." }, { type: "text-end", id: "1" }, { type: "finish", finishReason: { unified: "stop" }, usage: { inputTokens: {}, outputTokens: {} } }];
+        return { stream: ReadableStream.from(parts) as never };
+      },
+    });
+    const slow = await startApi({ model });
+    const user = { bearer: await slow.evalToken() };
+    const post = (body: object, sender: Sender = user) => slow.send("POST", "/api/chat", { ...sender, body });
+    /** Lets the model go on, once it has been asked. */
+    const release = async (step: "answer" | "fail") => {
+      await vi.waitFor(() => expect(waiting).toHaveLength(1));
+      waiting.pop()!(step);
+    };
+    /** Starts a turn and reads the chat's id, which comes at once. */
+    const begin = async () => {
+      const res = await post({ message: "hello" });
+      const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+      const { chat_id } = (JSON.parse((await reader.read()).value!.slice(6)) as { messageMetadata: { chat_id: string } }).messageMetadata;
+      return { chat_id, reader };
+    };
+    return { slow, user, post, release, begin };
+  }
+
+  test("a chat can be read back as it was, cards and questions included", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0001" }], ["preview_order", {}]] }, { text: "Here it is." });
+    const { chat_id, question } = await say(user, "one dosa");
+
+    const res = await open(user, chat_id);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const saved = (await res.json()) as Saved;
+    expect(saved).toMatchObject({ chat_id, running: false, messages: [{ role: "user", parts: [{ type: "text", text: "one dosa" }] }, { role: "assistant" }] });
+    const { parts } = saved.messages[1]!;
+    expect(parts.filter(({ type }) => type === "dynamic-tool")).toMatchObject([{ toolName: "add_to_cart", state: "output-available" }, { toolName: "preview_order" }]);
+    expect(parts.at(-1)).toEqual({ type: "data-question", data: question });
+    expect(new Set(saved.messages.map(({ id }) => id)).size).toBe(2);
+  });
+
+  test("G-ISO: someone else's chat looks as if it didn't exist, even while it is being answered", async () => {
+    const { slow, post, release, begin } = await slowApi();
+    const { chat_id, reader } = await begin();
+    const stranger = { bearer: await slow.evalToken() };
+    for (const id of [chat_id, crypto.randomUUID(), "not-an-id"]) {
+      expect(await errorOf(await open(stranger, id, slow))).toMatchObject({ status: 404, code: "CHAT_NOT_FOUND" });
+      expect(await errorOf(await post({ chat_id: id, message: "hi" }, stranger))).toMatchObject({ status: 404, code: "CHAT_NOT_FOUND" });
+    }
+    expect((await open({}, chat_id, slow)).status).toBe(401);
+    await release("answer");
+    while (!(await reader.read()).done);
+    await slow.stop();
+  });
+
+  test("a second message meanwhile gets a clear error, and the reply is finished though nobody listens", async () => {
+    const { slow, user, post, release, begin } = await slowApi();
+    const { chat_id, reader } = await begin();
+    await reader.cancel(); // the connection drops
+    expect(await read(user, chat_id, slow)).toMatchObject({ running: true, messages: [{ role: "user" }] });
+    for (const id of [chat_id, chat_id.toUpperCase()]) {
+      expect(await errorOf(await post({ chat_id: id, message: "are you there?" }))).toMatchObject({ status: 409, code: "CHAT_BUSY" });
+    }
+    await release("answer");
+    await vi.waitFor(async () => expect((await read(user, chat_id, slow)).running).toBe(false));
+    const { messages: saved } = await read(user, chat_id, slow);
+    expect(saved).toHaveLength(2); // the refused message isn't among them
+    expect(JSON.stringify(saved[1])).toContain("Here I am.");
+
+    const next = post({ chat_id, message: "thanks" });
+    await release("answer");
+    expect((await next).status).toBe(200);
+    await (await next).text();
+    await slow.stop();
+  });
+
+  test("the chat is still busy while the reply is being saved, or a page would take the reply for lost", async () => {
+    const { slow, user, release, begin } = await slowApi();
+    const { chat_id, reader } = await begin();
+    const insert = slow.db.insert.bind(slow.db);
+    const saving = vi.spyOn(slow.db, "insert").mockImplementation(
+      (table) => ({ values: async (row: never) => { await new Promise((resolve) => setTimeout(resolve, 100)); await insert(table).values(row); } }) as never,
+    );
+    await release("answer");
+    await vi.waitFor(() => expect(saving).toHaveBeenCalled());
+    expect(await read(user, chat_id, slow)).toMatchObject({ running: true, messages: [{ role: "user" }] });
+    while (!(await reader.read()).done);
+    expect(await read(user, chat_id, slow)).toMatchObject({ running: false, messages: [{ role: "user" }, { role: "assistant" }] });
+    await slow.stop();
+  });
+
+  test("another chat of the same user isn't held up", async () => {
+    const { slow, post, release, begin } = await slowApi();
+    const { reader } = await begin();
+    await release("answer");
+    const other = await post({ message: "something else" });
+    expect(other.status).toBe(200);
+    await release("answer");
+    await other.text();
+    while (!(await reader.read()).done);
+    await slow.stop();
+  });
+
+  test("the chat is free again after a turn that failed, a refused retry, and a turn that never ended", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { slow, user, post, release, begin } = await slowApi();
+    const { chat_id, reader } = await begin();
+    await release("fail");
+    while (!(await reader.read()).done);
+    const again = post({ chat_id, message: "hello?" });
+    await release("answer");
+    await (await again).text();
+
+    for (let n = 0; n < 2; n++) expect((await post({ chat_id, message: "x", retry: true })).status).toBe(400);
+    expect((await read(user, chat_id, slow)).running).toBe(false);
+
+    const stuck = await post({ chat_id, message: "and now?" });
+    expect((await post({ chat_id, message: "hm" })).status).toBe(409);
+    slow.clock.now = new Date(slow.clock.now.getTime() + 121_000);
+    const later = await post({ chat_id, message: "after two minutes" });
+    expect(later.status).toBe(200);
+    await slow.stop();
+    void stuck.body!.cancel();
+    void later.body!.cancel();
+    log.mockRestore();
+  });
+
+  describe("the model reads the last 20 messages or so", () => {
+    /** A chat with `count` short exchanges, written straight to the database. */
+    async function longChat(first: string, count: number) {
+      const user = await newUser();
+      genie.script.push({ calls: [["search_restaurants", { query: "dosa" }]] }, { calls: [["add_to_cart", { dish_id: "D0001" }], ["preview_order", {}]] }, { text: "Here." });
+      const { chat_id } = await say(user, first);
+      for (let n = 1; n < count; n++) {
+        for (const role of ["user", "assistant"] as const) await api.db.insert(messages).values({ conversation_id: chat_id, role, parts: [{ type: "text", text: `${role} ${n}` }], created_at: api.clock.now });
+      }
+      genie.requests.length = 0;
+      return { user, chat_id };
+    }
+    const spoken = () => genie.requests[0]!.prompt.filter(({ role }) => role !== "system");
+
+    test("from one of the user's on, while the page still gets them all", async () => {
+      const { user, chat_id } = await longChat("a dosa", 25);
+      await say(user, "hi", chat_id);
+      expect(spoken()).toHaveLength(21);
+      expect(JSON.stringify(spoken()[0])).toContain('"user 15"');
+      expect((await read(user, chat_id)).messages).toHaveLength(52);
+    });
+
+    test("an allergy said before that isn't forgotten, but a new chat starts without it", async () => {
+      const { user, chat_id } = await longChat("a dosa, I'm allergic to peanuts", 25);
+      await say(user, "something else", chat_id);
+      expect(JSON.stringify(spoken())).not.toContain("peanut");
+      expect(instructionsOf(genie.requests[0])).toMatch(/said in this chat.*peanut/);
+
+      await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001", mode: "set", quantity: 0 } });
+      genie.requests.length = 0;
+      await say(user, "a dosa");
+      expect(JSON.stringify(genie.requests[0]!.prompt)).not.toMatch(/peanut/i);
+    });
+
+    test("an allergy that only the model understood counts too, and a word that isn't one doesn't", async () => {
+      const user = await newUser();
+      genie.script.push({ calls: [["search_restaurants", { query: "dosa", exclude_allergens: ["soy"] }], ["search_restaurants", { query: "dosa", exclude_allergens: ["moonlight"] }]] }, { text: "Here." });
+      const { chat_id } = await say(user, "tofu makes me ill, a dosa please");
+      genie.requests.length = 0;
+      await say(user, "hi", chat_id);
+      expect(instructionsOf(genie.requests[0])).toMatch(/said in this chat[^\n]*: soy\./);
+    });
+
+    test("results from before the latest reply are cut down to names, ids and prices, but only for the model", async () => {
+      const { user, chat_id } = await longChat("a dosa", 1);
+      const results = () => JSON.stringify(spoken().filter(({ role }) => role === "tool"));
+      await say(user, "hi", chat_id);
+      expect(results()).toContain("eta_min"); // the latest reply is whole
+      genie.requests.length = 0;
+      await say(user, "hi again", chat_id);
+      expect(results()).toMatch(/"dishes":\[\{"id":"D\d+","name":/);
+      expect(results()).toContain('"total":343');
+      expect(results()).not.toMatch(/eta_min|allergens|open_hours|confirmation_id/);
+      expect(JSON.stringify((await read(user, chat_id)).messages[1])).toContain("open_hours");
+    });
+
+    test("a dish that was blocked in an old menu still looks blocked", async () => {
+      const user = await newUser({ diet: "veg" });
+      genie.script.push({ calls: [["get_menu", { restaurant_id: "R001" }]] }, { text: "Here." });
+      const { chat_id } = await say(user, "the menu of R001");
+      await say(user, "hi", chat_id);
+      genie.requests.length = 0;
+      await say(user, "hi again", chat_id);
+      expect(JSON.stringify(spoken())).toMatch(/"safe_for_you":false,"blocked_reason":"/);
+    });
   });
 });
 

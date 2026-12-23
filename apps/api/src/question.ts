@@ -56,6 +56,26 @@ export const forModel = (history: ChatMessage[]) =>
     return { ...message, parts: parts.filter((part, index) => !part.toolCallId?.startsWith(CODE_CALL) && (at < 1 || (index !== at - 1 && index !== at))) };
   });
 
+/** Messages of a long chat that the model reads (D55). */
+const MOST_MESSAGES = 20;
+/** What is left of an old result: what was found or done, what it cost, and whether it was safe. */
+const KEPT = [
+  ...["restaurants", "restaurant", "dishes", "lines", "id", "name", "dish_id", "order_id", "quantity", "price", "total", "status"],
+  ...["safe_for_you", "blocked_reason", "hint", "error", "code", "message"],
+];
+/** The end of the chat, from one of the user's messages on. Results from before the latest reply are cut down. */
+export function recent(history: ChatMessage[]): ChatMessage[] {
+  const start = history.findIndex(({ role }, at) => role === "user" && at >= history.length - MOST_MESSAGES);
+  const latest = history.findLastIndex(({ role }) => role === "assistant");
+  return history
+    .map((message, at) => {
+      if (at >= latest) return message;
+      const parts = message.parts as { output?: object }[];
+      return { ...message, parts: parts.map((part) => (part.output ? { ...part, output: JSON.parse(JSON.stringify(part.output, KEPT)) as object } : part)) };
+    })
+    .slice(start);
+}
+
 export const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
 export const consentButton = (language: Language, total?: number): Option[] =>

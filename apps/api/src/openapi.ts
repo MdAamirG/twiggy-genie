@@ -9,6 +9,8 @@ import {
   logInInput,
   profileInput,
   profileOutput,
+  readChatInput,
+  readChatOutput,
   signUpInput,
 } from "@twiggy/core";
 import { REST_ROUTES } from "./rest.ts";
@@ -82,6 +84,12 @@ const GENIE_ROUTE: Documented = {
     "messageMetadata.chat_id. Send it with the next message to go on with the same chat.",
 };
 
+const CHAT_ROUTE: Documented = {
+  ...{ method: "GET", path: "/api/chat/:chat_id", tag: "Genie", security: [SESSION, BEARER], input: readChatInput, output: readChatOutput },
+  summary: "Read a chat with Genie",
+  description: "For a page that was reloaded. A reply that was cut off by a lost connection is finished on the server and appears here.",
+};
+
 type JsonSchema = { properties?: Record<string, { description?: string }>; required?: string[] };
 const jsonSchema = (schema: StandardSchemaWithJSON, side: "input" | "output"): JsonSchema => {
   const { $schema: _, ...rest } = schema["~standard"].jsonSchema[side]({ target: "draft-2020-12" });
@@ -130,7 +138,7 @@ export const openApi = (sessionCookie: string) => ({
       "Order food over REST, with the same rules and errors as the MCP tools on `/mcp`. To try it, get a token from " +
       "`POST /api/eval/token` and put it in **Authorize**, or log in. All prices are in rupees.",
   },
-  paths: pathsOf([...shopping, GENIE_ROUTE, ...ACCOUNT_ROUTES]),
+  paths: pathsOf([...shopping, GENIE_ROUTE, CHAT_ROUTE, ...ACCOUNT_ROUTES]),
   components: {
     securitySchemes: {
       bearer: { type: "http", scheme: "bearer", description: "A test token, or one made with POST /api/tokens" },

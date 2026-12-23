@@ -24,3 +24,4 @@ every line shipped is understood.
 | 23 Dec | Claude Code | Built issue 32, tests first: message limits per visitor, request spacing for local evals (D68) | _To be filled in by me after review_ |
 | 23 Dec | Claude Code | Built issue 30, tests first: switching models after a failure, Retry, a report per turn (D69) | _To be filled in by me after review_ |
 | 23 Dec | Claude Code | Built issue 26, tests first: `ask_user`, tracking and cancelling in the chat, real reasons when search finds nothing (D87, G-CANCEL) | _To be filled in by me after review_ |
+| 23 Dec | Claude Code | Gave the last model longer to start, then built issue 31, tests first: chats reopen after a reload or a dropped connection, one turn at a time (D69, D88) | _To be filled in by me after review_ |

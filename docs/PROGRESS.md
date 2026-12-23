@@ -28,10 +28,11 @@ live link.
 - [x] Message limits per visitor (issue 32, D68)
 - [x] Next model after a failure, and Retry (issue 30, D69)
 - [x] Asking once, tracking and cancelling in the chat (issue 26, D87)
+- [x] Chats survive reloads and dropped connections (issue 31, D88)
 - [ ] Agent loop (AI SDK + MCP client on own `/mcp`), ask-vs-act policy, consent gate on `place_order`
 - [ ] Streaming chat UI with tool-call cards + live cart panel (G1)
 - [ ] Multi-turn edits: make it two, swap for less spicy, change restaurant
-- [ ] Conversation persistence
+- [x] Conversation persistence
 
 ### Day 4 · Thu 24 Dec: the product
 - [x] Design settled (D70 to D86)

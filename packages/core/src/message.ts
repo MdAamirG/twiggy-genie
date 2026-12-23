@@ -118,3 +118,6 @@ export function ordersToCancel(
 
 /** Whether a message speaks of an allergy, also one that we can't check. */
 export const mentionsAllergy = (message: string) => /allerg|intoleran/i.test(message);
+
+/** The allergies in a message, as far as search's parser knows them. */
+export const allergensIn = (message: string) => parseQuery(message).exclude;

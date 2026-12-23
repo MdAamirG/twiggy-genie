@@ -10,7 +10,7 @@ import { ToolCard } from "@/components/tool-card";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { ApiError, callApi, errorFrom } from "@/lib/api";
+import { ApiError, callApi, CHAT_KEY, errorFrom } from "@/lib/api";
 import { type Cart, type Preview, rupees } from "@/lib/cart";
 
 /** What Genie asked, with a button for each answer. A tap sends the button's message, as if it had been typed. */
@@ -23,6 +23,8 @@ type Question = {
 };
 type Message = UIMessage<{ chat_id: string }, { question: Question; retry: object; reset: object }>;
 
+type Saved = { running: boolean; messages: Message[] };
+
 /** Each finds something safe for all three demo users: Mumbai has no sweets and no dosa that a Jain user can eat. */
 const EXAMPLES = ["Something spicy under ₹300", "Ek plate rice mangwa do", "Whatever delivers fastest"];
 
@@ -32,7 +34,7 @@ const transport = new DefaultChatTransport<Message>({
   prepareSendMessagesRequest: ({ messages, body }) => ({
     body: {
       ...body,
-      chat_id: messages.findLast((message) => message.metadata)?.metadata?.chat_id,
+      chat_id: chatIdOf(messages),
       message: textOf(messages.findLast(({ role }) => role === "user")!), // on a retry, the last one is Genie's
     },
   }),
@@ -47,6 +49,8 @@ const textOf = (message: Message) => message.parts.filter(isTextUIPart).map((par
 
 /** Whether a model broke off while writing this. The next one's reply takes its place, and the server doesn't save it either. */
 const brokeOff = (parts: Message["parts"], at: number) => parts.slice(at).find((part) => !isTextUIPart(part))?.type === "data-reset";
+
+const chatIdOf = (messages: Message[]) => messages.findLast((message) => message.metadata)?.metadata?.chat_id;
 
 /** How often Genie has touched the cart so far. */
 const cartChanges = (messages: Message[]) =>
@@ -91,13 +95,63 @@ export function Conversation() {
   const router = useRouter();
   const end = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
-  const { messages, sendMessage, status, error } = useChat<Message>({
+  /** Whether the chat is still to be fetched from the server, or Genie is finishing a reply there that this page can't stream. */
+  const [fetching, setFetching] = useState(() => localStorage.getItem(CHAT_KEY) !== null);
+  const { messages, setMessages, sendMessage, status, error, clearError } = useChat<Message>({
     transport,
     onError: (thrown) => {
       if (thrown instanceof ApiError && thrown.code === "UNAUTHORIZED") router.replace("/login");
+      // The connection dropped. The turn goes on without it (D55).
+      if (thrown instanceof TypeError && localStorage.getItem(CHAT_KEY)) setFetching(true);
     },
   });
-  const busy = status === "submitted" || status === "streaming";
+  const busy = fetching || status === "submitted" || status === "streaming";
+
+  const chat_id = chatIdOf(messages);
+  useEffect(() => {
+    if (chat_id) localStorage.setItem(CHAT_KEY, chat_id);
+  }, [chat_id]);
+
+  useEffect(() => {
+    if (!fetching) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let left = false;
+    async function load() {
+      const id = localStorage.getItem(CHAT_KEY)!;
+      let running = true; // also while the server can't be reached
+      try {
+        const saved = await callApi<Saved>("GET", `/api/chat/${id}`);
+        if (left) return;
+        setMessages(saved.messages.map((message) => ({ ...message, metadata: { chat_id: id } })));
+        running = saved.running;
+      } catch (thrown) {
+        if (left) return;
+        const code = thrown instanceof ApiError && thrown.code;
+        if (code === "UNAUTHORIZED") return router.replace("/login");
+        if (code === "CHAT_NOT_FOUND") {
+          startAfresh(); // another account's, or deleted since
+          running = false;
+        }
+      }
+      if (running) timer = setTimeout(() => void load(), 2000);
+      else {
+        clearError();
+        setFetching(false);
+      }
+    }
+    void load();
+    return () => {
+      left = true;
+      clearTimeout(timer);
+    };
+  }, [fetching]);
+
+  /** The old chat stays on the server, but this browser forgets it. The cart is kept. */
+  function startAfresh() {
+    localStorage.removeItem(CHAT_KEY);
+    setMessages([]);
+    clearError();
+  }
 
   const [cart, setCart] = useState<Cart>();
   const changes = cartChanges(messages);
@@ -117,14 +171,25 @@ export function Conversation() {
   }
 
   /** Only if the server says that the turn stopped. After a lost connection it may still be going on. */
-  const canRetry = error && messages.at(-1)?.parts.at(-1)?.type === "data-retry";
+  const canRetry = !busy && messages.at(-1)?.parts.at(-1)?.type === "data-retry";
+  const problem = busy
+    ? undefined
+    : ((error instanceof TypeError ? "The connection dropped. Please send that again." : error?.message) ??
+      (canRetry
+        ? "Genie was too busy to finish this. Your cart is safe."
+        : messages.at(-1)?.role === "user" && "Genie's reply to this was lost. Check your cart, then send it again."));
 
   const summary = cart && (cart.lines.length > 0 ? `Cart: ${cart.lines.map((line) => `${line.quantity} × ${line.name}`).join(", ")}, ${rupees(cart.total)}` : "Cart: empty");
   return (
     <div className="grid flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="flex min-w-0 flex-col gap-4">
         <div role="log" aria-label="Chat with Genie" aria-busy={busy} className="flex flex-1 flex-col gap-4">
-          {messages.length === 0 && (
+          {messages.length > 0 && (
+            <Button variant="outline" className="sticky top-2 z-10 h-11 self-end" disabled={busy} onClick={startAfresh}>
+              New chat
+            </Button>
+          )}
+          {messages.length === 0 && !fetching && (
             <div className="space-y-3">
               <p>Tell Genie what you want to eat, in English or Hinglish.</p>
               <div className="flex flex-wrap gap-2">
@@ -173,10 +238,10 @@ export function Conversation() {
           ))}
           {busy && (
             <p role="status" className="text-sm text-muted-foreground">
-              Genie is working on it…
+              {fetching && messages.length === 0 ? "Opening your chat…" : "Genie is working on it…"}
             </p>
           )}
-          <FieldError>{error && (error instanceof TypeError ? "The connection dropped. Send a message to go on." : error.message)}</FieldError>
+          <FieldError>{problem}</FieldError>
           {canRetry && (
             // Without a message of its own, the reply goes on where it stopped.
             <Button variant="outline" className="h-11 self-start" onClick={() => void sendMessage(undefined, { body: { retry: true } })}>

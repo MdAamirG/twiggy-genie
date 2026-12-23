@@ -855,3 +855,16 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **When nothing is found,** search's hint starts with the reason: no such restaurant or cuisine open in the city, no such dish, or a diet given in
   the search. It says that the user's diet isn't the reason only when that is true. Genie repeats it and adds no reason of its own.
 - **Trade-off:** `/mcp` keeps `cancel_order` as it is, so other assistants still decide for themselves. An unusual wording costs one more question.
+
+### D88 · Which chat reopens, and what "one turn at a time" means (details of D55) ✅ 23 Dec
+- **The latest chat in this browser reopens,** not the account's latest. Visitors share the demo accounts, so the account's latest chat could be a
+  stranger's. The browser keeps only the chat's id. The server still checks whose chat it is. Logging out or "New chat" forgets it.
+- **One turn at a time** is a lock in the server's memory, so a restart can't leave a chat locked. It is taken before the chat is read, or a
+  yes could answer a question that is no longer the last one (D86), and released once the reply is saved, or after 2 minutes.
+- **A dropped connection:** the page asks for the chat every 2 seconds until the reply is finished, with or without a reload.
+- **The model reads the last 20 messages,** starting with one of the user's. Results from before the latest reply keep only names, ids, prices,
+  statuses and whether a dish was blocked. The page and the database keep everything.
+- **Allergies are collected from the whole chat** and listed for the model, or one said 20 messages ago would be forgotten. Enforcing them is issue 27.
+- **"New chat" keeps the cart,** and so the allergies set on that cart, which end with it (D51).
+- **Trade-offs:** the chat doesn't follow the user to another device. With two servers, for example during a deploy, the lock doesn't hold across
+  them; an order still can't be placed twice, because its confirmation works once. A turn cut off by a restart is lost, and the page says so.

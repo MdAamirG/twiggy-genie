@@ -62,7 +62,10 @@ test("real answers have the documented status and fields", async () => {
     expect(responses, `${method} ${path}`).toHaveProperty(String(res.status));
     const text = await res.text();
     const { content } = responses[res.status]!;
-    if (content?.["text/event-stream"]) return expect(text).toMatch(/^data: /);
+    if (content?.["text/event-stream"]) {
+      ids.chat_id = /"chat_id":"([^"]+)"/.exec(text)![1]!;
+      return expect(text).toMatch(/^data: /);
+    }
     const schema = content?.["application/json"]?.schema;
     if (!schema) return expect(text).toBe("");
     const answer = JSON.parse(text) as Record<string, unknown>;
@@ -90,6 +93,7 @@ test("real answers have the documented status and fields", async () => {
     ["GET", "/api/orders/{order_id}"],
     ["POST", "/api/orders/{order_id}/cancel"],
     ["POST", "/api/chat", { message: "hi" }],
+    ["GET", "/api/chat/{chat_id}"],
     ["POST", "/api/auth/logout"],
   ];
   for (const [method, path, body] of calls) {

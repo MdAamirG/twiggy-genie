@@ -11,9 +11,11 @@ import {
   logIn,
   logOut,
   profileOf,
+  readChat,
   revokeToken,
   signUp,
   toAppError,
+  type Turns,
   updateProfile,
   userForToken,
 } from "@twiggy/core";
@@ -47,6 +49,7 @@ const STATUS: Record<ErrorCode, 400 | 401 | 404 | 409 | 429 | 500> = {
   ACKNOWLEDGEMENT_REQUIRED: 409,
   ORDER_NOT_FOUND: 404,
   CANNOT_CANCEL: 409,
+  CHAT_BUSY: 409,
   EMAIL_TAKEN: 409,
   INVALID_CREDENTIALS: 401,
   TOKEN_NOT_FOUND: 404,
@@ -214,6 +217,7 @@ export function createApp({ now, model, genieDailyLimit, ...settings }: Options)
     });
   }
 
+  const turns: Turns = new Map();
   app.post("/api/chat", async (c) => {
     const user = await shopper(c);
     // A hundred visitors' worth would be the models' whole quota many times over (D68).
@@ -222,8 +226,9 @@ export function createApp({ now, model, genieDailyLimit, ...settings }: Options)
     // Genie shops through our own /mcp with the user's own token, like any other assistant (D3).
     const token = bearerToken(c) ?? getCookie(c, SESSION_COOKIE)!;
     const mcp: typeof fetch = async (url, init) => app.request(url, init);
-    return chat({ db, user, token, mcp, model, now }, await jsonBody(c));
+    return chat({ db, user, token, mcp, model, now, turns }, await jsonBody(c));
   });
+  app.get("/api/chat/:chat_id", async (c) => c.json(await readChat(db, await shopper(c), now(), c.req.param(), turns)));
 
   const spec = openApi(SESSION_COOKIE);
   app.get("/api/openapi.json", (c) => c.json(spec));
