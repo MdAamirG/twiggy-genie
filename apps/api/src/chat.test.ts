@@ -80,6 +80,14 @@ describe("one turn", () => {
     expect(res.headers.get("cache-control")).toBe("no-store, no-transform");
   });
 
+  test("an allergy that we can't check doesn't stop Genie from answering, now or later in the chat", async () => {
+    const user = await newUser();
+    genie.script.push({ text: "I can't check for kiwi." }, { text: "Hello again." });
+    const { text, chat_id } = await say(user, "I have a kiwi allergy");
+    expect(text).toBe("I can't check for kiwi.");
+    expect((await say(user, "hi", chat_id)).text).toBe("Hello again.");
+  });
+
   test("a refused tool call reaches the user and the model as our error, and the turn goes on", async () => {
     const user = await newUser({ allergens: ["peanut"] });
     genie.script.push({ calls: [["add_to_cart", { dish_id: "D0010" }]] }, { text: "That isn't safe for you." });

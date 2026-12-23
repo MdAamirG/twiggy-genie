@@ -80,6 +80,8 @@ test("leaving the choice to Genie", () => {
 test("something sweet, in English or Hinglish", () => {
   for (const message of ["I want something sweet", "what about sweet then?", "a dessert under 150", "Kuch meetha mangwa do", "mithai chahiye"]) expect(wantsSweets(message)).toBe(true);
   for (const message of ["a dosa", "something spicy", ""]) expect(wantsSweets(message)).toBe(false);
+  // Search refuses an allergy it can't check, but Genie must still be able to answer.
+  for (const message of ["I have a kiwi allergy", "mujhe peanut se allergy hai"]) expect(wantsSweets(message)).toBe(false);
 });
 
 describe("which orders a message lets Genie cancel (D87)", () => {

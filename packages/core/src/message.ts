@@ -65,8 +65,17 @@ export const leavesChoice = (message: string) => {
   return !/\banything (but|except|sweet|spicy|light|healthy|nice|good|else)\b/.test(text) && LEAVES_CHOICE.some((pattern) => pattern.test(text));
 };
 
+/** Undefined if the message names an allergy that we can't check, which a search refuses. Genie has to answer it all the same. */
+function read(message: string) {
+  try {
+    return parseQuery(message);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Whether the user wants something sweet. Only some restaurants sell sweets, and they sell nothing else. */
-export const wantsSweets = (message: string) => parseQuery(message).cuisines.includes("Desserts");
+export const wantsSweets = (message: string) => read(message)?.cuisines.includes("Desserts") ?? false;
 
 type ActiveOrder = { order_id: string; restaurant: string };
 /** The question Genie asked last, if it was which order to cancel: each button's message, and the order it stands for. */
