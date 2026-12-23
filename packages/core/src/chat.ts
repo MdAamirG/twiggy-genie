@@ -7,6 +7,7 @@ import type { User } from "./tokens.ts";
 export const chatInput = z.strictObject({
   chat_id: idText().optional().describe("From the first reply. Leave it out to start a new chat"),
   message: typedText(2000).describe("What the user says"),
+  confirmation_id: idText().optional().describe("Sent by the button under a preview, so that an old one can't approve a newer preview"),
 });
 
 /** For Genie only, so it isn't on /mcp (D50). */
@@ -21,10 +22,10 @@ export type ChatMessage = Pick<typeof messages.$inferSelect, "role" | "parts">;
 
 /** The user's chat with its earlier messages, or a new one. Someone else's looks as if it didn't exist (G-ISO). */
 export async function openChat(db: Db, user: User, now: Date, input: unknown) {
-  const { chat_id, message } = parse(chatInput, input);
+  const { chat_id, ...said } = parse(chatInput, input);
   if (chat_id === undefined) {
     const [chat] = await db.insert(conversations).values({ user_id: user.id, created_at: now }).returning();
-    return { chat_id: chat!.id, message, history: [] };
+    return { chat_id: chat!.id, ...said, history: [] };
   }
   const own = and(eq(conversations.id, chat_id), eq(conversations.user_id, user.id));
   const [chat] = z.uuid().safeParse(chat_id).success ? await db.select().from(conversations).where(own) : [];
@@ -34,7 +35,7 @@ export async function openChat(db: Db, user: User, now: Date, input: unknown) {
     .from(messages)
     .where(eq(messages.conversation_id, chat.id))
     .orderBy(asc(messages.id));
-  return { chat_id: chat.id, message, history };
+  return { chat_id: chat.id, ...said, history };
 }
 
 export async function saveMessage(db: Db, now: Date, conversation_id: string, message: ChatMessage) {

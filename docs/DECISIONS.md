@@ -525,6 +525,8 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **The latest chat reopens,** with a "New chat" button. A list of old chats isn't part of Milestone 2.
 - **The Yes button** sends "Yes, place it" with the confirmation id of its own preview, so an old card can't approve a newer one. It
   switches off when that preview expires or is replaced. For the second yes, it reads "Place it for ₹2,840".
+- **As built (issue 24):** a tap still has to pass the gate of D49. An id that isn't the one asked about last brings a new preview,
+  even if the cart is the same. Someone who also wanted a sweet is asked about it once the main dish is ordered (D67).
 
 ### D56 · Genie's timeouts, errors and quota (details of D35, D52; extends D47) ✅ 22 Dec
 - **Timeouts:** 20 seconds per step, 10 per tool call, 75 per turn. The 8th step has no tools, so a turn always ends with a reply.

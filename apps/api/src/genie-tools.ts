@@ -4,14 +4,22 @@ import type { createMCPClient } from "@ai-sdk/mcp";
 import { type Cart, type Language, type OfferDishes, offerDishesInput, restaurantOf } from "@twiggy/core";
 import type { Db } from "@twiggy/db";
 import { dynamicTool, type ToolSet } from "ai";
-import { askForConsent, askToReplace, type Clash, type Question, rupees } from "./question.ts";
+import { askForConsent, askToReplace, type Clash, type Consent, consentButton, type Placed, type Previewed, type Question, rupees } from "./question.ts";
 
+type Preview = Previewed & {
+  total: number;
+  confirmation_id: string;
+  expires_in_s: number;
+  needs_acknowledgement: boolean;
+  acknowledgement_reasons: string[];
+};
 type Failure = { error: { code: string; message: string; details?: unknown } };
 type FoundDish = { id: string; name: string; price: number; eta_min: number };
 type Outputs = {
   view_cart: Cart;
   add_to_cart: Cart;
-  preview_order: Cart & { confirmation_id: string };
+  preview_order: Preview;
+  place_order: Placed;
   search_restaurants: { restaurants: { name: string; dishes: FoundDish[] }[]; excluded_summary: { count: number } };
 };
 
@@ -19,12 +27,14 @@ type Settings = {
   client: Awaited<ReturnType<typeof createMCPClient>>;
   db: Db;
   language: Language;
+  now: () => Date;
+  message: string;
   /** The restaurant whose dishes may empty a cart from another one: one the user agreed to, `true` for any if they asked to change, or none. */
   mayReplaceFor: string | true | undefined;
 };
 
 const failure = (code: string, message: string): Failure => ({ error: { code, message } });
-const failed = (output: object): output is Failure => "error" in output;
+export const failed = (output: object): output is Failure => "error" in output;
 /** "Gulab Jamun (Large)" and "Gulab Jamun (Combo)" are one dish. */
 const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
 
@@ -32,8 +42,8 @@ const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
  * The tools, and what code still has to ask once the model is done. A result is reduced to its structured content, or to our error:
  * MCP repeats the same data as text, which would double what the model reads.
  */
-export async function genieTools({ client, db, language, mayReplaceFor }: Settings) {
-  const { place_order: _, ...remote } = await client.tools(); // only code may place an order (D53)
+export async function genieTools({ client, db, language, now, message, mayReplaceFor }: Settings) {
+  const remote = await client.tools();
 
   const run = async <N extends string>(name: N, input: object): Promise<(N extends keyof Outputs ? Outputs[N] : object) | Failure> => {
     const { structuredContent, content } = (await remote[name]!.execute(input, { toolCallId: name, messages: [], context: {} })) as {
@@ -49,7 +59,8 @@ export async function genieTools({ client, db, language, mayReplaceFor }: Settin
   let kept = start;
   let allowed = mayReplaceFor;
   let asked: { text: string; question: Question } | undefined;
-  let preview: Outputs["preview_order"] | undefined;
+  let preview: { text: string; question: Consent } | undefined;
+  let missing: string | undefined;
   const found = new Map<string, Option>();
   type Option = FoundDish & { restaurant: string };
 
@@ -64,7 +75,7 @@ export async function genieTools({ client, db, language, mayReplaceFor }: Settin
     }
     const output = await run("add_to_cart", { ...input, replace_cart });
     if (failed(output)) {
-      if (output.error.code === "DIFFERENT_RESTAURANT") asked = askToReplace(language, output.error.details as Clash, input.quantity ?? 1);
+      if (output.error.code === "DIFFERENT_RESTAURANT") asked = askToReplace(language, output.error.details as Clash, input.quantity ?? 1, missing);
       return output;
     }
     if (replace_cart && kept.restaurant && output.restaurant?.id !== kept.restaurant.id) {
@@ -91,6 +102,16 @@ export async function genieTools({ client, db, language, mayReplaceFor }: Settin
     return { offered: dishes };
   }
 
+  /** The question that must follow every preview. */
+  const consentTo = ({ confirmation_id, total, expires_in_s, needs_acknowledgement }: Preview, budget?: number) => ({
+    text: askForConsent(language, total),
+    question: {
+      ...{ kind: "consent" as const, confirmation_id, total, needs_acknowledgement, budget },
+      options: consentButton(language),
+      expires_at: new Date(now().getTime() + expires_in_s * 1000).toISOString(),
+    },
+  });
+
   async function call(name: string, input: object): Promise<object> {
     // Calls made in the same step as a question would act before the user has answered it.
     if (asked) return failure("WAITING_FOR_USER", "The user is being asked a question. Wait for the answer.");
@@ -98,9 +119,13 @@ export async function genieTools({ client, db, language, mayReplaceFor }: Settin
     if (name === "offer_dishes") return offer(input as OfferDishes);
     const output = await run(name, input);
     if (failed(output)) return output;
-    if (name === "preview_order") preview = output as Outputs["preview_order"];
+    if (name === "preview_order") preview = consentTo(output as Preview, (input as { budget?: number }).budget);
     if (name === "search_restaurants") {
-      for (const { name: restaurant, dishes } of (output as Outputs["search_restaurants"]).restaurants) {
+      const { restaurants, excluded_summary } = output as Outputs["search_restaurants"];
+      const { query = "" } = input as { query?: string };
+      // Only in the user's own words, or a guess of the model's would be called missing.
+      if (query && restaurants.length === 0 && excluded_summary.count === 0 && message.toLowerCase().includes(query.toLowerCase())) missing = query;
+      for (const { name: restaurant, dishes } of restaurants) {
         for (const dish of dishes) found.set(dish.id, { ...dish, restaurant });
       }
     }
@@ -108,10 +133,12 @@ export async function genieTools({ client, db, language, mayReplaceFor }: Settin
   }
 
   const tools: ToolSet = Object.fromEntries(
-    Object.entries(remote).map(([name, { description, inputSchema }]) => [
-      name,
-      dynamicTool({ description, inputSchema, execute: (input) => call(name, input as object) }),
-    ]),
+    Object.entries(remote)
+      .filter(([name]) => name !== "place_order") // only code may place an order (D53)
+      .map(([name, { description, inputSchema }]) => [
+        name,
+        dynamicTool({ description, inputSchema, execute: (input) => call(name, input as object) }),
+      ]),
   );
   tools.offer_dishes = dynamicTool({
     description: "Lets the user pick one of 2 or 3 dishes with a tap, and ends your turn. For a craving, a mood or a category instead of a dish",
@@ -122,14 +149,10 @@ export async function genieTools({ client, db, language, mayReplaceFor }: Settin
   return {
     tools,
     cart: start,
-    search: (input: object) => run("search_restaurants", input),
+    run,
+    consentTo,
     isAsking: () => asked !== undefined,
     /** What code asks now: about the cart or a choice, or else for consent to the preview, if that is still what the cart holds. */
-    question: () =>
-      asked ??
-      (preview && {
-        text: askForConsent(language, preview.total),
-        question: { kind: "consent" as const, confirmation_id: preview.confirmation_id, total: preview.total },
-      }),
+    question: () => asked ?? preview,
   };
 }

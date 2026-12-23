@@ -24,6 +24,7 @@ live link.
 - [x] Risk checks: streaming through Vercel (D60), switching models mid-turn (D61), Next.js in place of the placeholder (D62)
 - [x] Log in with one-click demo users, and sign up (D63)
 - [x] Ask Genie for food: streamed replies, tool cards, saved messages (issue 23, D64)
+- [x] Preview card, live cart panel and orders after a yes (issue 24)
 - [ ] Agent loop (AI SDK + MCP client on own `/mcp`), ask-vs-act policy, consent gate on `place_order`
 - [ ] Streaming chat UI with tool-call cards + live cart panel (G1)
 - [ ] Multi-turn edits: make it two, swap for less spicy, change restaurant

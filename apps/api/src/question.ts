@@ -1,6 +1,6 @@
 // The questions that code asks at the end of Genie's turn. Each is saved with the message, so that the next turn knows what a yes
 // answers. A question that the model words itself never counts (D86).
-import type { ChatMessage, Language } from "@twiggy/core";
+import { type Cart, type ChatMessage, type Language, wantsSweets } from "@twiggy/core";
 
 /** A button. Tapping it sends `message`, as if the user had typed it. */
 export type Option = { label: string; detail?: string; message: string };
@@ -8,7 +8,23 @@ export type Option = { label: string; detail?: string; message: string };
 export type Question =
   | { kind: "replace"; dish_id: string; quantity: number; restaurant_id: string; options: Option[] }
   | { kind: "choice"; options: Option[] }
-  | { kind: "consent"; confirmation_id: string; total: number };
+  | { kind: "sweets"; options: Option[] }
+  | Consent;
+
+export type Consent = {
+  kind: "consent";
+  confirmation_id: string;
+  total: number;
+  /** After this the button is off. The server checks for itself. */
+  expires_at: string;
+  /** The user's limit for this order, for when the preview has to be made again. */
+  budget?: number;
+  /** Whether the total is so high that the first yes only brings a second question (D49). */
+  needs_acknowledgement: boolean;
+  /** This is that second question, and it names the exact total. */
+  acknowledged?: boolean;
+  options: Option[];
+};
 
 /** Core's details of DIFFERENT_RESTAURANT. */
 export type Clash = {
@@ -23,15 +39,37 @@ export function lastQuestion(history: ChatMessage[]): Question | undefined {
   return (last.parts as { type: string; data?: Question }[]).findLast((part) => part.type === "data-question")?.data;
 }
 
-/** What the model reads of the chat: without the consent question, or it adds one of its own, and the user is asked twice. */
-export const withoutConsent = (history: ChatMessage[]) =>
+/** Tool calls that code makes, and shows as cards. */
+export const CODE_CALL = "code-";
+
+/**
+ * What the model reads of the chat. Without the consent question, or it adds one of its own and the user is asked twice, and
+ * without the calls that code made, or it tries to make them too.
+ */
+export const forModel = (history: ChatMessage[]) =>
   history.map((message) => {
-    const parts = message.parts as { type: string; data?: Question }[];
+    const parts = message.parts as { type: string; data?: Question; toolCallId?: string }[];
     const at = parts.findIndex((part) => part.type === "data-question" && part.data?.kind === "consent");
-    return at < 1 ? message : { ...message, parts: parts.filter((_, index) => index !== at - 1 && index !== at) };
+    return { ...message, parts: parts.filter((part, index) => !part.toolCallId?.startsWith(CODE_CALL) && (at < 1 || (index !== at - 1 && index !== at))) };
   });
 
 export const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
+
+export const consentButton = (language: Language, total?: number): Option[] =>
+  language === "English"
+    ? [{ label: total ? `Place it for ${rupees(total)}` : "Yes, place it", message: "Yes, place it" }]
+    : [{ label: total ? `Haan, ${rupees(total)} ka order karo` : "Haan, order karo", message: "Haan, order kar do" }];
+
+export const askAboutSweets = (language: Language): { text: string; question: Question } =>
+  language === "English"
+    ? {
+        text: "You also wanted something sweet. Shall I look for that now?",
+        question: { kind: "sweets", options: [{ label: "Yes, please", message: "Yes, please" }, { label: "No, thanks", message: "No, thanks" }] },
+      }
+    : {
+        text: "Aapko kuch meetha bhi chahiye tha. Ab woh dhoondhoon?",
+        question: { kind: "sweets", options: [{ label: "Haan", message: "Haan" }, { label: "Nahi", message: "Nahi, bas itna hi" }] },
+      };
 
 const YES_OR_NO: Record<Language, Option[]> = {
   English: [
@@ -44,16 +82,19 @@ const YES_OR_NO: Record<Language, Option[]> = {
   ],
 };
 
-export function askToReplace(language: Language, { cart, dish }: Clash, quantity: number): { text: string; question: Question } {
+/** `missing` is a dish the user named that doesn't exist. */
+export function askToReplace(language: Language, { cart, dish }: Clash, quantity: number, missing?: string): { text: string; question: Question } {
   const wanted = `${quantity} × ${dish.name} (${rupees(dish.price)})`;
   const twoOrders = (dish.cuisine === "Desserts") !== (cart.cuisine === "Desserts");
   const text = {
     English:
+      (missing ? `There's no ${missing}; the closest is ${dish.name}. ` : "") +
       (twoOrders ? "Sweets come only from dessert restaurants, so a main dish and a sweet are two orders. " : "") +
       `Your cart has ${cart.dishes} from ${cart.restaurant}` +
       (twoOrders ? ". You can order that first and this one after it. Or shall I empty" : ", and an order can have only one restaurant. Empty") +
       ` the cart and add ${wanted} from ${dish.restaurant} instead?`,
     Hinglish:
+      (missing ? `${missing} nahi hai; sabse milta-julta ${dish.name} hai. ` : "") +
       (twoOrders ? "Meetha sirf dessert restaurants mein milta hai, isliye khana aur meetha do alag orders honge. " : "") +
       `Aapke cart mein ${cart.restaurant} se ${cart.dishes} hai` +
       (twoOrders ? ". Pehle woh order karke yeh baad mein le sakte hain. Ya cart" : ", aur ek order mein ek hi restaurant ho sakta hai. Cart") +
@@ -67,8 +108,46 @@ export const askForConsent = (language: Language, total: number) =>
     ? `Not ordered yet. Place this order for ${rupees(total)}?`
     : `Abhi order nahi hua hai. ${rupees(total)} ka yeh order kar doon?`;
 
-/** Until issue 24 lets code place the order. */
-export const cantOrderYet = (language: Language) =>
+/** The second question, for a total above ₹2,000 or the user's budget. */
+export const askAgain = (language: Language, total: number) =>
   language === "English"
-    ? "Nothing has been ordered: placing orders from this chat is coming soon. Your cart is kept."
-    : "Abhi kuch order nahi hua hai: is chat se order karna jaldi aa raha hai. Aapka cart waise hi rakha hai.";
+    ? `${rupees(total)} is above the limit for a single yes, so I'm asking once more. Not ordered yet. Place it for exactly ${rupees(total)}?`
+    : `${rupees(total)} ek haan ki limit se zyada hai, isliye ek baar aur confirm kar dein. Abhi order nahi hua hai. Poore ${rupees(total)} ka order kar doon?`;
+
+/** Before the question, when a yes came too late or the cart is no longer what was previewed. */
+export const previewedAgain = (language: Language, { lines, restaurant, address, eta_min }: Previewed) =>
+  language === "English"
+    ? `That preview is out of date, so I made a new one: ${listOf(lines)} from ${restaurant!.name}, in about ${eta_min} minutes to ${address}.`
+    : `Woh preview purana ho gaya tha, isliye naya banaya hai: ${restaurant!.name} se ${listOf(lines)}, lagbhag ${eta_min} minute mein ${address} par.`;
+
+export type Previewed = Pick<Cart, "lines" | "restaurant" | "eta_min"> & { address: string };
+export type Placed = Previewed & { total: number; expected_delivery_at: string; simulation_note?: string };
+
+const listOf = (lines: Cart["lines"]) => lines.map((line) => `${line.quantity} × ${line.name}`).join(", ");
+/** "2026-12-22T21:05:00+05:30" is 9:05 PM. The time is already India's, so the text is read as it stands. */
+const clock = (time: string) => {
+  const [hours, minutes] = time.slice(11, 16).split(":") as [string, string];
+  return `${Number(hours) % 12 || 12}:${minutes} ${Number(hours) < 12 ? "AM" : "PM"}`;
+};
+
+/** Whether the user asked for something sweet since their last order in this chat. */
+export function wantedSweets(history: ChatMessage[]) {
+  const parts = history.map((message) => message.parts as { toolName?: string; output?: object; text?: string }[]);
+  const lastOrder = parts.findLastIndex((of) => of.some((part) => part.toolName === "place_order" && part.output && !("error" in part.output)));
+  return history.some(({ role }, index) => index > lastOrder && role === "user" && wantsSweets(parts[index]![0]!.text!));
+}
+
+/** The reply after an order is always the same, because the model doesn't write it (D53). */
+export const ordered = (language: Language, { lines, restaurant, address, total, expected_delivery_at, simulation_note }: Placed) =>
+  (language === "English"
+    ? [
+        `Order placed! ${listOf(lines)} from ${restaurant!.name}, ${rupees(total)}. It should arrive by ${clock(expected_delivery_at)} at ${address}.`,
+        simulation_note,
+      ]
+    : [
+        `Order ho gaya! ${restaurant!.name} se ${listOf(lines)}, ${rupees(total)}. ${clock(expected_delivery_at)} tak ${address} par pahunch jaana chahiye.`,
+        simulation_note && "Yeh ek simulation hai, isliye order asli samay se tez chalta hai.",
+      ]
+  )
+    .filter(Boolean)
+    .join(" ");

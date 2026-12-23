@@ -1,4 +1,5 @@
 import type { DynamicToolUIPart, ToolUIPart } from "ai";
+import { rupees } from "@/lib/cart";
 
 type Priced = { lines?: { name: string; quantity: number }[]; total?: number };
 /** The parts of our tools' results that a label uses. */
@@ -9,9 +10,8 @@ type Output = Priced & {
   status?: string;
 };
 
-const rupees = (amount = 0) => `₹${amount.toLocaleString("en-IN")}`;
 const dishes = ({ lines = [], total }: Priced) =>
-  lines.length > 0 ? `${lines.map((line) => `${line.quantity} × ${line.name}`).join(", ")}, ${rupees(total)}` : "empty";
+  lines.length > 0 ? `${lines.map((line) => `${line.quantity} × ${line.name}`).join(", ")}, ${rupees(total ?? 0)}` : "empty";
 const statusOf = ({ status = "" }: Output) => status.toLowerCase().replaceAll("_", " ");
 
 /** What each tool is doing, and what came of it. */
@@ -22,6 +22,7 @@ const LABELS: Record<string, [doing: string, done: (output: Output) => string]> 
   view_cart: ["Checking the cart", (cart) => `Checked the cart: ${dishes(cart)}`],
   preview_order: ["Preparing a preview", (preview) => `Prepared a preview: ${dishes(preview)}`],
   offer_dishes: ["Choosing dishes to offer", () => "Offered a choice"],
+  place_order: ["Placing the order", (order) => `Ordered: ${dishes(order)}`],
   track_order: ["Finding the order", (order) => `Found the order: ${statusOf(order)}`],
   cancel_order: ["Cancelling the order", (order) => `Order ${statusOf(order)}`],
 };
@@ -39,6 +40,10 @@ const REFUSALS: Record<string, string> = {
   CART_BLOCKED: "something in your cart can't be ordered",
   CART_EMPTY: "your cart is empty",
   ADDRESS_REQUIRED: "your profile has no address",
+  CONFIRMATION_EXPIRED: "the preview had expired",
+  CONFIRMATION_INVALID: "the preview was out of date",
+  CONFIRMATION_USED: "it was already ordered",
+  CART_CHANGED: "the cart had changed since the preview",
   ORDER_NOT_FOUND: "that order wasn't found",
   CANNOT_CANCEL: "it's too late to cancel",
   RATE_LIMITED: "too many requests just now",

@@ -1,4 +1,4 @@
-import { ensureDemoUsers } from "@twiggy/core";
+import { ensureDemoUsers, userForToken } from "@twiggy/core";
 import { eq, messages, orders, users } from "@twiggy/db";
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Question } from "./question.ts";
@@ -264,6 +264,14 @@ describe("G-CART: only the user can have the cart emptied for another restaurant
     expect(question?.kind).toBe("replace");
   });
 
+  test("a dish that doesn't exist is named in the question, because Genie has no words of its own there", async () => {
+    const user = await withDosa();
+    genie.script.push({ calls: [["search_restaurants", { query: "fruit salad" }]] }, { calls: [add("D0153")] });
+    expect((await say(user, "Fruit salad please")).text).toMatch(/^There's no fruit salad; the closest is Fruit Custard\. /);
+    genie.script.push({ calls: [["search_restaurants", { query: "pizza" }], add("D0153")] });
+    expect((await say(user, "fruit custard")).text).not.toContain("There's no"); // the model's idea, not the user's words
+  });
+
   test("an unsafe dish is refused as unsafe, without offering to empty the cart for it", async () => {
     const user = await newUser({ diet: "veg" });
     await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001" } });
@@ -280,7 +288,7 @@ describe("every preview says that nothing is ordered yet, and asks", () => {
       genie.script.push({ calls: [["add_to_cart", { dish_id: "D0001" }], ["preview_order", {}]] }, { text: reply });
       const { text, question, outputs } = await say(await newUser(), "one masala dosa");
       expect(text.endsWith("Not ordered yet. Place this order for ₹343?")).toBe(true);
-      expect(question).toEqual({ kind: "consent", confirmation_id: outputs[1]!.confirmation_id, total: 343 });
+      expect(question).toMatchObject({ kind: "consent", confirmation_id: outputs[1]!.confirmation_id, total: 343 });
     }
   });
 
@@ -319,16 +327,193 @@ describe("every preview says that nothing is ordered yet, and asks", () => {
   });
 });
 
-describe("a yes to a preview, until code can place orders (issue 24)", () => {
-  test("gets an honest answer from code, and orders nothing", async () => {
-    const user = await newUser();
-    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0001" }], ["preview_order", {}]] }, { text: "Here." });
-    const { chat_id } = await say(user, "one masala dosa");
+describe("G-CONSENT: code places the order, only after a yes to the question asked last", () => {
+  type Consent = Extract<Question, { kind: "consent" }>;
+  const dosa = (quantity = 1) => ({ calls: [["add_to_cart", { dish_id: "D0001", quantity }], ["preview_order", {}]] as [string, object][] });
+  const ordersOf = async (user: Sender) => {
+    const { id } = (await userForToken(api.db, api.clock.now, user.bearer!))!;
+    return api.db.select().from(orders).where(eq(orders.user_id, id));
+  };
+
+  /** A user who has just been shown a preview and asked. */
+  async function previewed({ quantity = 1, profile = {}, message = "one masala dosa" } = {}) {
+    const user = await newUser(profile);
+    genie.script.push(dosa(quantity), { text: "Here it is." });
+    const { chat_id, question } = await say(user, message);
     genie.requests.length = 0;
-    const { text } = await say(user, "yes", chat_id);
-    expect(text).toMatch(/^Nothing has been ordered/);
+    return { user, chat_id, question: question as Consent };
+  }
+
+  test.each(["yes", "Haan, kar do!", "yes, place it"])("%j places exactly that order, without the model", async (message) => {
+    const { user, chat_id } = await previewed();
+    const { text, outputs, chunks, question } = await say(user, message, chat_id);
+
+    expect(await ordersOf(user)).toHaveLength(1);
+    expect(outputs).toMatchObject([{ status: "PLACED", total: 343, order_id: expect.any(String) as string }]);
+    expect(chunks.flatMap((chunk) => (chunk.type === "tool-input-available" ? [chunk.toolName] : []))).toEqual(["place_order"]);
+    expect(text).toMatch(/1 × Mysore Masala Dosa.*₹343/);
+    expect(question).toBeUndefined();
     expect(genie.requests).toHaveLength(0);
-    expect((await cartOf(user)).lines).toHaveLength(1);
+    expect((await cartOf(user)).lines).toEqual([]);
+  });
+
+  test("the reply gives the real arrival time in India, in the language of the yes", async () => {
+    const english = await previewed();
+    const { text, outputs } = await say(english.user, "yes", english.chat_id);
+    expect(outputs[0]!.expected_delivery_at).toMatch(/^2026-12-22T12:\d\d:\d\d\+05:30$/);
+    const time = `12:${(outputs[0]!.expected_delivery_at as string).slice(14, 16)} PM`;
+    expect(text).toContain(`by ${time}`);
+    const hinglish = await previewed();
+    expect((await say(hinglish.user, "haan", hinglish.chat_id)).text).toMatch(new RegExp(`Order ho gaya.*${time}`));
+  });
+
+  test.each(["ok", "yes but make it two", "yes, but no onions", "is it spicy?", "no"])("%j places nothing", async (message) => {
+    const { user, chat_id } = await previewed();
+    await say(user, message, chat_id);
+    expect(await ordersOf(user)).toEqual([]);
+    expect(genie.requests).toHaveLength(1); // it went to the model instead
+  });
+
+  test("a yes answers Genie's most recent message: after any other question or remark, nothing is placed (D86)", async () => {
+    for (const other of [{ text: "Your usual from Chaat Hub 1?" }, { calls: [["add_to_cart", { dish_id: "D2114" }]] as [string, object][] }]) {
+      const { user, chat_id } = await previewed();
+      genie.script.push(other);
+      await say(user, "hmm", chat_id);
+      genie.script.push({ text: "Sure." });
+      await say(user, "yes", chat_id);
+      expect(await ordersOf(user)).toEqual([]);
+    }
+  });
+
+  test("nor after a turn that failed, in a new chat, or without a preview", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { user, chat_id } = await previewed();
+    genie.script.push({ error: new Error("down") });
+    await say(user, "hmm", chat_id);
+    log.mockRestore();
+    await say(user, "yes", chat_id);
+    const other = await previewed();
+    await say(other.user, "yes");
+    await say(await newUser(), "yes");
+    expect(await ordersOf(user)).toEqual([]);
+    expect(await ordersOf(other.user)).toEqual([]);
+  });
+
+  test.each([
+    ["expired", () => void (api.clock.now = new Date(api.clock.now.getTime() + 301_000))],
+    ["of a cart that changed elsewhere", async (user: Sender) => void (await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001" } }))],
+  ])("a yes to a preview that is %s brings a new preview and a new question, and only the next yes orders", async (_name, change) => {
+    const { user, chat_id, question: old } = await previewed({ profile: { budget: 1000 } });
+    await change(user);
+    const { question, text, outputs } = await say(user, "yes", chat_id);
+    expect(await ordersOf(user)).toEqual([]);
+    expect(question?.kind).toBe("consent");
+    expect((question as Consent).confirmation_id).not.toBe(old.confirmation_id);
+    expect(outputs.at(-1)).toMatchObject({ confirmation_id: (question as Consent).confirmation_id });
+    expect(text).toMatch(/Not ordered yet/);
+
+    await say(user, "yes", chat_id);
+    expect(await ordersOf(user)).toMatchObject([{ total: (question as Consent).total }]);
+  });
+
+  test("a second yes after an order places nothing more", async () => {
+    const { user, chat_id } = await previewed();
+    await say(user, "yes", chat_id);
+    await say(user, "yes", chat_id);
+    expect(await ordersOf(user)).toHaveLength(1);
+  });
+
+  test("two yeses at once place one order", async () => {
+    const { user, chat_id } = await previewed();
+    await Promise.all([say(user, "yes", chat_id), say(user, "yes", chat_id)]);
+    expect(await ordersOf(user)).toHaveLength(1);
+  });
+
+  test.each([
+    ["the budget", { profile: { budget: 300 } }, 343],
+    ["₹2,000", { quantity: 6, profile: { budget: 5000 } }, 2058],
+  ])("above %s, code asks once more with the exact total, and only that yes orders", async (_name, given, total) => {
+    const { user, chat_id, question: first } = await previewed(given);
+    const { text, question } = await say(user, "yes", chat_id);
+    expect(await ordersOf(user)).toEqual([]);
+    expect(text).toContain(`₹${total.toLocaleString("en-IN")}`);
+    expect(question).toMatchObject({ kind: "consent", confirmation_id: first.confirmation_id, total, acknowledged: true });
+    await say(user, "yes", chat_id);
+    expect(await ordersOf(user)).toMatchObject([{ total }]);
+  });
+
+  test("the button says what a tap does, and the second one names the total", async () => {
+    const { user, chat_id, question } = await previewed({ profile: { budget: 300 } });
+    expect(question.options).toEqual([{ label: "Yes, place it", message: "Yes, place it" }]);
+    const second = (await say(user, "Yes, place it", chat_id)).question as Consent;
+    expect(second.options).toEqual([{ label: "Place it for ₹343", message: "Yes, place it" }]);
+    expect(((await previewed({ message: "ek masala dosa bhej do" })).question).options).toEqual([{ label: "Haan, order karo", message: "Haan, order kar do" }]);
+  });
+
+  test("a limit said in the chat still counts after the preview had to be renewed", async () => {
+    const user = await newUser({ budget: 1000 });
+    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0001" }], ["preview_order", { budget: 300 }]] }, { text: "." });
+    const { chat_id } = await say(user, "a masala dosa, budget 300");
+    api.clock.now = new Date(api.clock.now.getTime() + 301_000);
+    await say(user, "yes", chat_id);
+    await say(user, "yes", chat_id); // brings the second question, not the order
+    expect(await ordersOf(user)).toEqual([]);
+  });
+
+  describe("the button", () => {
+    const tap = async (user: Sender, chat_id: string, confirmation_id: string, message = "Yes, place it") => {
+      const res = await api.send("POST", "/api/chat", { ...user, body: { chat_id, message, confirmation_id } });
+      expect(res.status).toBe(200);
+      return chunksOf(res);
+    };
+
+    test("orders its own preview", async () => {
+      const { user, chat_id, question } = await previewed();
+      await tap(user, chat_id, question.confirmation_id);
+      expect(await ordersOf(user)).toHaveLength(1);
+    });
+
+    test("of an older preview can't approve a newer one", async () => {
+      const { user, chat_id, question: old } = await previewed();
+      genie.script.push(dosa(), { text: "Two now." });
+      await say(user, "make it two", chat_id);
+      await tap(user, chat_id, old.confirmation_id);
+      expect(await ordersOf(user)).toEqual([]);
+    });
+
+    test("of an older preview orders nothing even when the cart is the same", async () => {
+      const { user, chat_id, question: old } = await previewed();
+      genie.script.push({ calls: [["preview_order", {}]] }, { text: "Here it is again." });
+      const { question } = await say(user, "show me the preview again", chat_id);
+      expect((question as Consent).confirmation_id).not.toBe(old.confirmation_id);
+      await tap(user, chat_id, old.confirmation_id);
+      expect(await ordersOf(user)).toEqual([]);
+    });
+
+    test("doesn't turn another message into a yes", async () => {
+      const { user, chat_id, question } = await previewed();
+      await tap(user, chat_id, question.confirmation_id, "no, cancel that");
+      expect(await ordersOf(user)).toEqual([]);
+    });
+  });
+
+  test("the model learns that the order was placed from code's words, and never sees a call it could copy", async () => {
+    const { user, chat_id } = await previewed();
+    await say(user, "yes", chat_id);
+    await say(user, "thanks!", chat_id);
+    const read = JSON.stringify(genie.requests[0]!.prompt.slice(1));
+    expect(read).toContain("Order placed");
+    expect(read).not.toContain("place_order");
+  });
+
+  test("someone who also wanted a sweet is asked about it once the main dish is ordered", async () => {
+    const { user, chat_id } = await previewed({ message: "a masala dosa and something sweet" });
+    const { text, question } = await say(user, "yes", chat_id);
+    expect(text).toMatch(/something sweet.*\?$/);
+    expect(question?.kind).toBe("sweets");
+    await say(user, "yes", chat_id);
+    expect(instructionsOf(genie.requests[0])).toMatch(/sweets/i);
+    expect(await ordersOf(user)).toHaveLength(1);
   });
 });
 

@@ -1,5 +1,5 @@
 import { createMCPClient } from "@ai-sdk/mcp";
-import { asksToChangeRestaurant, type Cart, isYes, languageOf, leavesChoice, openChat, saveMessage, type User, wantsSweets } from "@twiggy/core";
+import { asksToChangeRestaurant, type Cart, isYes, type Language, languageOf, leavesChoice, openChat, saveMessage, type User, wantsSweets } from "@twiggy/core";
 import type { Db } from "@twiggy/db";
 import {
   consumeStream,
@@ -11,9 +11,10 @@ import {
   streamText,
   toUIMessageStream,
   type UIMessage,
+  type UIMessageStreamWriter,
 } from "ai";
-import { genieTools } from "./genie-tools.ts";
-import { cantOrderYet, lastQuestion, type Question, withoutConsent } from "./question.ts";
+import { failed, genieTools } from "./genie-tools.ts";
+import { askAboutSweets, askAgain, CODE_CALL, type Consent, consentButton, forModel, lastQuestion, ordered, previewedAgain, type Question, wantedSweets } from "./question.ts";
 
 const MAX_STEPS = 8;
 /** A turn must end well before Vercel gives up on it after 120 seconds (D52, D56). */
@@ -41,9 +42,11 @@ How to work:
 - Cancel an order only when the user asks for it.
 
 After preview_order:
-- Say what is in the cart, the delivery time and the address, as a plan: "This would take about 30 minutes to 12 Church Street." Nothing is
-  ordered yet, and you can't order it.
-- The app then adds that it isn't ordered yet, and asks whether to place it. Don't ask that yourself.
+- Say what is in the cart, the delivery time and the address, as a plan: "This would take about 30 minutes to 12 Church Street."
+- The app then adds that it isn't ordered yet, and asks whether to place it. Don't ask that yourself. You can't place an order: only the
+  user's yes to the app's question does.
+- If the user seems to agree in other words ("ok", "sounds good"), call preview_order again, so that the app asks again. Never say that an
+  order was placed unless the chat already says "Order placed" about it.
 
 How to write:
 - Two or three short sentences of plain text, without Markdown. Prices in ₹. No dish ids, and no tool names.
@@ -54,37 +57,34 @@ type Turn = { db: Db; user: User; token: string; mcp: typeof fetch; model: Langu
 
 /** One message to Genie, and the reply as a stream. Mistakes in the request are thrown before the stream starts. */
 export async function chat({ db, user, token, mcp, model, now }: Turn, input: unknown): Promise<Response> {
-  const { chat_id, message, history } = await openChat(db, user, now(), input);
+  const { chat_id, message, confirmation_id, history } = await openChat(db, user, now(), input);
   const said = { role: "user" as const, parts: [{ type: "text" as const, text: message }] };
   await saveMessage(db, now(), chat_id, said);
   const language = languageOf(message);
+  // A yes answers Genie's most recent message and nothing before it (D86).
   const agreed = isYes(message) ? lastQuestion(history) : undefined;
 
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
       writer.write({ type: "start", messageMetadata: { chat_id } });
-      const write = (text: string) => {
-        writer.write({ type: "text-start", id: "code" });
-        writer.write({ type: "text-delta", id: "code", delta: text });
-        writer.write({ type: "text-end", id: "code" });
-      };
-      if (agreed?.kind === "consent") {
-        write(cantOrderYet(language));
-        writer.write({ type: "finish" });
-        return;
-      }
+      const write = (text: string) => writeText(writer, text);
       const client = await createMCPClient({
         transport: { type: "http", url: "http://twiggy.internal/mcp", headers: { Authorization: `Bearer ${token}` }, fetch: mcp },
       });
       try {
         const genie = await genieTools({
-          ...{ client, db, language },
+          ...{ client, db, language, now, message },
           mayReplaceFor: asksToChangeRestaurant(message) ? true : agreed?.kind === "replace" ? agreed.restaurant_id : undefined,
         });
+        if (agreed?.kind === "consent") {
+          await order(writer, genie, language, agreed, confirmation_id ?? agreed.confirmation_id, wantedSweets(history));
+          writer.write({ type: "finish" });
+          return;
+        }
         const { tools } = genie;
         const facts = [
           ...stateOf(user, genie.cart),
-          ...(wantsSweets(message) ? [await aboutSweets(user, genie)] : []),
+          ...(wantsSweets(message) || agreed?.kind === "sweets" ? [await aboutSweets(user, genie)] : []),
           ...(agreed?.kind === "replace"
             ? [`- The user has just agreed to empty the cart for ${agreed.quantity} × ${agreed.dish_id}. Add it now, then call preview_order.`]
             : []),
@@ -95,7 +95,7 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
         const result = streamText({
           model,
           instructions: `${INSTRUCTIONS}\n\n${facts.join("\n")}`,
-          messages: await convertToModelMessages([...(withoutConsent(history) as UIMessage[]), asked], { tools, ignoreIncompleteToolCalls: true }),
+          messages: await convertToModelMessages([...(forModel(history) as UIMessage[]), asked], { tools, ignoreIncompleteToolCalls: true }),
           tools,
           toolCallConcurrency: 1, // in order: a preview must see the dish added just before it
           stopWhen: [isStepCount(MAX_STEPS), genie.isAsking],
@@ -135,6 +135,67 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
   });
 }
 
+function writeText(writer: UIMessageStreamWriter, text: string) {
+  writer.write({ type: "text-start", id: "code" });
+  writer.write({ type: "text-delta", id: "code", delta: text });
+  writer.write({ type: "text-end", id: "code" });
+}
+
+/**
+ * Places the order the user has just agreed to (D53). The model takes no part, so it works even when no model does. If the preview
+ * no longer holds, a new one and a new question follow instead, and never an order in the same turn.
+ */
+async function order(
+  writer: UIMessageStreamWriter,
+  { run, consentTo }: Awaited<ReturnType<typeof genieTools>>,
+  language: Language,
+  agreed: Consent,
+  /** From the button, or else the preview that was asked about. */
+  confirmation_id: string,
+  sweetsNext: boolean,
+) {
+  /** Runs a tool and shows it as a card, like the model's. */
+  const show = async <N extends "place_order" | "preview_order">(toolName: N, input: object) => {
+    const toolCallId = `${CODE_CALL}${crypto.randomUUID()}`;
+    writer.write({ type: "tool-input-available", toolCallId, toolName, input, dynamic: true });
+    const output = await run(toolName, input);
+    writer.write({ type: "tool-output-available", toolCallId, output, dynamic: true });
+    return output;
+  };
+  const ask = (text: string, question: Question) => {
+    writeText(writer, text);
+    writer.write({ type: "data-question", data: question });
+  };
+
+  const { total, budget } = agreed;
+  if (confirmation_id === agreed.confirmation_id) {
+    if (agreed.needs_acknowledgement && !agreed.acknowledged) {
+      ask(askAgain(language, total), { ...agreed, acknowledged: true, options: consentButton(language, total) });
+      return;
+    }
+    const placed = await show("place_order", { confirmation_id, ...(agreed.acknowledged && { acknowledge_total: total }) });
+    if (!failed(placed)) {
+      writeText(writer, ordered(language, placed));
+      if (sweetsNext && placed.restaurant!.cuisine !== "Desserts") {
+        const { text, question } = askAboutSweets(language);
+        ask(text, question);
+      }
+      return;
+    }
+    if (!["CONFIRMATION_EXPIRED", "CONFIRMATION_INVALID", "CART_CHANGED", "CART_BLOCKED", "ACKNOWLEDGEMENT_REQUIRED"].includes(placed.error.code)) {
+      writeText(writer, placed.error.message);
+      return;
+    }
+  }
+  const preview = await show("preview_order", { budget });
+  if (failed(preview)) {
+    writeText(writer, preview.error.message);
+    return;
+  }
+  const { text, question } = consentTo(preview, budget);
+  ask(`${previewedAgain(language, preview)} ${text}`, question);
+}
+
 /** Logs only the message, because the error itself holds the whole chat, and gives the user a sentence without details. */
 function report(error: unknown) {
   console.error("Genie:", error instanceof Error ? error.message : error);
@@ -157,8 +218,8 @@ function stateOf(user: User, cart: Cart) {
 }
 
 /** Without this, Genie looks for a place that has both, or blames the user's diet for a city that has no sweets. */
-async function aboutSweets(user: User, { cart, search }: Awaited<ReturnType<typeof genieTools>>) {
-  const found = await search({ cuisine: "Desserts", limit: 1 });
+async function aboutSweets(user: User, { cart, run }: Awaited<ReturnType<typeof genieTools>>) {
+  const found = await run("search_restaurants", { cuisine: "Desserts", limit: 1 });
   if ("error" in found || found.restaurants.length === 0) {
     return "error" in found || found.excluded_summary.count > 0
       ? `- Sweets: ${user.city} has some, but none that is safe for this user. Say so.`
