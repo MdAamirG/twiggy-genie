@@ -1371,7 +1371,8 @@ describe("chats survive reloads and dropped connections (issue 31)", () => {
       await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001", mode: "set", quantity: 0 } });
       genie.requests.length = 0;
       await say(user, "a dosa");
-      expect(JSON.stringify(genie.requests[0]!.prompt)).not.toMatch(/peanut/i);
+      const checkable = "dairy, gluten, soy, peanut, tree_nut, egg, shellfish, fish"; // listed in every chat
+      expect(JSON.stringify(genie.requests[0]!.prompt).replace(checkable, "")).not.toMatch(/peanut/i);
     });
 
     test("an allergy that only the model understood counts too, and a word that isn't one doesn't", async () => {
