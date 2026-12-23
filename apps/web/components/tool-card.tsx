@@ -21,6 +21,7 @@ const LABELS: Record<string, [doing: string, done: (output: Output) => string]> 
   add_to_cart: ["Updating the cart", (cart) => `Updated the cart: ${dishes(cart)}`],
   view_cart: ["Checking the cart", (cart) => `Checked the cart: ${dishes(cart)}`],
   preview_order: ["Preparing a preview", (preview) => `Prepared a preview: ${dishes(preview)}`],
+  offer_dishes: ["Choosing dishes to offer", () => "Offered a choice"],
   track_order: ["Finding the order", (order) => `Found the order: ${statusOf(order)}`],
   cancel_order: ["Cancelling the order", (order) => `Order ${statusOf(order)}`],
 };

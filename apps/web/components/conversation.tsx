@@ -10,9 +10,12 @@ import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ApiError, errorFrom } from "@/lib/api";
 
-type Message = UIMessage<{ chat_id: string }>;
+/** What Genie asked, with a button for each answer. A tap sends the button's message, as if it had been typed. */
+type Question = { options?: { label: string; detail?: string; message: string }[] };
+type Message = UIMessage<{ chat_id: string }, { question: Question }>;
 
-const EXAMPLES = ["Something spicy under ₹300", "Kuch meetha mangwa do", "Two dosas, no peanuts"];
+/** Each finds something safe for all three demo users: Mumbai has no sweets and no dosa that a Jain user can eat. */
+const EXAMPLES = ["Something spicy under ₹300", "Ek plate rice mangwa do", "Whatever delivers fastest"];
 
 /** The server keeps the chat, so only its id and the new message are sent (D55). The id comes with the first reply. */
 const transport = new DefaultChatTransport<Message>({
@@ -78,6 +81,26 @@ export function Conversation() {
               </p>
             ) : (
               message.parts.map((part, index) => {
+                if (part.type === "data-question") {
+                  // Only the latest question can be answered.
+                  if (message !== messages.at(-1) || !part.data.options) return null;
+                  return (
+                    <div key={index} className="flex flex-wrap gap-2">
+                      {part.data.options.map((option) => (
+                        <Button
+                          key={option.message}
+                          variant="outline"
+                          className="h-auto min-h-11 flex-col items-start py-2 text-left whitespace-normal"
+                          disabled={busy}
+                          onClick={() => send(option.message)}
+                        >
+                          <span>{option.label}</span>
+                          {option.detail && <span className="text-xs text-muted-foreground">{option.detail}</span>}
+                        </Button>
+                      ))}
+                    </div>
+                  );
+                }
                 if (isToolUIPart(part)) return <ToolCard key={part.toolCallId} name={getToolName(part)} call={part} running={busy} />;
                 if (!isTextUIPart(part) || !part.text) return null;
                 return (
