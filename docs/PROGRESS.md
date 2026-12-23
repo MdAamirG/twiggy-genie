@@ -29,6 +29,7 @@ live link.
 - [x] Next model after a failure, and Retry (issue 30, D69)
 - [x] Asking once, tracking and cancelling in the chat (issue 26, D87)
 - [x] Chats survive reloads and dropped connections (issue 31, D88)
+- [x] Allergies said in chat are applied by code, and kiwi is reported (issue 27, D89)
 - [ ] Agent loop (AI SDK + MCP client on own `/mcp`), ask-vs-act policy, consent gate on `place_order`
 - [ ] Streaming chat UI with tool-call cards + live cart panel (G1)
 - [ ] Multi-turn edits: make it two, swap for less spicy, change restaurant

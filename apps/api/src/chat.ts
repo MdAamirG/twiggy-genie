@@ -17,7 +17,7 @@ import {
   type UIMessageStreamWriter,
 } from "ai";
 import { failed, genieTools } from "./genie-tools.ts";
-import { type ActiveOrder, arrivalOf, askAboutSweets, askAgain, cantCheck, CODE_CALL, type Consent, consentButton, describeOrder, forModel, lastQuestion, notOrdered, ordered, previewedAgain, type Question, recent, wantedSweets } from "./question.ts";
+import { type ActiveOrder, arrivalOf, askAboutSweets, askAgain, cantCheck, CODE_CALL, type Consent, consentButton, describeOrder, forModel, lastQuestion, noted, notOrdered, ordered, previewedAgain, type Question, recent, wantedSweets } from "./question.ts";
 
 const MAX_STEPS = 8;
 /** One for each model (D35). */
@@ -125,10 +125,13 @@ async function answer(
         const facts = [
           ...stateOf(user, genie),
           ...(known.length > 0
-            ? [`- Allergies the user said in this chat: ${known.join(", ")}. The app adds them to every search, add and preview, and the chat can't take one back. If the user says that one is fine after all, say that you keep it for this chat, to be safe, and that the New chat button starts without it once the cart is empty.`]
+            ? [`- Allergies the user said in this chat: ${known.join(", ")}. The app adds them to every search, add and preview, and the chat can't take one back. If the user says that one is fine after all, answer in their language: "I keep it for this chat, to be safe. To order without it, empty the cart and tap New chat."`]
+            : []),
+          ...(allergiesIn(message).known.some((key) => known.includes(key))
+            ? [`- They have just said one. If you mention it, use exactly these words: "${noted(language, known)}"`]
             : []),
           ...(unknown.length > 0
-            ? [`- The user is also allergic to ${unknown.join(", ")}, which Twiggy can't check. The app itself tells them so, and to ask the restaurant. It deletes every sentence of yours about that, or that calls a dish safe. So leave it out, and answer the rest of the message as usual.`]
+            ? [`- The user is also allergic to ${unknown.join(", ")}, which Twiggy can't check. The app itself tells them so, and to ask the restaurant. It deletes every sentence of yours about that, or that calls a dish safe. So say nothing about it, not even that you'll keep it in mind. Answer the rest of the message as usual, or if there is no more to it, ask what they would like to eat.`]
             : []),
           ...(wantsSweets(message) || agreed?.kind === "sweets" ? [await aboutSweets(user, genie)] : []),
           ...(retry ? ["- You were interrupted while answering this message. Go on from there: the calls you see are done, and the cart above has what they added, so don't repeat them."] : []),

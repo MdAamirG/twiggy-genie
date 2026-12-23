@@ -1127,6 +1127,11 @@ describe("G-CARRY: an allergy said in the chat counts for all of it, whatever th
     expect(codeOf((await say(user, "and a lemon rice", chat_id)).outputs[0])).toBe("ALLERGEN_BLOCKED");
   });
 
+  test("also after the model empties the cart and goes on in the same turn", async () => {
+    genie.script.push({ calls: [add("D0001"), add("D0001", { mode: "set", quantity: 0 }), add("D0010")] }, { text: "." });
+    expect(codeOf((await say(await newUser(), "a dosa, I'm allergic to peanuts")).outputs[2])).toBe("ALLERGEN_BLOCKED");
+  });
+
   test("a question about peanuts isn't an allergy", async () => {
     const user = await newUser();
     genie.script.push({ calls: [add("D0010")] }, { text: "." });
@@ -1150,6 +1155,7 @@ describe("G-CARRY: an allergy said in the chat counts for all of it, whatever th
     genie.script.push({ calls: [["search_restaurants", { query: "rice", exclude_allergens: ["peanut"] }]] }, { error: new Error("busy") });
     const { chat_id } = await say(user, "satay sauce makes me ill, a lemon rice please");
     log.mockRestore();
+    await api.db.delete(carts);
     genie.script.push({ calls: [add("D0010")] }, { text: "." });
     const chunks = await chunksOf(await api.send("POST", "/api/chat", { ...user, body: { chat_id, retry: true, message: "satay sauce makes me ill, a lemon rice please" } }));
     expect(JSON.stringify(chunks)).toContain("ALLERGEN_BLOCKED");
@@ -1183,6 +1189,14 @@ describe("G-CARRY: an allergy said in the chat counts for all of it, whatever th
     genie.script.push({ calls: [add("D0010")] }, { text: "." });
     expect(codeOf((await say(user, "actually peanuts are fine, I'm not allergic to peanuts", chat_id)).outputs[0])).toBe("ALLERGEN_BLOCKED");
     expect(instructionsOf(genie.requests[0])).toMatch(/said in this chat: peanut\..*New chat/);
+  });
+
+  test("Genie is given the words to say that it is noted, in the message's language, and only when it is said", async () => {
+    const user = await newUser();
+    const { chat_id } = await say(user, "mujhe nuts se allergy hai");
+    await say(user, "a dosa", chat_id);
+    expect(instructionsOf(genie.requests[0])).toContain('"Note kar liya: is chat mein peanut, tree nut wali koi dish nahi aayegi."');
+    expect(instructionsOf(genie.requests[1])).not.toContain("Note kar liya");
   });
 
   test("a new chat starts without it, also if a refused dish had left it on the empty cart", async () => {

@@ -159,6 +159,12 @@ export function askToReplace(language: Language, { cart, dish }: Clash, quantity
   return { text, question: { kind: "replace", dish_id: dish.id, quantity, restaurant_id: dish.restaurant_id, options: YES_OR_NO[language] } };
 }
 
+/** For the model to repeat: in Hinglish it told someone allergic to soy that soy dishes would not be left out. */
+export const noted = (language: Language, known: string[]) => {
+  const list = known.join(", ").replaceAll("_", " ");
+  return language === "English" ? `Noted: I'll leave out everything with ${list} in this chat.` : `Note kar liya: is chat mein ${list} wali koi dish nahi aayegi.`;
+};
+
 /** Written by code, because Genie told someone allergic to kiwi that a dish was "completely safe" (G-UNKNOWN). */
 export function cantCheck(language: Language, unknown: string[]) {
   if (unknown.length === 0) return undefined;

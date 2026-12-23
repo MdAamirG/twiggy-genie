@@ -865,8 +865,23 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **The model reads the last 20 messages,** starting with one of the user's. Results from before the latest reply keep only names, ids, prices,
   statuses and whether a dish was blocked. The page and the database keep everything.
 - **Allergies are collected from the whole chat** and listed for the model, or one said 20 messages ago would be forgotten. They come from messages
-  that speak of an allergy, and from what the model left out in tool calls that worked. "No egg fried rice then?" alone adds none. One that we can't
-  check, such as kiwi, isn't collected. Enforcing them is issue 27.
+  that speak of an allergy, and from what the model left out in tool calls that worked. "No egg fried rice then?" alone adds none. Since issue 27,
+  code applies them, and one that we can't check is collected too (D89).
 - **"New chat" keeps the cart,** and so the allergies set on that cart, which end with it (D51).
 - **Trade-offs:** the chat doesn't follow the user to another device. With two servers, for example during a deploy, the lock doesn't hold across
   them; an order still can't be placed twice, because its confirmation works once. A turn cut off by a restart is lost, and the page says so.
+
+### D89 · Allergies in a chat, enforced by code (details of D51, D54) ✅ 23 Dec
+- **What counts:** an allergy in any of the user's messages, in English or Hinglish; a food they ask to leave out ("without dairy", "peanut mat
+  dalna"); and anything the model passes in `exclude_allergens`, also in a call that was refused. A question, "no egg fried rice then?" and
+  "I'm not allergic to…" don't.
+- **How it is applied:** the list is worked out from the whole chat on every turn. Code adds it to every search, add and preview, and saves it on the
+  cart at once, so that menus know it and unsafe food already in the cart shows as blocked.
+- **An older preview is void:** what a confirmation is bound to now includes the cart's exclusions, in core, so this holds over `/mcp` too. If a dish is
+  blocked, that error comes first, because it names the dish.
+- **A new chat** clears what an earlier one left on an empty cart. A cart with food keeps its allergies.
+- **Something we can't check, like kiwi:** code writes that it can't, and to ask the restaurant, when it is said and in every question to place an order.
+  Options for the model's own words: trust the instructions (it once said "completely safe"), show nothing until the reply has been checked (no streaming),
+  or check sentence by sentence. We chose the last, only in such a chat: sentences that call a dish safe or speak of that allergy are left out.
+- **Trade-offs:** "no paneer" rules out all dairy for that chat. The sentence check goes by a list of words, so a claim in other words can get through; the
+  warning is there regardless. A word of the model's that the user never wrote isn't reported, and core still refuses it.
