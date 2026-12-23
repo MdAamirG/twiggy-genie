@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { asksToChangeRestaurant, ordersToCancel, isYes, languageOf, leavesChoice, wantsSweets } from "./message.ts";
+import { allergensIn, asksToChangeRestaurant, ordersToCancel, isYes, languageOf, leavesChoice, wantsSweets } from "./message.ts";
 
 describe("what counts as a yes (D49)", () => {
   test.each(["yes", "Yes!", " YES. ", "yep", "yeah", "yes please", "Yes, please", "yes, place it", "haan", "ha ji", "Haan, kar do", "theek hai", "kar do", "ok do it", "go ahead", "place it", "order it", "confirm", "👍", "👍🏽"])(
@@ -140,4 +140,23 @@ describe("which orders a message lets Genie cancel (D87)", () => {
     }
     expect(ordersToCancel("don't cancel it", [dosa], { answers: yes, inCart: true })).toEqual(none);
   });
+});
+
+describe("allergies said in the chat", () => {
+  test.each([
+    ["I'm allergic to peanuts", ["peanut"]],
+    ["a dosa please, soy allergy", ["soy"]],
+    ["mujhe peanut se allergy hai", ["peanut"]],
+    ["I have a peanut and kiwi allergy", ["peanut"]],
+    ["egg allergy and kiwi allergy", ["egg"]],
+    ["allergic to peanuts, soy and dairy", ["dairy", "peanut", "soy"]],
+    ["I'm not allergic to peanuts but I am allergic to soy", ["soy"]],
+    ["I'm lactose intolerant", ["dairy"]],
+  ])("%j", (message, allergens) => expect(allergensIn(message)).toEqual(allergens));
+
+  // Each would otherwise block the dish for the rest of the chat.
+  test.each(["no, egg fried rice please", "No egg fried rice then?", "no I want the paneer one", "why can't I order egg fried rice", "is there no fish curry?", "does this have peanuts?", "I'm not allergic to peanuts", "I have a kiwi allergy", ""])(
+    "%j names none",
+    (message) => expect(allergensIn(message)).toEqual([]),
+  );
 });

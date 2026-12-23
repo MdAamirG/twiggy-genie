@@ -95,17 +95,21 @@ export function Conversation() {
   const router = useRouter();
   const end = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
+  const sent = useRef("");
   /** Whether the chat is still to be fetched from the server, or Genie is finishing a reply there that this page can't stream. */
   const [fetching, setFetching] = useState(() => localStorage.getItem(CHAT_KEY) !== null);
   const { messages, setMessages, sendMessage, status, error, clearError } = useChat<Message>({
     transport,
     onError: (thrown) => {
       if (thrown instanceof ApiError && thrown.code === "UNAUTHORIZED") router.replace("/login");
-      // The connection dropped. The turn goes on without it (D55).
-      if (thrown instanceof TypeError && localStorage.getItem(CHAT_KEY)) setFetching(true);
+      const taken = thrown instanceof ApiError && thrown.code === "CHAT_BUSY"; // by a turn begun in another tab, say
+      if (taken) setText(sent.current);
+      // Or the connection dropped. The turn goes on without it (D55).
+      if (taken || thrown instanceof TypeError) setFetching(true);
     },
   });
-  const busy = fetching || status === "submitted" || status === "streaming";
+  const streaming = status === "submitted" || status === "streaming";
+  const busy = fetching || streaming;
 
   const chat_id = chatIdOf(messages);
   useEffect(() => {
@@ -116,8 +120,9 @@ export function Conversation() {
     if (!fetching) return;
     let timer: ReturnType<typeof setTimeout>;
     let left = false;
+    const id = chatIdOf(messages) ?? localStorage.getItem(CHAT_KEY); // its own first: another tab may have begun a new one
     async function load() {
-      const id = localStorage.getItem(CHAT_KEY)!;
+      if (!id) return setFetching(false);
       let running = true; // also while the server can't be reached
       try {
         const saved = await callApi<Saved>("GET", `/api/chat/${id}`);
@@ -151,6 +156,7 @@ export function Conversation() {
     localStorage.removeItem(CHAT_KEY);
     setMessages([]);
     clearError();
+    setFetching(false);
   }
 
   const [cart, setCart] = useState<Cart>();
@@ -167,6 +173,7 @@ export function Conversation() {
   function send(message: string, confirmation_id?: string) {
     if (busy || !message.trim()) return;
     setText("");
+    sent.current = message;
     void sendMessage({ text: message }, { body: { confirmation_id } });
   }
 
@@ -184,11 +191,6 @@ export function Conversation() {
     <div className="grid flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="flex min-w-0 flex-col gap-4">
         <div role="log" aria-label="Chat with Genie" aria-busy={busy} className="flex flex-1 flex-col gap-4">
-          {messages.length > 0 && (
-            <Button variant="outline" className="sticky top-2 z-10 h-11 self-end" disabled={busy} onClick={startAfresh}>
-              New chat
-            </Button>
-          )}
           {messages.length === 0 && !fetching && (
             <div className="space-y-3">
               <p>Tell Genie what you want to eat, in English or Hinglish.</p>
@@ -250,14 +252,22 @@ export function Conversation() {
           )}
         </div>
         <div className="sticky bottom-0 space-y-2 bg-background py-4">
-          {cart && (
-            <details className="rounded-lg border bg-card text-sm lg:hidden">
-              <summary className="cursor-pointer rounded-lg px-3 py-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">{summary}</summary>
-              <div className="max-h-[40dvh] overflow-auto border-t p-3">
-                <CartPanel cart={cart} />
-              </div>
-            </details>
-          )}
+          <div className="flex items-start justify-end gap-2">
+            {cart && (
+              <details className="min-w-0 flex-1 rounded-lg border bg-card text-sm lg:hidden">
+                <summary className="cursor-pointer rounded-lg px-3 py-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">{summary}</summary>
+                <div className="max-h-[40dvh] overflow-auto border-t p-3">
+                  <CartPanel cart={cart} />
+                </div>
+              </details>
+            )}
+            {(messages.length > 0 || fetching) && (
+              // Works while the old chat can't be reached, too.
+              <Button variant="outline" className="h-11" disabled={streaming} onClick={startAfresh}>
+                New chat
+              </Button>
+            )}
+          </div>
           <form
             className="flex gap-2"
             onSubmit={(event: SubmitEvent<HTMLFormElement>) => {

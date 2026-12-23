@@ -1,5 +1,6 @@
 // What code reads in a user's message to Genie. Every list is fixed: a phrase it misses costs one more question, and one it
 // wrongly accepts would order food or empty a cart without the user's agreement.
+import { type Allergen, toAllergens } from "./dietary.ts";
 import { parseQuery } from "./query.ts";
 
 /** Lower case, without punctuation, skin tones and double spaces. "don't" becomes "dont". */
@@ -119,5 +120,14 @@ export function ordersToCancel(
 /** Whether a message speaks of an allergy, also one that we can't check. */
 export const mentionsAllergy = (message: string) => /allerg|intoleran/i.test(message);
 
-/** The allergies in a message, as far as search's parser knows them. */
-export const allergensIn = (message: string) => parseQuery(message).exclude;
+/**
+ * The allergies in a message that speaks of one. "No egg fried rice then?" doesn't, though a search would leave out the egg. If one of
+ * several can't be checked, the others still count.
+ */
+export function allergensIn(message: string): Allergen[] {
+  const text = message.replace(/\b(not|never) allergic to \w+/gi, " ");
+  if (!mentionsAllergy(text)) return [];
+  const words = plain(text).split(" ");
+  const named = words.flatMap((word, at) => [...toAllergens(word), ...toAllergens(`${word} ${words[at + 1] ?? ""}`)]);
+  return read(text)?.exclude ?? [...new Set(named)].sort();
+}

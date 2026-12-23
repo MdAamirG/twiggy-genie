@@ -60,7 +60,7 @@ export const forModel = (history: ChatMessage[]) =>
 const MOST_MESSAGES = 20;
 /** What is left of an old result: what was found or done, what it cost, and whether it was safe. */
 const KEPT = [
-  ...["restaurants", "restaurant", "dishes", "lines", "id", "name", "dish_id", "order_id", "quantity", "price", "total", "status"],
+  ...["restaurants", "restaurant", "dishes", "offered", "asked", "lines", "id", "name", "dish_id", "order_id", "quantity", "price", "total", "status"],
   ...["safe_for_you", "blocked_reason", "hint", "error", "code", "message"],
 ];
 /** The end of the chat, from one of the user's messages on. Results from before the latest reply are cut down. */
