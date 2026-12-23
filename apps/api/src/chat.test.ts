@@ -85,6 +85,8 @@ describe("one turn", () => {
     genie.script.push({ text: "I can't check for kiwi." }, { text: "Hello again." });
     const { text, chat_id } = await say(user, "I have a kiwi allergy");
     expect(text).toBe("I can't check for kiwi.");
+    expect(instructionsOf(genie.requests[0])).toMatch(/only these allergies: dairy, gluten, soy, peanut, tree_nut, egg, shellfish, fish\./);
+    expect(JSON.stringify(genie.requests[0]!.prompt.at(-1))).toContain("never call a dish safe");
     expect((await say(user, "hi", chat_id)).text).toBe("Hello again.");
   });
 

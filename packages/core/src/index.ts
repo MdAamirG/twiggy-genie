@@ -3,10 +3,11 @@ export { addToCart, addToCartInput, type Cart, cartOutput, restaurantOf, viewCar
 export { type ChatMessage, chatInput, type AskUser, askUserInput, type OfferDishes, offerDishesInput, openChat, saveMessage } from "./chat.ts";
 export { deleteIdleUsers } from "./cleanup.ts";
 export type { Context } from "./context.ts";
+export { ALLERGEN_WORDS } from "./dietary.ts";
 export { DEMO_USERS, ensureDemoUsers } from "./demo.ts";
 export { AppError, type ErrorCode, toAppError } from "./errors.ts";
 export { getMenu, getMenuInput, getMenuOutput } from "./menu.ts";
-export { asksToChangeRestaurant, isYes, type Language, languageOf, leavesChoice, ordersToCancel, wantsSweets } from "./message.ts";
+export { asksToChangeRestaurant, isYes, type Language, languageOf, leavesChoice, mentionsAllergy, ordersToCancel, wantsSweets } from "./message.ts";
 export { placeOrder, placeOrderInput, placeOrderOutput, previewOrder, previewOrderInput, previewOrderOutput } from "./order.ts";
 export { createEvalUser, evalInput, evalOutput, profileInput, profileOf, profileOutput, updateProfile } from "./profile.ts";
 export { createLimiter } from "./limiter.ts";

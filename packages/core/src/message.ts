@@ -111,3 +111,6 @@ export function ordersToCancel(
   // With food in the cart, "cancel it" may be about that.
   return these(active.length === 1 && (!inCart || /\border\b/.test(text)) ? [active[0]!.order_id] : []);
 }
+
+/** Whether a message speaks of an allergy, also one that we can't check. */
+export const mentionsAllergy = (message: string) => /allerg|intoleran/i.test(message);

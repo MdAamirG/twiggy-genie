@@ -1,5 +1,5 @@
 import { createMCPClient } from "@ai-sdk/mcp";
-import { AppError, asksToChangeRestaurant, type Cart, type ChatMessage, isYes, type Language, languageOf, leavesChoice, openChat, saveMessage, type User, wantsSweets } from "@twiggy/core";
+import { ALLERGEN_WORDS, AppError, asksToChangeRestaurant, type Cart, type ChatMessage, isYes, type Language, languageOf, leavesChoice, mentionsAllergy, openChat, saveMessage, type User, wantsSweets } from "@twiggy/core";
 import type { Db } from "@twiggy/db";
 import {
   consumeStream,
@@ -26,6 +26,9 @@ const TIMEOUT = { toolMs: 10_000, totalMs: 75_000 };
 const BUSY = "Genie is busy right now. Your cart is safe.";
 const NO_REPLY = "Sorry, I didn't get to the end of that. Tell me what you'd like to eat, or ask me to go on.";
 
+/** Beside the message as well, because Genie told someone allergic to kiwi that a dish was "completely safe". */
+const ALLERGY_NOTE = " If this allergy isn't one of those that Twiggy can check, say so and never call a dish safe for it.";
+
 const INSTRUCTIONS = `You are Genie, who helps people order food on Twiggy, a food delivery service in India.
 
 How to work:
@@ -46,6 +49,8 @@ How to work:
 - Never call a dish the fastest or the cheapest unless you searched for that in this turn.
 - Dish ids come from search_restaurants or get_menu. Never make one up.
 - Search and add only return and accept dishes that are safe for this user. If something is refused, say why.
+- Twiggy can check only these allergies: ${Object.keys(ALLERGEN_WORDS).join(", ")}. For any other, such as kiwi or mustard, say that you can't
+  check it and that they should ask the restaurant. Never call a dish safe for it, and never say that a dish doesn't contain it.
 - Pass every allergy the user has mentioned in this chat in exclude_allergens, every time.
 - "Where's my food?": call track_order, then give the order's status, no further along than it is, and the time it arrives, as listed below. With several on their way, do so for each.
 - Cancel an order only when the user asks for it: call cancel_order at once. If it isn't clear which order, the app asks, so don't ask yourself.
@@ -112,7 +117,7 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
           ...(last?.kind === "cancel" && genie.toCancel.length === 1 ? [`- The user has just agreed to cancel order ${genie.toCancel[0]}. Call cancel_order for it now.`] : []),
         ];
         // Beside the message, because with an instruction further up a small model went on in the language of its last reply.
-        const asked = { ...said, parts: [...said.parts, { type: "text" as const, text: `(Reply in ${language}, whatever language was used before.)` }] };
+        const asked = { ...said, parts: [...said.parts, { type: "text" as const, text: `(Reply in ${language}, whatever language was used before.${mentionsAllergy(message) ? ALLERGY_NOTE : ""})` }] };
         const messages = await convertToModelMessages([...forModel(history), asked, ...forModel(done)] as UIMessage[], { tools, ignoreIncompleteToolCalls: true });
         let replied = false;
         let stopped = false;
