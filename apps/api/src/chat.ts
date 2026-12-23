@@ -127,7 +127,7 @@ async function answer(
         const facts = [
           ...stateOf(user, genie),
           ...(genie.saidLimit
-            ? [`- Limit for this order: ${rupees(genie.limit())} for the whole cart together, not for each dish. For 2 of a dish, search with max_price ${Math.floor(genie.limit() / 2)}, and so on. If only dearer dishes fit, preview one and say that the total is above the limit.`]
+            ? [`- Limit for this order: ${rupees(genie.limit())} for the whole cart together, not for each dish. For 2 of a dish, search with max_price ${Math.floor(genie.limit() / 2)}, and so on. If only dearer dishes fit, still add the quantity they asked for, never fewer, and preview it. Say that the total is above the limit: the app asks them to agree to it.`]
             : []),
           ...(known.length > 0
             ? [`- Allergies the user said in this chat: ${known.join(", ")}. The app adds them to every search, add and preview, and the chat can't take one back. If the user says that one is fine after all, answer in their language: "I keep it for this chat, as a precaution. To order without it, empty the cart and tap New chat."`]
