@@ -281,7 +281,7 @@ export function chatAllergies(messages: string[], passed: string[]): Allergies {
 const AMOUNT = /(₹)?\b(?:\d+(?:,\d+)* ?(?:-|to) ?₹?)?(\d+(?:,\d+)*(?:\.\d+)?)( ?k\b)?( ?(?:rupees?|rupa?ye|rs|inr)\b)?/g;
 /** Right before an amount, or right after it. */
 const LIMIT_BEFORE =
-  /\b(under|below|within|(less|cheaper|not more|no more) than|not (over|above)|at most|up ?to|max(imum)?( of)?|(budget|limit)( (is|of|to|now|only|around|about|hai|ka|mera|abhi))*|spend( only)?|(only have|have only)|(mere|humare) paas( (sirf|bas))?)$/;
+  /\b(under|below|within|(less|cheaper|not more|no more) than|not (over|above)|at most|up ?to|max(imum)?( of)?|(budget|limit)( (is|of|to|now|only|around|about|hai|ka|mera|abhi|sirf|bas))*|spend( only)?|(only have|have only)|(mere|humare) paas( (sirf|bas))?)$/;
 const LIMIT_AFTER =
   /^((ke|k) (andar|under|niche|neeche|budget)|se (kam|niche|neeche)|se (zyada|jyada|upar) (nahin?|na|mat)|tak|ka budget|or (less|below|under)|(max(imum)?|budget|at most)(?!( (is|of))? ₹?\d))\b/; // "Sweet Co 111, budget 400" is about 400
 /** Beside the limit, these make it a price per dish: "each under 150", "under 150 per plate". */

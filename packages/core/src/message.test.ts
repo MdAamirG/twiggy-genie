@@ -274,6 +274,7 @@ describe("a limit for the whole order (G-BUDGET, D58, D91)", () => {
     ["400 ke budget mein", 400],
     ["500 ka budget hai", 500],
     ["mera budget 400 hai", 400],
+    ["mera budget sirf 200 hai", 200],
     ["300 se zyada nahi", 300],
     ["200 rupaye tak", 200],
     // "Each" is about the price only right beside it.
