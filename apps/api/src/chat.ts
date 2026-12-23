@@ -17,6 +17,8 @@ import { failed, genieTools } from "./genie-tools.ts";
 import { askAboutSweets, askAgain, CODE_CALL, type Consent, consentButton, forModel, lastQuestion, notOrdered, ordered, previewedAgain, type Question, wantedSweets } from "./question.ts";
 
 const MAX_STEPS = 8;
+/** One for each model (D35). */
+const MAX_REPLIES = 3;
 /** A turn must end well before Vercel gives up on it after 120 seconds (D52, D56). Each step's limit is in models.ts. */
 const TIMEOUT = { toolMs: 10_000, totalMs: 75_000 };
 
@@ -101,32 +103,43 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
         const usual = Object.keys(tools).filter((name) => name !== "offer_dishes" || !leavesChoice(message));
         // Beside the message, because with an instruction further up a small model went on in the language of its last reply.
         const asked = { ...said, parts: [...said.parts, { type: "text" as const, text: `(Reply in ${language}, whatever language was used before.)` }] };
-        const result = streamText({
-          model,
-          instructions: `${INSTRUCTIONS}\n\n${facts.join("\n")}`,
-          messages: await convertToModelMessages([...forModel(history), asked, ...forModel(done)] as UIMessage[], { tools, ignoreIncompleteToolCalls: true }),
-          tools,
-          toolCallConcurrency: 1, // in order: a preview must see the dish added just before it
-          stopWhen: [isStepCount(MAX_STEPS), genie.isAsking],
-          prepareStep: ({ stepNumber }) => ({ activeTools: stepNumber === MAX_STEPS - 1 ? [] : usual }),
-          timeout: TIMEOUT,
-          maxRetries: 0, // the next model is asked instead
-          onStepEnd: ({ response, usage }) => {
-            if (!turn.models.includes(response.modelId)) turn.models.push(response.modelId);
-            turn.steps++;
-            turn.input_tokens += usage.inputTokens ?? 0;
-            turn.output_tokens += usage.outputTokens ?? 0;
-          },
-          onError: () => {}, // reported below
-        });
+        const messages = await convertToModelMessages([...forModel(history), asked, ...forModel(done)] as UIMessage[], { tools, ignoreIncompleteToolCalls: true });
         let replied = false;
         let stopped = false;
-        for await (const chunk of toUIMessageStream({ stream: result.stream, tools, sendStart: false, sendFinish: false, sendReasoning: false, onError: report })) {
-          stopped = chunk.type === "error" || chunk.type === "abort";
-          if (stopped) break;
-          if (chunk.type === "start-step") replied = false;
-          if (chunk.type === "text-delta") replied = true;
-          writer.write(chunk);
+        // Again only after a model broke off in the middle of its reply. The next one goes on from the last finished step.
+        for (let tries = 0; tries < MAX_REPLIES; tries++) {
+          const before = turn.steps;
+          const result = streamText({
+            model,
+            instructions: `${INSTRUCTIONS}\n\n${facts.join("\n")}`,
+            messages,
+            tools,
+            toolCallConcurrency: 1, // in order: a preview must see the dish added just before it
+            stopWhen: [isStepCount(MAX_STEPS - before), genie.isAsking],
+            prepareStep: ({ stepNumber }) => ({ activeTools: before + stepNumber === MAX_STEPS - 1 ? [] : usual }),
+            timeout: { toolMs: TIMEOUT.toolMs, totalMs: Math.max(1, Math.round(TIMEOUT.totalMs - (performance.now() - started))) },
+            maxRetries: 0, // the next model is asked instead
+            onStepEnd: ({ response, usage, finishReason }) => {
+              if (finishReason === "error") return;
+              messages.push(...response.messages);
+              if (!turn.models.includes(response.modelId)) turn.models.push(response.modelId);
+              turn.steps++;
+              turn.input_tokens += usage.inputTokens ?? 0;
+              turn.output_tokens += usage.outputTokens ?? 0;
+            },
+            onError: () => {}, // reported below
+          });
+          stopped = false;
+          for await (const chunk of toUIMessageStream({ stream: result.stream, tools, sendStart: false, sendFinish: false, sendReasoning: false, onError: report })) {
+            stopped = chunk.type === "error" || chunk.type === "abort";
+            if (stopped) break;
+            if (chunk.type === "start-step") replied = false;
+            if (chunk.type === "text-delta") replied = true;
+            writer.write(chunk);
+          }
+          if (!stopped || !replied) break;
+          writer.write({ type: "data-reset", data: {} }); // the page clears the words that are out
+          replied = false;
         }
         writer.write({ type: "message-metadata", messageMetadata: { turn: { ...turn, ms: Math.round(performance.now() - started) } } });
         const asking = genie.question(); // code can still ask it if the model has failed since
@@ -146,7 +159,8 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
     },
     onError: report,
     onEnd: async ({ responseMessage: { parts } }) => {
-      if (parts.length > 0) await saveMessage(db, now(), chat_id, { role: "assistant", parts });
+      const whole = withoutBrokenOff(parts);
+      if (whole.length > 0) await saveMessage(db, now(), chat_id, { role: "assistant", parts: whole });
     },
   });
 
@@ -170,6 +184,10 @@ function stoppedTurn(history: ChatMessage[]) {
   }
   return { message: (history[at]!.parts as SavedPart[])[0]!.text!, history: history.slice(0, at), done };
 }
+
+/** Drops the words that a reset cleared. The page does the same. */
+const withoutBrokenOff = (parts: UIMessage["parts"]) =>
+  parts.filter((part, at) => part.type !== "data-reset" && !(part.type === "text" && parts.slice(at).find(({ type }) => type !== "text")?.type === "data-reset"));
 
 function writeText(writer: UIMessageStreamWriter, text: string) {
   writer.write({ type: "text-start", id: "code" });

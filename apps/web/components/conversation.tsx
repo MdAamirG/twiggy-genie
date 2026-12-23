@@ -21,7 +21,7 @@ type Question = {
   confirmation_id?: string;
   expires_at?: string;
 };
-type Message = UIMessage<{ chat_id: string }, { question: Question; retry: object }>;
+type Message = UIMessage<{ chat_id: string }, { question: Question; retry: object; reset: object }>;
 
 /** Each finds something safe for all three demo users: Mumbai has no sweets and no dosa that a Jain user can eat. */
 const EXAMPLES = ["Something spicy under ₹300", "Ek plate rice mangwa do", "Whatever delivers fastest"];
@@ -44,6 +44,9 @@ const transport = new DefaultChatTransport<Message>({
 });
 
 const textOf = (message: Message) => message.parts.filter(isTextUIPart).map((part) => part.text).join("");
+
+/** Whether a model broke off while writing this. The next one's reply takes its place, and the server doesn't save it either. */
+const brokeOff = (parts: Message["parts"], at: number) => parts.slice(at).find((part) => !isTextUIPart(part))?.type === "data-reset";
 
 /** How often Genie has touched the cart so far. */
 const cartChanges = (messages: Message[]) =>
@@ -158,7 +161,7 @@ export function Conversation() {
                     );
                   }
                   if (isToolUIPart(part)) return <ToolCard key={part.toolCallId} name={getToolName(part)} call={part} running={busy} />;
-                  if (!isTextUIPart(part) || !part.text) return null;
+                  if (!isTextUIPart(part) || !part.text || brokeOff(message.parts, index)) return null;
                   return (
                     <p key={index} className="max-w-[85%] break-words whitespace-pre-wrap">
                       {part.text}

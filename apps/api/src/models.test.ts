@@ -66,15 +66,50 @@ describe("withFallback", () => {
     expect(await ask(fallback(a, b))).toMatchObject({ text: "Hello.", answeredBy: "b" });
   });
 
-  test("a model that breaks off halfway leaves nothing behind: the user gets one whole reply", async () => {
-    const [a, b] = [scriptedModel("a"), scriptedModel("b")];
-    a.script.push({ text: "Your cart has one", breaks: true });
-    b.script.push({ text: "Your cart has two dosas." });
-    expect(await ask(fallback(a, b))).toMatchObject({ text: "Your cart has two dosas.", answeredBy: "b" });
+  test("words are passed on as they come, but a tool call only once the step is complete", async () => {
+    let send!: ReadableStreamDefaultController<never>;
+    const model = fallback({ model: new MockLanguageModelV4({ doStream: { stream: new ReadableStream({ start: (c) => void (send = c) }) } }) });
+    const { stream } = await (async () => {
+      const opened = model.doStream({ prompt: [] });
+      send.enqueue({ type: "text-start", id: "1" } as never);
+      send.enqueue({ type: "text-delta", id: "1", delta: "Your " } as never);
+      return opened; // resolves although the model isn't done
+    })();
+    const reader = stream.getReader();
+    const next = async () => (await reader.read()).value as { type: string };
+    expect([await next(), await next()]).toMatchObject([{ type: "text-start" }, { delta: "Your " }]);
+
+    send.enqueue({ type: "tool-call", toolCallId: "c", toolName: "t", input: "{}" } as never);
+    send.enqueue({ type: "text-delta", id: "1", delta: "cart" } as never);
+    expect(await next()).toMatchObject({ delta: "cart" }); // the call is held back
+    send.enqueue({ type: "finish", finishReason: { unified: "tool-calls" }, usage: {} } as never);
+    expect([await next(), await next(), await next()]).toMatchObject([{ type: "tool-call" }, { type: "response-metadata" }, { type: "finish" }]);
   });
 
-  test("so does one whose stream just ends", async () => {
-    const cut = { model: new MockLanguageModelV4({ doStream: { stream: new ReadableStream({ start: (c) => { c.enqueue({ type: "text-start", id: "1" }); c.enqueue({ type: "text-delta", id: "1", delta: "Your" }); c.close(); } }) } }) };
+  test("a model that breaks off after some words says so, drops its tool call, and is skipped the next time", async () => {
+    const [a, b] = [scriptedModel("a"), scriptedModel("b")];
+    const model = fallback(a, b);
+    a.script.push({ text: "Your cart has one", calls: [["add_to_cart", {}]], breaks: true });
+    const { stream } = await model.doStream({ prompt: [] });
+    const types = [];
+    for await (const part of stream) types.push(part.type);
+    expect(types.at(-1)).toBe("error");
+    expect(types).not.toContain("tool-call");
+    expect(b.requests).toHaveLength(0); // the words are out, so whoever shows them must clear them first
+
+    b.script.push({ text: "Your cart has two dosas." });
+    expect(await ask(model)).toMatchObject({ text: "Your cart has two dosas.", answeredBy: "b" });
+  });
+
+  test("one that breaks off before any words is replaced without a trace", async () => {
+    const [a, b] = [scriptedModel("a"), scriptedModel("b")];
+    a.script.push({ calls: [["add_to_cart", {}]], breaks: true });
+    b.script.push({ text: "Hello." });
+    expect(await ask(fallback(a, b))).toEqual({ text: "Hello.", error: undefined, answeredBy: "b" });
+  });
+
+  test("so is one whose stream just ends", async () => {
+    const cut = { model: new MockLanguageModelV4({ doStream: { stream: new ReadableStream({ start: (c) => { c.enqueue({ type: "text-start", id: "1" }); c.close(); } }) } }) };
     const b = scriptedModel("b");
     b.script.push({ text: "Whole." });
     expect((await ask(fallback(cut, b))).text).toBe("Whole.");

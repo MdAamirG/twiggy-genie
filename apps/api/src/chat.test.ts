@@ -1,5 +1,6 @@
 import { ensureDemoUsers, userForToken } from "@twiggy/core";
 import { eq, messages, orders, users } from "@twiggy/db";
+import { MockLanguageModelV4 } from "ai/test";
 import { afterAll, afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
 import { withFallback } from "./models.ts";
 import type { Question } from "./question.ts";
@@ -157,6 +158,75 @@ describe("when models fail (issue 30)", () => {
     expect(turn).toEqual({ models: ["a", "b"], steps: 3, input_tokens: 3, output_tokens: 3, ms: expect.any(Number) as number });
     expect(chat_id).toBeTruthy();
     await two.stop();
+  });
+
+  test("a model that fails in the middle of its reply: the page is told to clear the words, and the next reply takes their place", async () => {
+    const [a, b] = [scriptedModel("a"), scriptedModel("b")];
+    const two = await startApi({ model: withFallback([a.model, b.model]) });
+    const user = { bearer: await two.evalToken() };
+    a.script.push({ calls: [add] }, { text: "I added two", calls: [["add_to_cart", { dish_id: "D0002" }]], breaks: true });
+    b.script.push({ calls: [["preview_order", {}]] }, { text: "One dosa it is." });
+    const chunks = await chunksOf(await two.send("POST", "/api/chat", { ...user, body: { message: "one dosa" } }));
+
+    const shown = chunks.flatMap((chunk) => (chunk.type === "text-delta" ? [chunk.delta] : chunk.type === "data-reset" ? ["RESET"] : [])).join("");
+    expect(shown).toBe("I added twoRESETOne dosa it is.Not ordered yet. Place this order for ₹343?");
+    expect(toolCalls(chunks)).toEqual(["add_to_cart", "preview_order"]);
+    expect(chunks.at(-1)).toEqual({ type: "finish" });
+    const { lines } = (await (await two.send("GET", "/api/cart", user)).json()) as { lines: object[] };
+    expect(lines).toMatchObject([{ dish_id: "D0001", quantity: 1 }]);
+
+    // The next model gets the finished step and not the broken one, and neither does the saved chat.
+    expect(b.requests[0]!.prompt.map(({ role }) => role)).toEqual(["system", "user", "assistant", "tool"]);
+    expect(instructionsOf(b.requests[0])).toBe(instructionsOf(a.requests[0]));
+    const saved = await two.db.select().from(messages).orderBy(messages.id);
+    expect(JSON.stringify(saved)).toContain("One dosa it is.");
+    expect(JSON.stringify([b.requests, saved])).not.toMatch(/I added two|data-reset/);
+    await two.stop();
+  });
+
+  test("words reach the browser while the model is still writing", async () => {
+    let send!: ReadableStreamDefaultController<never>;
+    const model = withFallback([new MockLanguageModelV4({ doStream: { stream: new ReadableStream({ start: (c) => void (send = c) }) } })]);
+    const slow = await startApi({ model });
+    const res = await slow.send("POST", "/api/chat", { bearer: await slow.evalToken(), body: { message: "hi" } });
+    send.enqueue({ type: "text-start", id: "1" } as never);
+    send.enqueue({ type: "text-delta", id: "1", delta: "Hel" } as never);
+    const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let read = "";
+    // Would run into the test's time limit if it were held back.
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      read += part.value;
+      if (read.includes('"Hel"')) break;
+    }
+    expect(read).toContain('"Hel"');
+    send.enqueue({ type: "text-delta", id: "1", delta: "lo" } as never);
+    send.enqueue({ type: "finish", finishReason: { unified: "stop" }, usage: { inputTokens: {}, outputTokens: {} } } as never);
+    for (let part = await reader.read(); !part.done; part = await reader.read()) read += part.value;
+    expect(read).toContain('"lo"');
+    await slow.stop();
+  });
+
+  test("if every model breaks off, the words are cleared before the user hears that Genie is busy", async () => {
+    const user = await newUser();
+    for (const text of ["One", "Two", "Three"]) genie.script.push({ text, breaks: true });
+    const { chunks, chat_id } = await say(user, "hi");
+    expect(chunks.filter(({ type }) => type === "data-reset")).toHaveLength(3);
+    expect(chunks.slice(-3).map(({ type }) => type)).toEqual(["message-metadata", "data-retry", "error"]);
+    expect(genie.script).toHaveLength(0);
+    genie.script.push({ text: "Hello." });
+    expect(JSON.stringify((await retry(user, chat_id, "hi")).chunks)).toContain("Hello.");
+  });
+
+  test("a reply that breaks off doesn't give the turn more than its 8 steps", async () => {
+    const user = await newUser();
+    genie.requests.length = 0;
+    for (let n = 0; n < 5; n++) genie.script.push({ calls: [add] });
+    genie.script.push({ text: "I", breaks: true });
+    for (let n = 0; n < 9; n++) genie.script.push({ calls: [add] });
+    await say(user, "keep going");
+    expect(genie.requests).toHaveLength(9); // 8, and the one that broke off
+    expect(toolsOf(genie.requests[8])).toEqual([]);
+    expect((await cartOf(user)).lines).toMatchObject([{ quantity: 7 }]);
   });
 
   test("a retry goes on from where the turn stopped, and repeats no finished cart change", async () => {

@@ -27,39 +27,55 @@ export function spaced(model: Model, rpm: number) {
 const PREAMBLE = ["stream-start", "response-metadata", "ping", "raw"];
 
 /**
- * One model made of several, tried in this order (D35, D69). A step is passed on only once it is complete, so if a model fails
- * halfway, its text is never shown, its calls are never run, and the next model does the step from the start.
+ * One step of one model. Words come out as the model writes them; its tool calls wait until the step is complete, so one that was cut
+ * off is never run. Throws if the model fails.
+ */
+async function* stepOf(model: Model, params: StreamParams, firstMs: number, stepMs: number): AsyncGenerator<StreamPart, void> {
+  const stop = new AbortController();
+  const abortSignal = AbortSignal.any([stop.signal, ...(params.abortSignal ? [params.abortSignal] : [])]);
+  abortSignal.throwIfAborted();
+  // Raced against every wait, because a request that hangs may ignore the signal too.
+  const stopped = new Promise<never>((_, reject) => abortSignal.addEventListener("abort", () => reject(abortSignal.reason as Error)));
+  stopped.catch(() => {});
+  const first = setTimeout(() => stop.abort(new Error(`nothing after ${firstMs} ms`)), firstMs);
+  const step = setTimeout(() => stop.abort(new Error(`not done after ${stepMs} ms`)), stepMs);
+  try {
+    const { stream } = await Promise.race([model.doStream({ ...params, abortSignal }), stopped]);
+    const reader = stream.getReader();
+    const calls: StreamPart[] = [];
+    for (;;) {
+      const { done, value } = await Promise.race([reader.read(), stopped]);
+      if (done) throw new Error("the reply broke off");
+      if (value.type === "error") throw value.error;
+      if (value.type === "finish" && value.finishReason.unified === "error") throw new Error("the reply ended in an error");
+      if (!PREAMBLE.includes(value.type)) clearTimeout(first);
+      if (value.type === "finish") {
+        yield* calls;
+        yield { type: "response-metadata", modelId: model.modelId };
+        yield value;
+        return;
+      }
+      if (value.type.startsWith("tool-")) calls.push(value);
+      else yield value;
+    }
+  } finally {
+    clearTimeout(first);
+    clearTimeout(step);
+    stop.abort(); // also closes the connection of a model that was given up on
+  }
+}
+
+/**
+ * One model made of several, tried in this order (D35, D69). If one fails before it has said a word, the next does the step instead.
+ * After that the step ends in an error: whoever shows the words must clear them and ask again, and then gets the next model.
  */
 export function withFallback(models: Model[], { firstMs = 10_000, stepMs = 20_000, skipMs = 90_000, now = Date.now } = {}) {
   const skippedUntil = new Map<Model, number>();
 
-  async function attempt(model: Model, params: StreamParams) {
-    const stop = new AbortController();
-    const abortSignal = AbortSignal.any([stop.signal, ...(params.abortSignal ? [params.abortSignal] : [])]);
-    abortSignal.throwIfAborted();
-    // Raced against every wait, because a request that hangs may ignore the signal too.
-    const stopped = new Promise<never>((_, reject) => abortSignal.addEventListener("abort", () => reject(abortSignal.reason as Error)));
-    const first = setTimeout(() => stop.abort(new Error(`nothing after ${firstMs} ms`)), firstMs);
-    const step = setTimeout(() => stop.abort(new Error(`not done after ${stepMs} ms`)), stepMs);
-    try {
-      const { stream, ...result } = await Promise.race([model.doStream({ ...params, abortSignal }), stopped]);
-      const reader = stream.getReader();
-      const parts: StreamPart[] = [];
-      for (;;) {
-        const { done, value } = await Promise.race([reader.read(), stopped]);
-        if (done) throw new Error("the reply broke off");
-        if (value.type === "error") throw value.error;
-        if (value.type === "finish" && value.finishReason.unified === "error") throw new Error("the reply ended in an error");
-        if (!PREAMBLE.includes(value.type)) clearTimeout(first);
-        if (value.type === "finish") parts.push({ type: "response-metadata", modelId: model.modelId });
-        parts.push(value);
-        if (value.type === "finish") return { ...result, stream: ReadableStream.from<StreamPart>(parts) };
-      }
-    } finally {
-      clearTimeout(first);
-      clearTimeout(step);
-      stop.abort(); // also closes the connection of a model that was given up on
-    }
+  function skip(model: Model, error: unknown) {
+    const seconds = APICallError.isInstance(error) ? Number(error.responseHeaders?.["retry-after"]) || 0 : 0;
+    skippedUntil.set(model, now() + Math.max(skipMs, seconds * 1000));
+    console.error(`Genie: ${model.modelId} failed: ${error instanceof Error ? error.message : "unknown error"}`);
   }
 
   return wrapLanguageModel({
@@ -70,15 +86,30 @@ export function withFallback(models: Model[], { firstMs = 10_000, stepMs = 20_00
         const ready = models.filter((model) => (skippedUntil.get(model) ?? 0) <= now());
         let last: unknown;
         for (const model of ready.length > 0 ? ready : models) {
+          const step = stepOf(model, params, firstMs, stepMs);
+          const opening: StreamPart[] = [];
           try {
-            return await attempt(model, params);
+            // Up to the first word, or to the end of a step without any.
+            for (let part = await step.next(); !part.done; part = await step.next()) {
+              opening.push(part.value);
+              if (part.value.type === "text-delta") break;
+            }
           } catch (error) {
             if (params.abortSignal?.aborted) throw error;
-            const seconds = APICallError.isInstance(error) ? Number(error.responseHeaders?.["retry-after"]) || 0 : 0;
-            skippedUntil.set(model, now() + Math.max(skipMs, seconds * 1000));
-            console.error(`Genie: ${model.modelId} failed: ${error instanceof Error ? error.message : "unknown error"}`);
+            skip(model, error);
             last = error;
+            continue;
           }
+          const whole = async function* (): AsyncGenerator<StreamPart> {
+            yield* opening;
+            try {
+              yield* step;
+            } catch (error) {
+              if (!params.abortSignal?.aborted) skip(model, error);
+              yield { type: "error", error };
+            }
+          };
+          return { stream: ReadableStream.from<StreamPart>(whole()) };
         }
         throw last;
       },
