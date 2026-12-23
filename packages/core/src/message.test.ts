@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { asksToChangeRestaurant, isYes, languageOf, leavesChoice, wantsSweets } from "./message.ts";
+import { asksToChangeRestaurant, ordersToCancel, isYes, languageOf, leavesChoice, wantsSweets } from "./message.ts";
 
 describe("what counts as a yes (D49)", () => {
   test.each(["yes", "Yes!", " YES. ", "yep", "yeah", "yes please", "Yes, please", "yes, place it", "haan", "ha ji", "Haan, kar do", "theek hai", "kar do", "ok do it", "go ahead", "place it", "order it", "confirm", "👍", "👍🏽"])(
@@ -80,4 +80,52 @@ test("leaving the choice to Genie", () => {
 test("something sweet, in English or Hinglish", () => {
   for (const message of ["I want something sweet", "what about sweet then?", "a dessert under 150", "Kuch meetha mangwa do", "mithai chahiye"]) expect(wantsSweets(message)).toBe(true);
   for (const message of ["a dosa", "something spicy", ""]) expect(wantsSweets(message)).toBe(false);
+});
+
+describe("which orders a message lets Genie cancel (D87)", () => {
+  const dosa = { order_id: "ord_1", restaurant: "Dosa Point 1" };
+  const curry = { order_id: "ord_2", restaurant: "Masala House 11" };
+  const none = { ids: [], most: 0 };
+
+  test.each(["cancel my order", "Cancel it please", "please cancle the order", "order cancel kar do", "mera order cancel karo yaar"])("%j: the only active one", (message) => {
+    expect(ordersToCancel(message, [dosa])).toEqual({ ids: ["ord_1"], most: 1 });
+    expect(ordersToCancel(message, [dosa, curry])).toEqual(none);
+  });
+
+  test.each(["can I cancel my order?", "why was it cancelled", "did you cancel my order?", "don't cancel my order", "order cancel mat karna", "what if I cancel", "where's my food?", "yes", "a dosa", ""])(
+    "%j: none, so Genie asks first",
+    (message) => expect(ordersToCancel(message, [dosa])).toEqual(none),
+  );
+
+  test("a restaurant's name picks one of several, unless two are from there", () => {
+    expect(ordersToCancel("cancel the masala house 11 one", [dosa, curry])).toEqual({ ids: ["ord_2"], most: 1 });
+    expect(ordersToCancel("cancel the Masala House 1 order", [dosa, curry])).toEqual(none);
+    expect(ordersToCancel("cancel my Dosa Point 1 order", [dosa, { ...dosa, order_id: "ord_3" }])).toEqual(none);
+  });
+
+  test("all of them, if the user says so", () => {
+    for (const message of ["cancel both orders", "cancel all my orders", "dono order cancel kar do"]) {
+      expect(ordersToCancel(message, [dosa, curry])).toEqual({ ids: ["ord_1", "ord_2"], most: 2 });
+    }
+  });
+
+  test("while something is in the cart or being previewed, \"cancel it\" may mean that instead", () => {
+    expect(ordersToCancel("cancel it", [dosa], { inCart: true })).toEqual(none);
+    expect(ordersToCancel("cancel my order", [dosa], { inCart: true })).toEqual({ ids: ["ord_1"], most: 1 });
+    expect(ordersToCancel("cancel my order", [dosa], { inCart: true, previewed: true })).toEqual(none);
+  });
+
+  test("the answer to Genie's question", () => {
+    const which = [{ order_id: "ord_1", message: "Cancel number 1" }, { order_id: "ord_2", message: "Cancel number 2" }, { message: "Keep them" }];
+    const reply = (message: string, answers = which) => ordersToCancel(message, [dosa, curry], { answers });
+    expect(reply("Cancel number 2")).toEqual({ ids: ["ord_2"], most: 1 });
+    expect(reply("Keep them")).toEqual(none);
+    expect(reply("the second one")).toEqual({ ids: ["ord_1", "ord_2"], most: 1 }); // the model works out which
+    expect(reply("both")).toEqual({ ids: ["ord_1", "ord_2"], most: 2 });
+    for (const message of ["yes", "no", "no, keep them", "nahi rehne do"]) expect(reply(message), message).toEqual(none);
+
+    const [one, , keep] = which as [(typeof which)[0], (typeof which)[0], (typeof which)[0]];
+    expect(reply("yes", [one, keep])).toEqual({ ids: ["ord_1"], most: 1 });
+    expect(reply("add a coke", [one, keep])).toEqual(none);
+  });
 });

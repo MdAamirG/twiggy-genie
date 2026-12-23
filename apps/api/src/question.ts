@@ -9,6 +9,9 @@ export type Question =
   | { kind: "replace"; dish_id: string; quantity: number; restaurant_id: string; options: Option[] }
   | { kind: "choice"; options: Option[] }
   | { kind: "sweets"; options: Option[] }
+  /** Worded by the model (D50). Nothing hangs on the answer. */
+  | { kind: "open"; options: Option[] }
+  | { kind: "cancel"; options: (Option & { order_id?: string })[] }
   | Consent;
 
 export type Consent = {
@@ -70,6 +73,39 @@ export const askAboutSweets = (language: Language): { text: string; question: Qu
         text: "Aapko kuch meetha bhi chahiye tha. Ab woh dhoondhoon?",
         question: { kind: "sweets", options: [{ label: "Haan", message: "Haan" }, { label: "Nahi", message: "Nahi, bas itna hi" }] },
       };
+
+export type ActiveOrder = Pick<Cart, "lines"> & { order_id: string; restaurant: { name: string }; status: string; total: number; placed_at: string; expected_delivery_at?: string };
+
+/** "2026-12-22T06:30:00Z" is 12:00 PM in India. */
+const clockOf = (time: string) => new Date(time).toLocaleTimeString("en-US", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
+export const describeOrder = ({ lines, restaurant, total, status, placed_at }: ActiveOrder) =>
+  `${listOf(lines)} from ${restaurant.name}, ${rupees(total)}, placed at ${clockOf(placed_at)}${status === "PLACED" ? "" : `, now ${status.toLowerCase().replaceAll("_", " ")}`}`;
+export const arrivalOf = ({ expected_delivery_at }: ActiveOrder) => (expected_delivery_at ? `, arrives by ${clock(expected_delivery_at)}` : "");
+
+/** Code asks this, not the model, because a cancelled order can't be brought back (D87). `orders` are the newest first. */
+export function askToCancel(language: Language, orders: ActiveOrder[], previewed: boolean): { text: string; question: Question } {
+  const english = language === "English";
+  const one = orders.length === 1;
+  const options = orders.map((order, index) => {
+    const name = `${listOf(order.lines)} from ${order.restaurant.name}`;
+    return {
+      order_id: order.order_id,
+      label: one ? (english ? "Yes, cancel it" : "Haan, cancel karo") : order.restaurant.name,
+      detail: one ? undefined : `${listOf(order.lines)} · ${rupees(order.total)} · ${clockOf(order.placed_at)}`,
+      // The number keeps two orders of the same thing apart.
+      message: one ? (english ? "Yes, cancel it" : "Haan, cancel kar do") : english ? `Cancel order ${index + 1}: ${name}` : `Order ${index + 1} cancel kar do: ${name}`,
+    };
+  });
+  const keep = english ? (one ? "Keep it" : "Keep them all") : "Rehne do";
+  const text = english
+    ? (previewed ? "The preview wasn't ordered, so there is nothing to cancel there. " : "") +
+      (one ? `Shall I cancel your order of ${describeOrder(orders[0]!)}?` : `You have ${orders.length} orders on their way. Which one shall I cancel?`)
+    : (previewed ? "Preview order nahi hua tha, isliye wahan cancel karne ko kuch nahi hai. " : "") +
+      (one
+        ? `${orders[0]!.restaurant.name} ka order (${listOf(orders[0]!.lines)}, ${rupees(orders[0]!.total)}) cancel kar doon?`
+        : `Aapke ${orders.length} order raaste mein hain. Kaunsa cancel karoon?`);
+  return { text, question: { kind: "cancel", options: [...options, { label: keep, message: keep }] } };
+}
 
 const YES_OR_NO: Record<Language, Option[]> = {
   English: [

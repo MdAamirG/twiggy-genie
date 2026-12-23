@@ -18,6 +18,18 @@ export const offerDishesInput = z.object({
 });
 export type OfferDishes = z.output<typeof offerDishesInput>;
 
+/** Also for Genie only. A dish that isn't available isn't among the reasons, because Genie then goes on with the closest one (D50). */
+export const askUserInput = z.object({
+  reason: z
+    .enum(["nothing_to_order", "nothing_to_refer_to", "unknown_restaurant"])
+    .describe(
+      "nothing_to_order: they want to order, but gave no dish, craving or preference. nothing_to_refer_to: \"make it two\" or \"the same\", with nothing in the cart or the chat that it could mean. " +
+        "unknown_restaurant: they named a restaurant that doesn't exist",
+    ),
+  question: z.string().min(1).max(200).describe("One short question, in the user's language"),
+});
+export type AskUser = z.output<typeof askUserInput>;
+
 /** `parts` is the AI SDK's, which this package doesn't know. */
 export type ChatMessage = Pick<typeof messages.$inferSelect, "role" | "parts">;
 

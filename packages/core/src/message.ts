@@ -67,3 +67,37 @@ export const leavesChoice = (message: string) => {
 
 /** Whether the user wants something sweet. Only some restaurants sell sweets, and they sell nothing else. */
 export const wantsSweets = (message: string) => parseQuery(message).cuisines.includes("Desserts");
+
+type ActiveOrder = { order_id: string; restaurant: string };
+/** The question Genie asked last, if it was which order to cancel: each button's message, and the order it stands for. */
+type Answers = { message: string; order_id?: string }[];
+
+const CANCEL = /\b(cancel|cancle)\b/;
+const ALL = /\b(all|both|everything|dono|sab|sabhi|saare)\b/;
+/** A refusal or a question. "Can I cancel?" isn't an instruction yet. */
+const NOT_A_CANCEL = /\b(dont|do not|not|never|no|nahi|mat|rehne|keep|did|was|were|why|is|if|how|(can|could|may|should) i)\b/;
+
+/**
+ * Which of the active orders the user's message lets Genie cancel, and how many of them (D87). A cancelled order can't be brought
+ * back, so if this gives none, Genie asks.
+ */
+export function ordersToCancel(
+  message: string,
+  active: ActiveOrder[],
+  { answers, inCart = false, previewed = false }: { answers?: Answers; inCart?: boolean; previewed?: boolean } = {},
+): { ids: string[]; most: number } {
+  const these = (ids: string[], most = ids.length) => ({ ids, most });
+  const text = plain(message);
+  const offered = (answers ?? []).flatMap(({ order_id }) => order_id ?? []);
+  const tapped = answers?.find((answer) => answer.message === message);
+  if (tapped) return these(tapped.order_id ? [tapped.order_id] : []);
+  if (isYes(message)) return these(offered.length === 1 ? offered : []);
+  if (NOT_A_CANCEL.test(text) || previewed || (!CANCEL.test(text) && offered.length < 2)) return these([]);
+
+  if (ALL.test(text)) return these(active.map(({ order_id }) => order_id));
+  const named = active.filter(({ restaurant }) => ` ${text} `.includes(` ${plain(restaurant)} `));
+  if (named.length === 1) return these([named[0]!.order_id]);
+  if (offered.length > 1) return these(offered, 1); // "the second one": the model works out which
+  // With food in the cart, "cancel it" may be about that.
+  return these(active.length === 1 && (!inCart || /\border\b/.test(text)) ? [active[0]!.order_id] : []);
+}

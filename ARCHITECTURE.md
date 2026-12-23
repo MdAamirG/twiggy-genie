@@ -177,7 +177,8 @@ sequenceDiagram
 1. **Offer** 2 or 3 safe dishes as buttons for a craving or a category ("something sweet", "something nice"). This is a tool of
    Genie's own, `offer_dishes`, that ends the turn. It is removed when the user leaves the choice to Genie (D67).
 2. **Ask** one question when a reference resolves to nothing ("make it two" with an empty cart and no dish in context), or a named
-   restaurant does not exist (D50; planned as a tool, `ask_user`, in issue 26).
+   restaurant does not exist. This is a tool of Genie's own, `ask_user`, that ends the turn and isn't offered in the next one (D50).
+   Which order to cancel is asked by code (D87, G-CANCEL).
 3. **Act** on a named dish: pick the best match for the stated constraints, state any assumption in the preview
    ("2 × Chicken Biryani, for two") so the user can correct it.
 4. **Never empty the cart** for another restaurant unless the user asked for it or said yes to code's question (G-CART).

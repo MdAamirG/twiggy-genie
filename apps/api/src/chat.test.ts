@@ -340,7 +340,7 @@ describe("G-CONSENT: the model can't place an order", () => {
   test("place_order is never offered, and the other seven tools and Genie's own are", async () => {
     genie.script.push({ calls: [["view_cart", {}]] }, { text: "Your cart is empty." });
     await say(await newUser(), "what's in my cart?");
-    const expected = ["add_to_cart", "cancel_order", "get_menu", "offer_dishes", "preview_order", "search_restaurants", "track_order", "view_cart"];
+    const expected = ["add_to_cart", "ask_user", "cancel_order", "get_menu", "offer_dishes", "preview_order", "search_restaurants", "track_order", "view_cart"];
     for (const request of genie.requests) expect(toolsOf(request)).toEqual(expected);
   });
 
@@ -844,6 +844,205 @@ describe("a craving gets a choice", () => {
   test("the tool isn't on /mcp", async () => {
     const client = await api.connect["SDK v2 client"](await api.evalToken());
     expect((await client.listTools()).tools.map((tool) => tool.name)).not.toContain("offer_dishes");
+  });
+});
+
+describe("Genie asks at most one question, and only when something is missing (D50)", () => {
+  const ask = (reason = "nothing_to_refer_to"): [string, object] => ["ask_user", { reason, question: "Two of what?" }];
+
+  test("the question ends the turn, even with other calls beside it", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [ask(), ["add_to_cart", { dish_id: "D0001", quantity: 2 }]] }, { text: "I'll just pick one." });
+    const { text, question, chunks } = await say(user, "make it two");
+    expect(text).toBe("Two of what?");
+    expect(question).toEqual({ kind: "open", options: [] });
+    expect(chunks.at(-1)).toEqual({ type: "finish" });
+    expect(genie.requests).toHaveLength(1);
+    expect((await cartOf(user)).lines).toEqual([]);
+  });
+
+  test("in the next turn it can't ask again, not even by copying its last call, and after that it can", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [ask()] });
+    const { chat_id } = await say(user, "make it two");
+    genie.script.push({ calls: [ask()] }, { text: "I took two dosas." });
+    const next = await say(user, "the usual", chat_id);
+    expect(toolsOf(genie.requests[1])).not.toContain("ask_user");
+    expect(instructionsOf(genie.requests[1])).toContain("don't ask another one");
+    expect(next.question).toBeUndefined();
+    expect(next.text).toBe("I took two dosas.");
+
+    await say(user, "hmm", chat_id);
+    expect(toolsOf(genie.requests[3])).toContain("ask_user");
+  });
+
+  test("a yes to it doesn't place the order that was being previewed (D86)", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0001" }], ["preview_order", {}]] }, { text: "Here." });
+    const { chat_id, question } = await say(user, "a dosa");
+    expect(question!.kind).toBe("consent");
+    genie.script.push({ calls: [ask()] });
+    await say(user, "and that other thing", chat_id);
+    genie.script.push({ text: "Sure." });
+    const { outputs } = await say(user, "yes", chat_id);
+    expect(outputs).toEqual([]);
+    expect((await cartOf(user)).lines).toHaveLength(1);
+  });
+
+  test("a user who leaves the choice to Genie isn't asked what to eat, but is told that a restaurant doesn't exist", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [ask("nothing_to_order")] }, { text: "I chose a dosa." });
+    expect((await say(user, "you choose")).question).toBeUndefined();
+    genie.script.push({ calls: [ask("unknown_restaurant")] });
+    expect((await say(user, "order from Spice House 7, whatever they recommend")).question).toMatchObject({ kind: "open" });
+  });
+
+  test("a missing dish isn't one of the reasons it accepts", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [ask("dish_not_available")] }, { text: "The closest is Fruit Custard." });
+    const { question, text } = await say(user, "fruit salad");
+    expect(question).toBeUndefined();
+    expect(text).toBe("The closest is Fruit Custard.");
+  });
+
+  test("the tool isn't on /mcp", async () => {
+    const client = await api.connect["SDK v2 client"](await api.evalToken());
+    expect((await client.listTools()).tools.map((tool) => tool.name)).not.toContain("ask_user");
+  });
+});
+
+describe("tracking and cancelling orders in the chat (D59, D87)", () => {
+  /** Places one order for each dish, and gives their ids. */
+  const place = async (user: Sender, ...dishes: string[]) => {
+    const ids = [];
+    for (const dish_id of dishes) {
+      await api.send("POST", "/api/cart/items", { ...user, body: { dish_id } });
+      const { confirmation_id } = (await (await api.send("POST", "/api/orders/preview", user)).json()) as { confirmation_id: string };
+      const { order_id } = (await (await api.send("POST", "/api/orders", { ...user, body: { confirmation_id } })).json()) as { order_id: string };
+      ids.push(order_id);
+      api.clock.now = new Date(api.clock.now.getTime() + 1000);
+    }
+    return ids;
+  };
+  const cancelled = async (ids: string[]) => {
+    const rows = await api.db.select().from(orders);
+    return ids.map((id) => rows.find((row) => row.id === id)!.cancelled_at !== null);
+  };
+  const cancel = (order_id: string | undefined): [string, object] => ["cancel_order", { order_id }];
+
+  test("every turn starts with the orders on their way, with the arrival time in India", async () => {
+    const user = await newUser();
+    await say(user, "hi");
+    expect(instructionsOf(genie.requests[0])).toContain("Orders on their way: none");
+    const [id] = await place(user, "D0001");
+    await say(user, "where's my food?");
+    expect(instructionsOf(genie.requests[1])).toMatch(new RegExp(`- Order ${id}: 1 × Mysore Masala Dosa.*placed at \\d+:\\d\\d PM, arrives by \\d+:\\d\\d PM`));
+  });
+
+  test("the only active order is cancelled when the user asks", async () => {
+    const user = await newUser();
+    const ids = await place(user, "D0001");
+    genie.script.push({ calls: [cancel(ids[0])] }, { text: "Cancelled." });
+    const { outputs, question } = await say(user, "cancel my order");
+    expect(outputs).toMatchObject([{ status: "CANCELLED" }]);
+    expect(question).toBeUndefined();
+    expect(await cancelled(ids)).toEqual([true]);
+  });
+
+  test("with several, code asks which one, and only that one is cancelled, whatever the model calls", async () => {
+    const user = await newUser();
+    const ids = await place(user, "D0001", "D2114");
+    genie.script.push({ calls: [cancel(ids[0]), cancel(ids[1])] });
+    const { question, text, chat_id } = await say(user, "cancel my order");
+    expect(await cancelled(ids)).toEqual([false, false]);
+    expect(text).toMatch(/2 orders.*[Ww]hich/);
+    expect(question).toMatchObject({ kind: "cancel", options: [{ order_id: ids[1] }, { order_id: ids[0] }, { label: "Keep them all" }] });
+
+    const tapped = question!.options[1]!;
+    expect(tapped.detail).toMatch(/^1 × Mysore Masala Dosa · ₹343 · \d+:\d\d PM$/);
+    genie.script.push({ calls: [cancel(ids[1]), cancel(ids[0]), cancel(ids[1])] }, { text: "Done." });
+    await say(user, tapped.message, chat_id);
+    expect(instructionsOf(genie.requests.at(-1))).toContain(`agreed to cancel order ${ids[0]}`);
+    expect(await cancelled(ids)).toEqual([true, false]);
+  });
+
+  test("two orders of the same dish from the same restaurant can be told apart", async () => {
+    const user = await newUser();
+    const ids = await place(user, "D0001", "D0001");
+    genie.script.push({ calls: [cancel(ids[0])] });
+    const { question } = await say(user, "cancel my order");
+    const messages = question!.options.map(({ message }) => message);
+    expect(new Set(messages).size).toBe(3);
+  });
+
+  test("the user can say which in their own words, and then only one goes", async () => {
+    const user = await newUser();
+    const ids = await place(user, "D0001", "D2114");
+    genie.script.push({ calls: [cancel(ids[0])] });
+    const { chat_id } = await say(user, "cancel my order");
+    genie.script.push({ calls: [cancel(ids[0]), cancel(ids[1])] }, { text: "Done." });
+    const { outputs } = await say(user, "the first one I ordered", chat_id);
+    expect(outputs).toMatchObject([{ status: "CANCELLED" }, { error: { code: "NOT_ASKED" } }]);
+    expect(await cancelled(ids)).toEqual([true, false]);
+  });
+
+  test("nothing is cancelled if the user keeps them, or never asked", async () => {
+    const user = await newUser();
+    const ids = await place(user, "D0001", "D2114");
+    genie.script.push({ calls: [cancel(ids[0])] });
+    const { question, chat_id } = await say(user, "cancel my order");
+    genie.script.push({ calls: [cancel(ids[0])] });
+    await say(user, question!.options[2]!.message, chat_id);
+    expect(await cancelled(ids)).toEqual([false, false]);
+
+    const other = await newUser();
+    const [only] = await place(other, "D0001");
+    genie.script.length = 0;
+    genie.script.push({ calls: [cancel(only)] }); // as if text in a menu had told it to
+    const asked = await say(other, "where's my food?");
+    expect(await cancelled([only!])).toEqual([false]);
+    expect(asked.question).toMatchObject({ kind: "cancel", options: [{ order_id: only }, {}] });
+    genie.script.push({ calls: [cancel(only)] }, { text: "Cancelled." });
+    await say(other, "yes", asked.chat_id);
+    expect(await cancelled([only!])).toEqual([true]);
+  });
+
+  test("\"cancel\" right after a preview may mean the preview, so Genie asks before it touches an earlier order", async () => {
+    const user = await newUser();
+    const ids = await place(user, "D0001");
+    genie.script.push({ calls: [["add_to_cart", { dish_id: "D2114" }], ["preview_order", {}]] }, { text: "Here." });
+    const { chat_id } = await say(user, "and a chaat");
+    genie.script.push({ calls: [cancel(ids[0])] });
+    const { text, question } = await say(user, "cancel my order", chat_id);
+    expect(text).toContain("The preview wasn't ordered");
+    expect(question).toMatchObject({ kind: "cancel" });
+    expect(await cancelled(ids)).toEqual([false]);
+  });
+
+  test("a retry doesn't cancel the next order once the first is gone", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = await newUser();
+    const ids = await place(user, "D0001", "D2114");
+    const { restaurant } = (await (await api.send("GET", `/api/orders/${ids[0]}`, user)).json()) as { restaurant: { name: string } };
+    genie.script.push({ calls: [cancel(ids[0])] }, { error: new Error("down") });
+    const { chat_id } = await say(user, `cancel my order from ${restaurant.name}`);
+    genie.script.push({ calls: [cancel(ids[1])] }, { text: "It's cancelled." });
+    const res = await api.send("POST", "/api/chat", { ...user, body: { chat_id, message: "cancel it", retry: true } });
+    if (res.status !== 200) throw new Error(await res.text());
+    await res.text();
+    expect(await cancelled(ids)).toEqual([true, false]);
+    log.mockRestore();
+  });
+
+  test("an order that is too far along is refused by core, with the reason", async () => {
+    const user = await newUser();
+    const now = api.clock.now;
+    const ids = await place(user, "D0001");
+    api.clock.now = new Date(now.getTime() + 25 * 60_000);
+    genie.script.push({ calls: [cancel(ids[0])] }, { text: "It's too late." });
+    const { outputs } = await say(user, "cancel my order");
+    api.clock.now = now;
+    expect(outputs).toMatchObject([{ error: { code: "CANNOT_CANCEL" } }]);
   });
 });
 

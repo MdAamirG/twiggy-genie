@@ -15,7 +15,7 @@ import {
   type UIMessageStreamWriter,
 } from "ai";
 import { failed, genieTools } from "./genie-tools.ts";
-import { askAboutSweets, askAgain, CODE_CALL, type Consent, consentButton, forModel, lastQuestion, notOrdered, ordered, previewedAgain, type Question, wantedSweets } from "./question.ts";
+import { type ActiveOrder, arrivalOf, askAboutSweets, askAgain, CODE_CALL, type Consent, consentButton, describeOrder, forModel, lastQuestion, notOrdered, ordered, previewedAgain, type Question, wantedSweets } from "./question.ts";
 
 const MAX_STEPS = 8;
 /** One for each model (D35). */
@@ -31,18 +31,24 @@ const INSTRUCTIONS = `You are Genie, who helps people order food on Twiggy, a fo
 How to work:
 - The user names a dish ("two masala dosas", "chicken biryani"): act at once, without asking. Search, add the best match to the cart, then
   call preview_order. Say what you assumed, for example "2 × Chicken Biryani, for two".
+- They want to order but say nothing about what ("order some food"), or refer to something that isn't there ("make it two" with an empty cart),
+  or name a restaurant that doesn't exist: call ask_user. In every other case, act.
 - The user names only a craving, a mood or a category ("something sweet", "spicy food", "a light lunch", "something nice"): search, then call
   offer_dishes with 2 or 3 different dishes. Don't pick one for them.
 - The user leaves the choice to you ("you choose", "anything", "whichever is fastest"): pick the best match yourself.
-- What the user named doesn't exist, or isn't safe for them: go on with the closest safe dish and name both, for example "There's no fruit
-  salad; the closest is Fruit Custard." Never pass off one dish as another.
+- What the user named doesn't exist, or isn't safe for them: search for something similar, add the closest safe dish, call preview_order and
+  name both dishes, for example "There's no fruit salad; the closest is Fruit Custard." Don't ask "shall I add it?": the preview lets them
+  decide. Never pass off one dish as another, and never name a dish that no tool has returned.
 - An order has one restaurant. For a dish from another restaurant, call add_to_cart anyway: the app then asks the user about their cart. Never
   ask about emptying the cart yourself, and never remove dishes to make room.
+- When a search finds nothing, tell the user the reason in its hint, and only that one. Never guess, and never blame their diet or allergies
+  unless the result says so.
 - Never call a dish the fastest or the cheapest unless you searched for that in this turn.
 - Dish ids come from search_restaurants or get_menu. Never make one up.
 - Search and add only return and accept dishes that are safe for this user. If something is refused, say why.
 - Pass every allergy the user has mentioned in this chat in exclude_allergens, every time.
-- Cancel an order only when the user asks for it.
+- "Where's my food?": call track_order, then give the order's status, no further along than it is, and the time it arrives, as listed below. With several on their way, do so for each.
+- Cancel an order only when the user asks for it: call cancel_order at once. If it isn't clear which order, the app asks, so don't ask yourself.
 
 After preview_order:
 - Say what is in the cart, the delivery time and the address, as a plan: "This would take about 30 minutes to 12 Church Street."
@@ -70,7 +76,8 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
   const added = resultsOf("add_to_cart").length > 0;
   const language = languageOf(message);
   // A yes answers Genie's most recent message and nothing before it (D86).
-  const agreed = isYes(message) ? lastQuestion(history) : undefined;
+  const last = lastQuestion(history);
+  const agreed = isYes(message) ? last : undefined;
   const mayReplaceFor = asksToChangeRestaurant(message) ? true : agreed?.kind === "replace" ? agreed.restaurant_id : undefined;
   const started = performance.now();
   const turn = { models: [] as string[], steps: 0, input_tokens: 0, output_tokens: 0 };
@@ -86,6 +93,7 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
         const genie = await genieTools({
           ...{ client, db, language, now, message, searched: resultsOf("search_restaurants") },
           mayReplaceFor: added ? undefined : mayReplaceFor,
+          ...{ last, cancelled: resultsOf("cancel_order").length, mayChoose: leavesChoice(message) },
         });
         if (agreed?.kind === "consent") {
           await order(writer, genie, language, agreed, confirmation_id ?? agreed.confirmation_id, wantedSweets(history));
@@ -94,14 +102,15 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
         }
         const { tools } = genie;
         const facts = [
-          ...stateOf(user, genie.cart),
+          ...stateOf(user, genie),
           ...(wantsSweets(message) || agreed?.kind === "sweets" ? [await aboutSweets(user, genie)] : []),
           ...(retry ? ["- You were interrupted while answering this message. Go on from there: the calls you see are done, and the cart above has what they added, so don't repeat them."] : []),
           ...(agreed?.kind === "replace" && !added
             ? [`- The user has just agreed to empty the cart for ${agreed.quantity} × ${agreed.dish_id}. Add it now, then call preview_order.`]
             : []),
+          ...(last?.kind === "open" ? ["- You asked a question last time, so don't ask another one, in any words. Act on this answer: search, add the best match and call preview_order."] : []),
+          ...(last?.kind === "cancel" && genie.toCancel.length === 1 ? [`- The user has just agreed to cancel order ${genie.toCancel[0]}. Call cancel_order for it now.`] : []),
         ];
-        const usual = Object.keys(tools).filter((name) => name !== "offer_dishes" || !leavesChoice(message));
         // Beside the message, because with an instruction further up a small model went on in the language of its last reply.
         const asked = { ...said, parts: [...said.parts, { type: "text" as const, text: `(Reply in ${language}, whatever language was used before.)` }] };
         const messages = await convertToModelMessages([...forModel(history), asked, ...forModel(done)] as UIMessage[], { tools, ignoreIncompleteToolCalls: true });
@@ -117,7 +126,7 @@ export async function chat({ db, user, token, mcp, model, now }: Turn, input: un
             tools,
             toolCallConcurrency: 1, // in order: a preview must see the dish added just before it
             stopWhen: [isStepCount(MAX_STEPS - before), genie.isAsking],
-            prepareStep: ({ stepNumber }) => ({ activeTools: before + stepNumber === MAX_STEPS - 1 ? [] : usual }),
+            prepareStep: ({ stepNumber }) => ({ activeTools: before + stepNumber === MAX_STEPS - 1 ? [] : genie.offered }),
             timeout: { toolMs: TIMEOUT.toolMs, totalMs: Math.max(1, Math.round(TIMEOUT.totalMs - (performance.now() - started))) },
             experimental_transform: smoothStream({ delayInMs: 25 }), // word by word, though Gemini sends whole sentences
             maxRetries: 0, // the next model is asked instead
@@ -262,7 +271,7 @@ function report(error: unknown) {
 }
 
 /** Written by code, so that a small model needn't work these out from the chat (D54). */
-function stateOf(user: User, cart: Cart) {
+function stateOf(user: User, { cart, active }: { cart: Cart; active: ActiveOrder[] }) {
   const lines = cart.lines.map(
     ({ quantity, name, dish_id, line_total, blocked_reason }) =>
       `${quantity} × ${name} (${dish_id}), ₹${line_total}${blocked_reason ? `. Can't be ordered: ${blocked_reason}` : ""}`,
@@ -273,6 +282,7 @@ function stateOf(user: User, cart: Cart) {
     lines.length > 0
       ? `- Cart, from ${cart.restaurant!.name} (${cart.restaurant!.id}): ${lines.join("; ")}. Total ₹${cart.total}. Also excluded: ${cart.exclusions.join(", ") || "nothing"}. For a dish from anywhere else, call add_to_cart: the app asks the user.`
       : "- Cart: empty.",
+    ...(active.length > 0 ? active.map((order) => `- Order ${order.order_id}: ${describeOrder(order)}${arrivalOf(order)}.`) : ["- Orders on their way: none."]),
   ];
 }
 

@@ -22,6 +22,7 @@ const LABELS: Record<string, [doing: string, done: (output: Output) => string]> 
   view_cart: ["Checking the cart", (cart) => `Checked the cart: ${dishes(cart)}`],
   preview_order: ["Preparing a preview", (preview) => `Prepared a preview: ${dishes(preview)}`],
   offer_dishes: ["Choosing dishes to offer", () => "Offered a choice"],
+  ask_user: ["Asking you", () => "Asked you a question"],
   place_order: ["Placing the order", (order) => `Ordered: ${dishes(order)}`],
   track_order: ["Finding the order", (order) => `Found the order: ${statusOf(order)}`],
   cancel_order: ["Cancelling the order", (order) => `Order ${statusOf(order)}`],
@@ -46,6 +47,8 @@ const REFUSALS: Record<string, string> = {
   CART_CHANGED: "the cart had changed since the preview",
   ORDER_NOT_FOUND: "that order wasn't found",
   CANNOT_CANCEL: "it's too late to cancel",
+  ASK_FIRST: "you decide which one",
+  NOT_ASKED: "you didn't ask for that",
   RATE_LIMITED: "too many requests just now",
 };
 

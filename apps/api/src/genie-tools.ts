@@ -1,10 +1,10 @@
 // What Genie's model may do: our MCP tools, minus placing orders, plus offering a choice. The checks here are about consent. Safety
 // and prices are core's, behind /mcp.
 import type { createMCPClient } from "@ai-sdk/mcp";
-import { type Cart, type Language, type OfferDishes, offerDishesInput, restaurantOf } from "@twiggy/core";
+import { type AskUser, askUserInput, type Cart, type Language, type OfferDishes, offerDishesInput, ordersToCancel, restaurantOf } from "@twiggy/core";
 import type { Db } from "@twiggy/db";
 import { dynamicTool, type ToolSet } from "ai";
-import { askForConsent, askToReplace, type Clash, type Consent, consentButton, type Placed, type Previewed, type Question, rupees } from "./question.ts";
+import { type ActiveOrder, askForConsent, askToCancel, askToReplace, type Clash, type Consent, consentButton, type Placed, type Previewed, type Question, rupees } from "./question.ts";
 
 type Preview = Previewed & {
   total: number;
@@ -20,6 +20,7 @@ type Outputs = {
   add_to_cart: Cart;
   preview_order: Preview;
   place_order: Placed;
+  track_order: ActiveOrder & { other_active_orders?: { order_id: string }[] };
   search_restaurants: { restaurants: { name: string; dishes: FoundDish[] }[]; excluded_summary: { count: number } };
 };
 
@@ -33,7 +34,15 @@ type Settings = {
   searched: object[];
   /** The restaurant whose dishes may empty a cart from another one: one the user agreed to, `true` for any if they asked to change, or none. */
   mayReplaceFor: string | true | undefined;
+  /** What Genie's most recent message asked. */
+  last: Question | undefined;
+  /** On a retry, how many orders this turn had cancelled before it stopped. */
+  cancelled: number;
+  mayChoose: boolean;
 };
+
+/** Of several orders on their way, only the newest are listed and offered. */
+const MOST_ORDERS = 5;
 
 const failure = (code: string, message: string): Failure => ({ error: { code, message } });
 export const failed = (output: object): output is Failure => "error" in output;
@@ -44,7 +53,7 @@ const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
  * The tools, and what code still has to ask once the model is done. A result is reduced to its structured content, or to our error:
  * MCP repeats the same data as text, which would double what the model reads.
  */
-export async function genieTools({ client, db, language, now, message, mayReplaceFor, searched }: Settings) {
+export async function genieTools({ client, db, language, now, message, mayReplaceFor, searched, last, cancelled, mayChoose }: Settings) {
   const remote = await client.tools();
 
   const run = async <N extends string>(name: N, input: object): Promise<(N extends keyof Outputs ? Outputs[N] : object) | Failure> => {
@@ -55,7 +64,22 @@ export async function genieTools({ client, db, language, now, message, mayReplac
     return (structuredContent ?? JSON.parse(content[0]!.text)) as N extends keyof Outputs ? Outputs[N] : object;
   };
 
+  /** The user's orders that are neither delivered nor cancelled, newest first. */
+  async function activeOrders(): Promise<ActiveOrder[]> {
+    const latest = await run("track_order", {});
+    if (failed(latest)) return []; // no orders yet
+    const others = await Promise.all((latest.other_active_orders ?? []).slice(0, MOST_ORDERS).map(({ order_id }) => run("track_order", { order_id })));
+    return [latest, ...others].flatMap((order) => (failed(order) || ["DELIVERED", "CANCELLED"].includes(order.status) ? [] : [order])).slice(0, MOST_ORDERS);
+  }
+
   const start = (await run("view_cart", {})) as Cart;
+  // Looked up once, or after one of two is cancelled, the other would be "the only one".
+  const active = await activeOrders();
+  const toCancel = ordersToCancel(message, active.map(({ order_id, restaurant }) => ({ order_id, restaurant: restaurant.name })), {
+    answers: last?.kind === "cancel" ? last.options : undefined,
+    inCart: start.lines.length > 0,
+    previewed: last?.kind === "consent",
+  });
   let cart = start;
   /** What the user had, which only they can have emptied for another restaurant. */
   let kept = start;
@@ -110,6 +134,27 @@ export async function genieTools({ client, db, language, now, message, mayReplac
     return { offered: dishes };
   }
 
+  /** An order on its way is cancelled only if the user's message lets it, or else code asks (D87). Core decides whether it is too late. */
+  async function cancelOrder(input: { order_id: string }) {
+    const known = active.some(({ order_id }) => order_id === input.order_id);
+    if (known && toCancel.ids.length === 0 && cancelled === 0) {
+      asked = askToCancel(language, active, last?.kind === "consent");
+      return failure("ASK_FIRST", "The app is asking the user which order to cancel. Wait for the answer.");
+    }
+    if (known && (!toCancel.ids.includes(input.order_id) || cancelled >= toCancel.most)) {
+      return failure("NOT_ASKED", "The user didn't ask to cancel this order, so it stays.");
+    }
+    const output = await run("cancel_order", input);
+    if (!failed(output)) cancelled++;
+    return output;
+  }
+
+  function ask({ reason, question }: AskUser) {
+    if (reason === "nothing_to_order" && mayChoose) return failure("NOTHING_MISSING", "The user leaves the choice to you. Pick the best match, and say what you assumed.");
+    asked = { text: question, question: { kind: "open", options: [] } };
+    return { asked: question };
+  }
+
   /** The question that must follow every preview. */
   const consentTo = ({ confirmation_id, total, expires_in_s, needs_acknowledgement }: Preview, budget?: number) => ({
     text: askForConsent(language, total),
@@ -125,6 +170,8 @@ export async function genieTools({ client, db, language, now, message, mayReplac
     if (asked) return failure("WAITING_FOR_USER", "The user is being asked a question. Wait for the answer.");
     if (name === "add_to_cart") return addToCart(input as { dish_id: string });
     if (name === "offer_dishes") return offer(input as OfferDishes);
+    if (name === "ask_user") return ask(input as AskUser);
+    if (name === "cancel_order") return cancelOrder(input as { order_id: string });
     const output = await run(name, input);
     if (failed(output)) return output;
     if (name === "preview_order") preview = consentTo(output as Preview, (input as { budget?: number }).budget);
@@ -151,10 +198,19 @@ export async function genieTools({ client, db, language, now, message, mayReplac
     inputSchema: offerDishesInput,
     execute: (input) => call("offer_dishes", input as object),
   });
+  tools.ask_user = dynamicTool({
+    description: "Asks the user one short question, and ends your turn. Only for the three reasons listed. In every other case, act and say what you assumed",
+    inputSchema: askUserInput,
+    execute: (input) => call("ask_user", input as object),
+  });
 
   return {
     tools,
+    /** The model may call only these. Two questions in a row are one too many (D50). */
+    offered: Object.keys(tools).filter((name) => (name !== "offer_dishes" || !mayChoose) && (name !== "ask_user" || (last?.kind !== "open" && last?.kind !== "cancel"))),
     cart: start,
+    active,
+    toCancel: toCancel.ids,
     run,
     consentTo,
     isAsking: () => asked !== undefined,

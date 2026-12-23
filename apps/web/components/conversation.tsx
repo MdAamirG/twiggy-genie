@@ -59,7 +59,7 @@ const previewOf = (message: Message, { confirmation_id }: Question) =>
 
 /** The answers to a question as buttons. They switch off when the preview they would order has expired. */
 function Answers({ question, disabled, onAnswer }: { question: Question; disabled: boolean; onAnswer: (message: string) => void }) {
-  const { expires_at, options = [] } = question;
+  const { expires_at, options = [] } = question; // none: the answer is typed
   const [expired, setExpired] = useState(false);
   useEffect(() => {
     if (!expires_at) return;

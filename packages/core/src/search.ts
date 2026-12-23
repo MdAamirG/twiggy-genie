@@ -154,9 +154,18 @@ export async function searchRestaurants(ctx: Context, input: unknown): Promise<z
     const unknown = asked.words.filter((word) => !foodWords.has(word));
     if (unknown.length > 0) {
       return (
-        `No dish anywhere has ${unknown.map((word) => `"${word}"`).join(", ")} in its name. Don't just leave it out: ` +
-        `ask the user what they meant. Only these can be avoided, with exclude_allergens: ${Object.keys(ALLERGEN_WORDS).join(", ")}.`
+        `No dish anywhere has ${unknown.map((word) => `"${word}"`).join(", ")} in its name, and no restaurant has exactly that name. Don't just leave it out. ` +
+        "If it is a dish, nobody here sells it: search again for something similar, and offer only a dish that search returns. If it is a restaurant, say that there is none by that name. " +
+        `If it may be an allergy or a diet, ask the user what they meant: only these can be avoided, with exclude_allergens: ${Object.keys(ALLERGEN_WORDS).join(", ")}.`
       );
+    }
+    if (candidates.some((c) => filters.every((f) => !f.relax || f.keep(c)))) {
+      return "Dishes match, but none fits the diet given in this search. Say so, and suggest something else.";
+    }
+    const notDiet = "That has nothing to do with the user's diet or allergies.";
+    const kinds = cuisine ? [cuisine] : asked.cuisines;
+    if (kinds.length > 0 && !candidates.some(({ restaurant }) => kinds.some((kind) => kind === restaurant.cuisine))) {
+      return `No ${kinds.join(" or ")} restaurant in ${user.city} is taking orders now. ${notDiet} Say so, and suggest another cuisine.`;
     }
     const relaxable = filters.filter(
       (filter) =>
@@ -164,8 +173,8 @@ export async function searchRestaurants(ctx: Context, input: unknown): Promise<z
         candidates.some((c) => filters.every((f) => f === filter || f.keep(c)) && !blockedReason(c.dish, eater)),
     );
     return relaxable.length > 0
-      ? `Nothing matches everything. Dropping any one of these would find something: ${relaxable.map((f) => f.relax).join("; ")}.`
-      : `Nothing matches. Try a dish name or a cuisine: ${Object.keys(CUISINE_WORDS).join(", ")}.`;
+      ? `Nothing in ${user.city} matches everything. ${notDiet} Dropping any one of these would find something: ${relaxable.map((f) => f.relax).join("; ")}.`
+      : `No restaurant taking orders in ${user.city} has this now. ${notDiet} Try a dish name or a cuisine: ${Object.keys(CUISINE_WORDS).join(", ")}.`;
   }
 
   const otherCities = asked.cities.filter((city) => city !== user.city);

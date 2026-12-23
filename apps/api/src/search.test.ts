@@ -307,6 +307,42 @@ describe("results", () => {
     expect(found.hint).not.toContain("Dropping");
   });
 
+  describe("nothing found: the hint gives the real reason, because Genie repeats it to the user", () => {
+    const JAIN_IN_MUMBAI = { diet: "jain", allergens: [], city: "Mumbai" };
+    const hintFor = async (profile: object, args: object) => {
+      const found = await search(profile, args);
+      expect(found.restaurants).toEqual([]);
+      return found.hint;
+    };
+
+    test.each([{ query: "meetha" }, { cuisine: "Desserts" }])("no restaurant of that kind: %j", async (args) => {
+      const hint = await hintFor(JAIN_IN_MUMBAI, args);
+      expect(hint).toContain("No Desserts restaurant in Mumbai is taking orders");
+      expect(hint).toContain("nothing to do with the user's diet or allergies");
+    });
+
+    test("a dish that isn't sold in the city", async () => {
+      const hint = await hintFor(JAIN_IN_MUMBAI, { query: "gulab jamun" });
+      expect(hint).toContain("in Mumbai");
+      expect(hint).toContain("nothing to do with the user's diet or allergies");
+    });
+
+    test("a diet that came with the search, not from the profile, is named as the reason", async () => {
+      const hint = await hintFor({ ...NONVEG, city: "Mumbai" }, { query: "chicken biryani", veg_only: true });
+      expect(hint).toContain("diet");
+      expect(hint).not.toContain("nothing to do with");
+    });
+
+    test("an unsafe dish isn't blamed on anything else", async () => {
+      expect(await hintFor(JAIN_IN_MUMBAI, { query: "dosa" })).not.toContain("nothing to do with");
+    });
+
+    test("a dish nobody sells is said to be missing, and a restaurant that doesn't exist too", async () => {
+      expect(await hintFor(NONVEG, { query: "sushi" })).toMatch(/"sushi".*search again.*only a dish that search returns/);
+      expect(await hintFor(NONVEG, { query: "biryani from Spice House 7" })).toContain("no restaurant has exactly that name");
+    });
+  });
+
   test("a food word that rules everything out can be dropped, even if no one nearby serves it", async () => {
     const found = await search(NONVEG, { query: "chicken biryanis" }); // there is no biryani in Bengaluru
 

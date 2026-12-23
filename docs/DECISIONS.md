@@ -840,3 +840,16 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **The second question** for a large total (D49) is a consent question for the same preview, so the yes after it counts.
 - **Live status lines (D79) aren't Genie's messages.** One that appears between the preview and the yes changes nothing.
 - **Why a general rule:** cancelling the preview for each kind of question would have to be remembered for every new question.
+
+### D87 · Code decides what a "cancel" may cancel, and search gives the real reason (details of D50, D59) ✅ 23 Dec
+- **Context:** a cancelled order can't be brought back, and `cancel_order` needs no confirmation (D31). In Genie, a model that misreads a message,
+  or calls it for two orders, would cancel food the user wants.
+- **Decision:** code reads the message, and lets through only the order it asks for: the only active one, one named by its restaurant, all if
+  the user says so, or the one chosen after Genie's question. In every other case code asks, with a button for each order. This replaces
+  `ask_user` for the case in D59, because the model could word that question but not enforce the answer.
+- **"Cancel" right after a preview** may mean the preview, so code asks before it touches an earlier order.
+- **The active orders are looked up once a turn.** Looked up again after one is cancelled, the other would be "the only one".
+- **`ask_user` takes one of three reasons,** and a missing dish isn't among them. It isn't offered in the turn after a question.
+- **When nothing is found,** search's hint starts with the reason: no such restaurant or cuisine open in the city, no such dish, or a diet given in
+  the search. It says that the user's diet isn't the reason only when that is true. Genie repeats it and adds no reason of its own.
+- **Trade-off:** `/mcp` keeps `cancel_order` as it is, so other assistants still decide for themselves. An unusual wording costs one more question.
