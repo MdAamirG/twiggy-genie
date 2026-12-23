@@ -209,6 +209,33 @@ describe("G-ALG, G-DIET, G-FISH: unsafe dishes are never returned, only counted"
   });
 });
 
+describe("the fastest delivery", () => {
+  const veg = { diet: "veg", allergens: ["peanut"], city: "Bengaluru" };
+
+  test.each([
+    ["a dish", { query: "dosa" }, "dosa, whichever delivers fastest"],
+    ["a cuisine", { query: "dessert" }, "a dessert, whichever delivers fastest"],
+    ["anything", {}, "whichever delivers fastest"],
+  ])("compares every option and not only the best rated: %s", async (_name, plain, query) => {
+    const asked = await search(veg, { query });
+    const flagged = await search(veg, { ...plain, fastest_first: true });
+    const [first] = asked.restaurants;
+
+    expect(flagged.restaurants).toEqual(asked.restaurants);
+    expect(first!.dishes[0]!.eta_min).toBe(first!.eta_min);
+    const times = asked.restaurants.map((r) => r.eta_min);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    // Nothing that fits arrives even a minute sooner, in any size and at any restaurant.
+    expect((await search(veg, { ...plain, max_eta_min: first!.eta_min })).restaurants.length).toBeGreaterThan(0);
+    expect((await search(veg, { ...plain, max_eta_min: first!.eta_min - 1 })).restaurants).toEqual([]);
+  });
+
+  test("stays off unless asked for: the best rated come first", async () => {
+    const [best, ...others] = (await search(veg, { query: "dosa" })).restaurants;
+    expect(others.some((r) => r.eta_min < best!.eta_min)).toBe(true);
+  });
+});
+
 describe("restaurant names", () => {
   test('"Sweet House 6" finds that restaurant, which is not a dessert place', async () => {
     const found = await search({ ...NONVEG, city: "Chennai" }, { query: "order from Sweet House 6" });

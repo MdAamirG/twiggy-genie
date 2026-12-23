@@ -642,6 +642,14 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **The log gets only an error's message.** The AI SDK's errors hold the whole request, with what the user wrote.
 - **Trade-off:** in the audit log, Genie's calls look like any other MCP client's.
 
+### D65 · "Whichever delivers fastest" compares every option (extends D30, D40) ✅ 23 Dec
+- **Context:** search returns the 5 best-rated restaurants, so an assistant could only pick the fastest of those. For "dosa" the first
+  result took 38 minutes and the fastest 25. The words "whichever" and "fastest" were also read as dish names, so nothing was found.
+- **Decision:** an optional `fastest_first` in search, also set by "fastest", "quickest", "soonest", "earliest", "asap" and "as soon as
+  possible" in the query. It orders by delivery time across all matching dishes and sizes, then as before.
+- **Listed hours don't come first here,** because a restaurant outside them still takes orders (D8).
+- **"Quick" and "fast" alone** are still ignored, as in "a quick lunch".
+
 ### D66 · The session cookie is Secure only over HTTPS (changes D45) ✅ 23 Dec
 - **Context:** Safari drops a Secure cookie on `http://localhost`, so logging in locally did nothing there.
 - **Decision:** the visitor's protocol decides, from `X-Forwarded-Proto` behind a proxy. HttpOnly and SameSite=Lax are always set. The smoke

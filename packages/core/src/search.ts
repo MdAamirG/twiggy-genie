@@ -25,6 +25,10 @@ export const searchInput = z.object({
   max_eta_min: z.number().positive().optional().describe("Longest delivery time, in minutes"),
   spice_min: z.number().optional().describe("0 (none) to 5 (very hot). Spicy means 3 or more"),
   spice_max: z.number().optional().describe("0 (none) to 5 (very hot). Mild means 1 or less"),
+  fastest_first: z
+    .boolean()
+    .optional()
+    .describe("Compare all options by delivery time, not only the best rated. Set it when the user wants the fastest, and take the first"),
   exclude_allergens: z
     .array(z.string())
     .optional()
@@ -46,7 +50,7 @@ export const searchOutput = z.object({
           allergens: z.array(z.string()),
           rating: z.number(),
           eta_min: z.number(),
-          variant_count: z.number().describe("Matching sizes of this dish here. The cheapest is shown; get_menu has the rest"),
+          variant_count: z.number().describe("Matching sizes of this dish here. The cheapest is shown, or the fastest with fastest_first; get_menu has the rest"),
         }),
       ),
     }),
@@ -166,7 +170,7 @@ export async function searchRestaurants(ctx: Context, input: unknown): Promise<z
 
   const otherCities = asked.cities.filter((city) => city !== user.city);
   return searchOutput.parse({
-    restaurants: rank(safe, now).slice(0, Math.min(args.limit ?? 5, MAX_RESTAURANTS)),
+    restaurants: rank(safe, now, args.fastest_first || asked.fastest_first).slice(0, Math.min(args.limit ?? 5, MAX_RESTAURANTS)),
     excluded_summary: {
       count: [...excluded.values()].reduce((sum, count) => sum + count, 0),
       reasons: [...excluded].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count),
@@ -181,15 +185,16 @@ export async function searchRestaurants(ctx: Context, input: unknown): Promise<z
 
 const wordsIn = (name: string) => name.toLowerCase().split(/\W+/).map(singular);
 
-/** One entry per restaurant: those inside their listed hours first, then the best rated, then the fastest. */
-function rank(found: Candidate[], now: Date) {
+/** One entry per restaurant: those inside their listed hours first, then the best rated, then the fastest. Or simply the fastest. */
+function rank(found: Candidate[], now: Date, fastestFirst = false) {
   return [...Map.groupBy(found, (c) => c.restaurant.id).values()]
     .map((matches) => {
-      const shown = groupSizes(matches).slice(0, DISHES_EACH);
+      const shown = groupSizes(matches, fastestFirst).slice(0, DISHES_EACH);
       return { ...publicRestaurant(matches[0]!.restaurant), eta_min: Math.min(...shown.map((d) => d.eta_min)), dishes: shown };
     })
     .sort(
       (a, b) =>
+        (fastestFirst && a.eta_min - b.eta_min) ||
         Number(isWithinHours(b.open_hours, now)) - Number(isWithinHours(a.open_hours, now)) ||
         b.rating - a.rating ||
         a.eta_min - b.eta_min ||
@@ -197,13 +202,13 @@ function rank(found: Candidate[], now: Date) {
     );
 }
 
-/** "Dosa (Large)" and "Dosa (Combo)" become one entry, the cheapest. Best rated first. */
-function groupSizes(matches: Candidate[]) {
+/** "Dosa (Large)" and "Dosa (Combo)" become one entry, the cheapest. Best rated first. Or both by delivery time. */
+function groupSizes(matches: Candidate[], fastestFirst: boolean) {
   return [...Map.groupBy(matches, ({ dish }) => dish.name.replace(/ \(.*\)$/, "")).values()]
     .map((sizes) => {
-      const cheapest = sizes.reduce((a, b) => (b.dish.price < a.dish.price ? b : a));
-      const { dish, eta_min } = cheapest;
+      const ordered = sizes.toSorted((a, b) => (fastestFirst && a.eta_min - b.eta_min) || a.dish.price - b.dish.price);
+      const { dish, eta_min } = ordered[0]!;
       return { ...dish, allergens: allergensOf(dish), eta_min, variant_count: sizes.length };
     })
-    .sort((a, b) => b.rating - a.rating || a.price - b.price || a.id.localeCompare(b.id));
+    .sort((a, b) => (fastestFirst && a.eta_min - b.eta_min) || b.rating - a.rating || a.price - b.price || a.id.localeCompare(b.id));
 }

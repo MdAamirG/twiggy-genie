@@ -36,6 +36,10 @@ describe("attribute words", () => {
     ["mild curries", { spice_max: 1, words: ["curry"] }],
     ["not too spicy", { spice_max: 2 }],
     ["less spicy biryani", { spice_max: 2, words: ["biryani"] }],
+    ["dosa, whichever delivers fastest", { fastest_first: true, words: ["dosa"] }],
+    ["the quickest dessert", { fastest_first: true, cuisines: ["Desserts"] }],
+    ["biryani as soon as possible", { fastest_first: true, words: ["biryani"] }],
+    ["something quick", {}], // a light wish, not a ranking
     ["sweets", { cuisines: ["Desserts"] }],
     ["South Indian or street food", { cuisines: ["South Indian", "Street Food"] }],
     ["seafood", { cuisines: ["Seafood"] }],

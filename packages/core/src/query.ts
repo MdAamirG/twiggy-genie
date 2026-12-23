@@ -34,6 +34,7 @@ export type ParsedQuery = {
   spice_max?: number;
   max_price?: number;
   max_eta_min?: number;
+  fastest_first?: boolean;
 };
 
 /** The dishes that "no chicken" and "no mutton" rule out, by name: the dataset doesn't say which meat a dish has. */
@@ -64,7 +65,7 @@ const STOPWORDS = new Set(
     "a an the i im ive am are is it its me my we us our you your they them this that these those there " +
     "of for from to in on at by with within under below around near nearby here up " +
     "want wants need needs like love get give show find make order ordering bring send have has had can could would " +
-    "please pls some something anything any whatever what which who recommend suggest " +
+    "please pls some something anything any whatever whichever what which who recommend suggest " +
     "food foods dish dishes meal meals lunch dinner breakfast snack snacks supper eat eating craving hungry " +
     "restaurant restaurants place places office home people person guests " +
     "nice good great best tasty yummy delicious light quick fast very really too so quite bit little just " +
@@ -97,6 +98,7 @@ export function parseQuery(query: string): ParsedQuery {
     (n) => (parsed.max_price = number(n)),
   );
   take(/\b(\d[\d,]*) ?(?:rupees|rs|inr)\b/g, (n) => (parsed.max_price = number(n)));
+  take(/\b(fastest|quickest|soonest|earliest|asap|as (?:soon|fast|quickly) as possible)\b/g, () => (parsed.fastest_first = true));
   take(/\b(i am|im) (?:a )?non ?veg(?:etarian)?\b/g, () => {}); // what the person eats, not what the dish must be
   text = text.replace(/\bnon ?veg(?:etarian)?\b/g, "nonveg");
   take(/\b(?:not|less|no|non|nothing)(?: (?:too|very|so|that))? (?:spicy|hot)\b/g, () => (parsed.spice_max = 2));
