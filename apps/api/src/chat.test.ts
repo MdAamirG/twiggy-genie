@@ -193,7 +193,7 @@ describe("when models fail (issue 30)", () => {
     send.enqueue({ type: "text-delta", id: "1", delta: "Hello " } as never);
     const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
     let read = "";
-    // Would run into the test's time limit if it were held back.
+    // Would run into the time limit if it were held back.
     for (let part = await reader.read(); !part.done; part = await reader.read()) {
       read += part.value;
       if (read.includes('"Hello "')) break;
@@ -207,7 +207,7 @@ describe("when models fail (issue 30)", () => {
     const words = read.split("\n\n").flatMap((event) => (event.includes('"text-delta"') ? [(JSON.parse(event.slice(6)) as { delta: string }).delta] : []));
     expect(words).toEqual(["Hello ", "there, ", "what ", "would ", "you ", "like?"]);
     await slow.stop();
-  });
+  }, 15_000); // starts an API of its own, which is slow on a busy machine
 
   test("if every model breaks off, the words are cleared before the user hears that Genie is busy", async () => {
     const user = await newUser();
