@@ -28,6 +28,12 @@ export const addToCartInput = z.object({
     .describe("Empty the cart first if it holds another restaurant's dishes. Only after the user agrees"),
 });
 
+export const swapDishInput = z.object({
+  old_dish_id: idText().describe("The dish in the cart that goes"),
+  new_dish_id: idText().describe("The dish that takes its place"),
+});
+export type SwapDish = z.output<typeof swapDishInput>;
+
 export const viewCartInput = z.object({});
 
 export const cartOutput = z.object({
@@ -123,6 +129,32 @@ export async function addToCart(ctx: Context, input: unknown): Promise<Cart> {
     return view;
   });
 
+  if (result instanceof AppError) throw result;
+  return result;
+}
+
+/** Core takes the removal of a dish that isn't there as done. Genie must hear of it, or it believes that the old dish is gone (D94). */
+export function notInCart(dish_id: string, lines: { dish_id: string; name: string }[]) {
+  const held = lines.map((line) => `${line.name} (${line.dish_id})`).join(", ");
+  return new AppError("NOT_IN_CART", `${dish_id} isn't in the cart, so nothing was changed. ${held ? `The cart holds ${held}.` : "The cart is empty."}`);
+}
+
+/** Puts one dish in another's place, in the same quantity: both or neither. For Genie only, so it isn't on /mcp (D96). */
+export async function swapDish(ctx: Context, { old_dish_id, new_dish_id, exclude_allergens }: SwapDish & { exclude_allergens: string[] }): Promise<Cart> {
+  if (old_dish_id === new_dish_id) throw new AppError("VALIDATION_ERROR", "Both ids are the same dish. Pass the new dish's id as new_dish_id.");
+  const result = await ctx.db.transaction(async (db) => {
+    await db.select().from(carts).where(eq(carts.user_id, ctx.user.id)).for("update"); // so that the quantity can't change in between
+    const lines = await linesOf(db, ctx.user);
+    const quantity = quantityOf(lines, old_dish_id);
+    if (quantity === 0) return notInCart(old_dish_id, lines.map(({ dish }) => ({ dish_id: dish.id, name: dish.name })));
+    try {
+      await addToCart({ ...ctx, db }, { dish_id: new_dish_id, quantity, exclude_allergens });
+    } catch (error) {
+      if (error instanceof AppError) return error; // not thrown here, which would undo its line in the audit log
+      throw error;
+    }
+    return addToCart({ ...ctx, db }, { dish_id: old_dish_id, mode: "set", quantity: 0 });
+  });
   if (result instanceof AppError) throw result;
   return result;
 }

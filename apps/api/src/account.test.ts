@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEMO_USERS, ensureDemoUsers } from "@twiggy/core";
+import { cleanUp, DEMO_USERS, ensureDemoUsers } from "@twiggy/core";
 import { authTokens, eq, users } from "@twiggy/db";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import * as web from "../../web/lib/options.ts";
@@ -505,21 +505,35 @@ describe("demo users", () => {
     expect(new Set(profiles.map((p) => p.city)).size).toBe(3);
   });
 
+  test("nobody can change their profiles, not even to what they are, until issue 48", async () => {
+    await ensureDemoUsers(api.db, NOON);
+    const before = await demoRows();
+    for (const { email, password } of DEMO_USERS) {
+      const cookie = cookieOf(await logIn(email, password));
+      for (const body of [{ allergens: ["egg"] }, {}, { diet: "nonsense" }]) {
+        const error = await errorOf(api.send("PUT", "/api/profile", { cookie, body }));
+        expect(error).toMatchObject({ status: 403, code: "DEMO_ACCOUNT", message: expect.stringMatching(/shared demo account.*Sign up/) as string });
+      }
+    }
+    expect(await demoRows()).toEqual(before);
+  });
+
   test("the login page offers the same ones", () => {
     const logins = (list: { email: string; password: string }[]) => list.map(({ email, password }) => ({ email, password }));
     expect(logins(web.DEMO_USERS)).toEqual(logins(DEMO_USERS));
   });
 
-  test("a restart restores their profiles, but keeps their id, password and tokens", async () => {
+  test("the daily cleanup and a restart restore their profiles, but keep their id, password and tokens", async () => {
     await ensureDemoUsers(api.db, NOON);
     const before = await demoRows();
     const { email, password } = DEMO_USERS[0]!;
     const cookie = cookieOf(await logIn(email, password));
-    await api.send("PUT", "/api/profile", { cookie, body: { allergens: [], diet: "nonveg", address: null } });
-    await ensureDemoUsers(api.db, NOON);
-
     const byEmail = (rows: typeof before) => rows.sort((a, b) => a.email!.localeCompare(b.email!));
-    expect(byEmail(await demoRows())).toEqual(byEmail(before));
+    for (const restore of [cleanUp, ensureDemoUsers]) {
+      await api.db.update(users).set({ allergens: ["egg"], diet: "nonveg", address_text: null }).where(eq(users.email, email));
+      await restore(api.db, NOON);
+      expect(byEmail(await demoRows())).toEqual(byEmail(before));
+    }
     expect((await api.send("GET", "/api/profile", { cookie })).status).toBe(200);
   });
 });

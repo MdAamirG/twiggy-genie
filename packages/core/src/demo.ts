@@ -30,7 +30,7 @@ export const DEMO_USERS = [
   },
 ];
 
-/** Creates the demo users, or puts their profiles back as the README describes them, since anyone can change them. */
+/** Creates the demo users, or puts their profiles back as the README describes them. */
 export async function ensureDemoUsers(db: Db, now: Date) {
   for (const { email, password, profile } of DEMO_USERS) {
     const columns = profileColumns(profile);

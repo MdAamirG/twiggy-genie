@@ -114,7 +114,7 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-genie-web-beta.vercel.a
 | jain@example.com | `twiggy-jain-demo` | Jain, ₹600 budget, Mumbai |
 | nonveg@example.com | `twiggy-nonveg-demo` | Non-veg, ₹1,000 budget, Delhi |
 
-These accounts are public and shared, so don't put anything personal in them. Their profiles are restored on every restart.
+These accounts are public and shared, so don't put anything personal in them. Their profiles can't be changed for now.
 
 ## Feature status
 

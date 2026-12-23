@@ -1,5 +1,6 @@
 import { type Db, eq, users } from "@twiggy/db";
 import { z } from "zod";
+import { DEMO_USERS } from "./demo.ts";
 import { DIET_WORDS, toDiet, toExclusions } from "./dietary.ts";
 import { distanceKm } from "./eta.ts";
 import { AppError, parse, typedText, unknownValue } from "./errors.ts";
@@ -84,6 +85,10 @@ function pinFor(
 
 /** Changes only the fields given; null clears the address, the pin or the budget (D45). */
 export async function updateProfile(db: Db, user: User, input: unknown) {
+  // One visitor's allergy would hide dishes from all the others (D96). Until the profile page of issue 48.
+  if (DEMO_USERS.some(({ email }) => email === user.email)) {
+    throw new AppError("DEMO_ACCOUNT", "This is a shared demo account, so its profile can't be changed. Sign up for an account of your own to have one that you can.");
+  }
   const columns = profileColumns(parse(profileInput, input), user.city);
   if (Object.values(columns).every((value) => value === undefined)) return profileOf(user);
   const [saved] = await db.update(users).set(columns).where(eq(users.id, user.id)).returning();

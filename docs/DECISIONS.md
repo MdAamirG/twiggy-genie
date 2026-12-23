@@ -953,10 +953,9 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
   restores the exclusions if the cart was emptied in between. The same now holds for a cart that is put back (G-CART): it used to
   lose allergies that were added outside the chat.
 - **A cart left from before** is mentioned at the start of a new chat. Replacing it is still asked by code (G-CART).
-- **The note spells out both calls of a swap, with ids and quantities,** and in Genie, removing a dish that isn't in the cart is refused (`NOT_IN_CART`).
-  On the live site the model had set the new dish to 0, was told that it worked, and left both in the cart. For other MCP clients it stays
-  harmless, as before. Code doesn't remove the old dish by itself: "it's too spicy, add a raita" would lose the main dish.
-- **Rejected:** a `swap_dish` tool of Genie's own, or changing quantities without the model. Both need more code for what one fact in the prompt does.
+- **In Genie, removing a dish that isn't in the cart is refused** (`NOT_IN_CART`). For other MCP clients it stays harmless, as before.
+- **Rejected at first, then built (D96):** a `swap_dish` tool of Genie's own.
+- **Rejected:** changing quantities without the model, which needs more code for what one fact in the prompt does.
 - **Trade-off:** the phrases for "less spicy" are a fixed list. Others still work, but through a search by the model.
 
 ### D95 · The card that saves an allergy (details of D54) ✅ 23 Dec
@@ -968,5 +967,21 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **The card asks "Leave out egg in every order?"** and doesn't speak of the user's allergy, because Genie also treats "without egg" as one, to be safe.
 - **"Not now" is remembered by the browser** for as long as it keeps the chat. No table for it.
 - **Eval users don't get it.** On the demo accounts the card shows, but its button is off: "Demo account: saving is turned off". Visitors share these
-  accounts, so one visitor's allergy would hide dishes from all others until the next restart.
+  accounts, so one visitor's allergy would hide dishes from all others. The API refuses it too (D97).
 - **The card's buttons are quieter than "Yes, place it",** because both can be on the screen at once.
+
+### D96 · `swap_dish`: code does the whole swap (changes D94) ✅ 23 Dec
+- **Context:** with `add_to_cart`, a swap is two calls. On the live site the model set the new dish to 0 instead of the old one, then added the new
+  one, and both were in the cart.
+- **Decision:** a tool of Genie's own takes the two ids. Core adds the new dish in the old one's quantity and removes the old one, in one
+  database transaction: both or neither. The checks are those of `add_to_cart`, and a refusal is in the audit log.
+- **It isn't on `/mcp`,** whose eight tools are fixed. So this is the one change to the cart for which Genie's model reaches core directly.
+- **A dish from another restaurant isn't a swap** but another cart, so code asks as always (G-CART).
+- **Rejected:** two calls to `/mcp` made by code, which could stop halfway. Removing the old dish whenever the user finds it too spicy: "it's too
+  spicy, add a raita" would lose the main dish.
+- **Trade-off:** the model must choose the tool. If it calls `add_to_cart` alone, both dishes stay, and the preview shows both.
+
+### D97 · Demo profiles can't be changed for now (limits D45, until issue 48) ✅ 23 Dec
+- **Context:** the card's button was off for demo accounts, but `PUT /api/profile` still worked with a demo login.
+- **Decision:** core refuses it with `DEMO_ACCOUNT` (HTTP 403), whatever the change. The daily cleanup restores the profiles too, not only a restart.
+- **Issue 48 lifts the refusal** when it builds the profile page, which D84 plans to be editable for demo users as well.

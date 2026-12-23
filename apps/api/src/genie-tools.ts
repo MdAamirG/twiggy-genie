@@ -1,8 +1,7 @@
 // What Genie's model may do: our MCP tools, minus placing orders, plus offering a choice. The checks here are about consent. Safety
 // and prices are core's, behind /mcp.
 import type { createMCPClient } from "@ai-sdk/mcp";
-import { type Allergen, type AskUser, askUserInput, budgetFor, type Cart, chatAllergies, forgetExclusions, keepExclusions, type Language, type OfferDishes, offerDishesInput, ordersToCancel, restaurantOf, rulesOutPaneer, saidUncheckable, toAllergens, type User } from "@twiggy/core";
-import type { Db } from "@twiggy/db";
+import { type Allergen, AppError, type AskUser, askUserInput, budgetFor, type Cart, chatAllergies, type Context, forgetExclusions, keepExclusions, type Language, type OfferDishes, notInCart, offerDishesInput, ordersToCancel, restaurantOf, rulesOutPaneer, saidUncheckable, type SwapDish, swapDish, swapDishInput, toAllergens, type User } from "@twiggy/core";
 import { dynamicTool, type ToolSet } from "ai";
 import { type ActiveOrder, askForConsent, askToCancel, askToReplace, cantCheck, type Clash, type Consent, consentButton, type Placed, type Previewed, type Question, rupees } from "./question.ts";
 
@@ -25,9 +24,12 @@ type Outputs = {
   search_restaurants: { restaurants: { name: string; dishes: FoundDish[] }[]; excluded_summary: { count: number } };
 };
 
+/** Those of the server, for the one change that Genie makes in core itself (D96). */
+export type ChatSettings = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds" | "simSpeed">;
+
 type Settings = {
   client: Awaited<ReturnType<typeof createMCPClient>>;
-  db: Db;
+  settings: ChatSettings;
   user: User;
   language: Language;
   now: () => Date;
@@ -67,7 +69,8 @@ export const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
  * The tools, and what code still has to ask once the model is done. A result is reduced to its structured content, or to our error:
  * MCP repeats the same data as text, which would double what the model reads.
  */
-export async function genieTools({ client, db, user, language, now, message, allergies: { messages, passed }, written, passedBudget, newChat, mayReplaceFor, searched, last, unseen, cancelled, mayChoose }: Settings) {
+export async function genieTools({ client, settings, user, language, now, message, allergies: { messages, passed }, written, passedBudget, newChat, mayReplaceFor, searched, last, unseen, cancelled, mayChoose }: Settings) {
+  const { db } = settings;
   const remote = await client.tools();
 
   /** Those in the profile are core's already. */
@@ -141,11 +144,7 @@ export async function genieTools({ client, db, user, language, now, message, all
   /** The model's replace_cart is ignored: it is true only when the user asked or agreed. */
   async function addToCart(input: { dish_id: string; quantity?: number; mode?: string }) {
     const removes = input.mode === "set" && input.quantity === 0;
-    if (removes && !cart.lines.some(({ dish_id }) => dish_id === input.dish_id)) {
-      // Core takes this as done. In a swap, the model then believes that the old dish is gone (issue 33).
-      const held = cart.lines.map(({ dish_id, name }) => `${name} (${dish_id})`).join(", ");
-      return failure("NOT_IN_CART", `Nothing was removed: ${input.dish_id} isn't in the cart. ${held ? `The cart holds ${held}. To remove one, set that id to quantity 0.` : "The cart is empty."}`);
-    }
+    if (removes && !cart.lines.some(({ dish_id }) => dish_id === input.dish_id)) return notInCart(input.dish_id, cart.lines).toJSON();
     const to = removes ? undefined : await restaurantOf(db, input.dish_id);
     const replace_cart = to !== undefined && (allowed === true || allowed === to);
     if (to && cart.lines.length === 0 && kept.restaurant && (kept.restaurant.id === to || !replace_cart)) {
@@ -163,10 +162,28 @@ export async function genieTools({ client, db, user, language, now, message, all
       kept = output;
       allowed = undefined; // for one change, not for every one that follows
     }
+    return changed(output);
+  }
+
+  function changed(output: Cart) {
     cart = output;
     preview = undefined; // of a cart that is no longer the same
     unseen = output.lines.length > 0;
     return output;
+  }
+
+  /** In one step, so that the model can't put the new dish in and leave the old one there (D96). */
+  async function swap({ old_dish_id, new_dish_id }: SwapDish) {
+    const old = cart.lines.find(({ dish_id }) => dish_id === old_dish_id);
+    const to = await restaurantOf(db, new_dish_id);
+    // Then it isn't a swap but another cart, and that is the user's to decide (G-CART).
+    if (old && to && to !== cart.restaurant!.id) return addToCart({ dish_id: new_dish_id, quantity: old.quantity });
+    try {
+      return changed(await swapDish({ ...settings, user, now: now(), source: "genie" }, { old_dish_id, new_dish_id, exclude_allergens: allergies.known }));
+    } catch (error) {
+      if (error instanceof AppError) return error.toJSON();
+      throw error;
+    }
   }
 
   function offer({ question, dish_ids }: OfferDishes) {
@@ -231,6 +248,7 @@ export async function genieTools({ client, db, user, language, now, message, all
     if (asked) return failure("WAITING_FOR_USER", "The user is being asked a question. Wait for the answer.");
     if (USE_ALLERGIES.has(name)) await learn((input as { exclude_allergens?: string[] }).exclude_allergens ?? []);
     if (name === "add_to_cart") return addToCart(input as { dish_id: string });
+    if (name === "swap_dish") return swap(input as SwapDish);
     if (name === "offer_dishes") return offer(input as OfferDishes);
     if (name === "ask_user") return ask(input as AskUser);
     if (name === "cancel_order") return cancelOrder(input as { order_id: string });
@@ -258,6 +276,11 @@ export async function genieTools({ client, db, user, language, now, message, all
         dynamicTool({ description, inputSchema, execute: (input) => call(name, input as object) }),
       ]),
   );
+  tools.swap_dish = dynamicTool({
+    description: "Puts one dish in place of another that is in the cart, in the same quantity, in one step. For \"something less spicy\" or \"a masala dosa instead\"",
+    inputSchema: swapDishInput,
+    execute: (input) => call("swap_dish", input as object),
+  });
   tools.offer_dishes = dynamicTool({
     description: "Lets the user pick one of 2 or 3 dishes with a tap, and ends your turn. For a craving, a mood or a category instead of a dish",
     inputSchema: offerDishesInput,

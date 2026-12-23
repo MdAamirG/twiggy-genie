@@ -55,7 +55,7 @@ const chatIdOf = (messages: Message[]) => messages.findLast((message) => message
 
 /** How often Genie has touched the cart so far. */
 const cartChanges = (messages: Message[]) =>
-  messages.flatMap((message) => message.parts).filter((part) => isToolUIPart(part) && part.state === "output-available" && ["add_to_cart", "place_order"].includes(getToolName(part))).length;
+  messages.flatMap((message) => message.parts).filter((part) => isToolUIPart(part) && part.state === "output-available" && ["add_to_cart", "swap_dish", "place_order"].includes(getToolName(part))).length;
 
 /** The preview a question is about, if Genie showed it in the same message. */
 const previewOf = (message: Message, { confirmation_id }: Question) =>

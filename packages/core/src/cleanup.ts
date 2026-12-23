@@ -1,4 +1,5 @@
 import { and, type Db, eq, like, lt, or, users } from "@twiggy/db";
+import { ensureDemoUsers } from "./demo.ts";
 import type { User } from "./tokens.ts";
 
 const HOUR = 60 * 60 * 1000;
@@ -27,4 +28,10 @@ export async function deleteIdleUsers(db: Db, now: Date) {
     )
     .returning({ id: users.id });
   return deleted.length;
+}
+
+/** What the server does every day. Returns how many users it deleted. */
+export async function cleanUp(db: Db, now: Date) {
+  await ensureDemoUsers(db, now);
+  return deleteIdleUsers(db, now);
 }

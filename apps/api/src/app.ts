@@ -28,7 +28,7 @@ import { DOCS_PAGE, openApi } from "./openapi.ts";
 import { REST_ROUTES } from "./rest.ts";
 import { type Tool, TOOLS } from "./tools.ts";
 
-const STATUS: Record<ErrorCode, 400 | 401 | 404 | 409 | 429 | 500> = {
+const STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 409 | 429 | 500> = {
   VALIDATION_ERROR: 400,
   UNAUTHORIZED: 401,
   RESTAURANT_NOT_FOUND: 404,
@@ -54,6 +54,8 @@ const STATUS: Record<ErrorCode, 400 | 401 | 404 | 409 | 429 | 500> = {
   INVALID_CREDENTIALS: 401,
   TOKEN_NOT_FOUND: 404,
   CHAT_NOT_FOUND: 404,
+  NOT_IN_CART: 404,
+  DEMO_ACCOUNT: 403,
   RATE_LIMITED: 429,
   INTERNAL_ERROR: 500,
 };
@@ -227,7 +229,7 @@ export function createApp({ now, model, genieDailyLimit, ...settings }: Options)
     // Genie shops through our own /mcp with the user's own token, like any other assistant (D3).
     const token = bearerToken(c) ?? getCookie(c, SESSION_COOKIE)!;
     const mcp: typeof fetch = async (url, init) => app.request(url, init);
-    return chat({ db, user, token, mcp, model: model(), now, turns }, await jsonBody(c));
+    return chat({ settings, user, token, mcp, model: model(), now, turns }, await jsonBody(c));
   });
   app.get("/api/chat/:chat_id", async (c) => c.json(await readChat(db, await shopper(c), now(), c.req.param(), turns)));
 

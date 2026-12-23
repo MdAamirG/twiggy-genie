@@ -28,7 +28,9 @@ export type ErrorCode =
   | "INVALID_CREDENTIALS"
   | "TOKEN_NOT_FOUND"
   | "CHAT_NOT_FOUND"
-  | "CHAT_BUSY";
+  | "CHAT_BUSY"
+  | "NOT_IN_CART"
+  | "DEMO_ACCOUNT";
 
 /** A failure the caller should see. `message` is written for a model or a user to read. */
 export class AppError extends Error {

@@ -1,7 +1,7 @@
 import { google } from "@ai-sdk/google";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { serve } from "@hono/node-server";
-import { deleteIdleUsers, ensureDemoUsers, recordInjections } from "@twiggy/core";
+import { cleanUp, ensureDemoUsers, recordInjections } from "@twiggy/core";
 import { openConfiguredDb, seed } from "@twiggy/db";
 import { createApp } from "./app.ts";
 import { spaced, withFallback } from "./models.ts";
@@ -40,13 +40,13 @@ await ensureDemoUsers(db, new Date());
 console.log(`Database ready in ${Math.round(performance.now() - started)} ms, dataset ${loaded ? "loaded" : "unchanged"}`);
 
 /** The API works without it, so a failure is only logged. */
-const cleanUp = () =>
-  deleteIdleUsers(db, new Date()).then(
+const everyDay = () =>
+  cleanUp(db, new Date()).then(
     (count) => console.log(`Deleted ${count} idle test users`),
     (error: unknown) => console.error("Cleanup failed:", error),
   );
-void cleanUp();
-setInterval(() => void cleanUp(), 24 * 60 * 60 * 1000);
+void everyDay();
+setInterval(() => void everyDay(), 24 * 60 * 60 * 1000);
 
 const app = createApp({
   db,

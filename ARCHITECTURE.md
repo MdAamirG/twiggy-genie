@@ -42,9 +42,9 @@ flowchart LR
   CORE --> DB
 ```
 
-**One source of truth.** REST, MCP and Genie all end in `packages/core`. Genie does not call core directly: it is an
-MCP client of our own `/mcp`, using the signed-in user's token, so it has exactly the powers any external assistant
-has and no more.
+**One source of truth.** REST, MCP and Genie all end in `packages/core`. Genie is an MCP client of our own `/mcp`,
+using the signed-in user's token, so its model has the powers of any external assistant and no more. The one tool of its own that
+changes the cart is `swap_dish`, which core does with the checks of `add_to_cart` (D96).
 
 ## 2. Packages
 
@@ -142,11 +142,11 @@ says which preview the order button belongs to, and `retry` goes on with a turn 
 
 | Area | Codes |
 |---|---|
-| `/api/auth/*`, `/api/profile`, `/api/tokens` | `EMAIL_TAKEN`, `INVALID_CREDENTIALS` (HTTP 401), `UNKNOWN_ALLERGEN`, `TOKEN_NOT_FOUND` |
+| `/api/auth/*`, `/api/profile`, `/api/tokens` | `EMAIL_TAKEN`, `DEMO_ACCOUNT` (HTTP 403), `INVALID_CREDENTIALS` (HTTP 401), `UNKNOWN_ALLERGEN`, `TOKEN_NOT_FOUND` |
 | Any call | `VALIDATION_ERROR` (malformed arguments), `UNAUTHORIZED` (HTTP 401), `RATE_LIMITED`, `INTERNAL_ERROR` |
 | Lookup | `RESTAURANT_NOT_FOUND`, `DISH_NOT_FOUND`, `ORDER_NOT_FOUND` |
 | Safety | `ALLERGEN_BLOCKED`, `DIET_BLOCKED`, `UNKNOWN_ALLERGEN` |
-| Cart | `RESTAURANT_CLOSED`, `DIFFERENT_RESTAURANT`, `INVALID_QUANTITY`, `CART_EMPTY`, `CART_BLOCKED` |
+| Cart | `RESTAURANT_CLOSED`, `DIFFERENT_RESTAURANT`, `INVALID_QUANTITY`, `CART_EMPTY`, `CART_BLOCKED`, `NOT_IN_CART` (Genie only) |
 | Preview | `ADDRESS_REQUIRED` |
 | Place | `CONFIRMATION_INVALID`, `CONFIRMATION_EXPIRED`, `CONFIRMATION_USED`, `CART_CHANGED`, `ACKNOWLEDGEMENT_REQUIRED` |
 | Cancel | `CANNOT_CANCEL` |
@@ -183,7 +183,7 @@ sequenceDiagram
 3. **Act** on a named dish: pick the best match for the stated constraints, state any assumption in the preview
    ("2 × Chicken Biryani, for two") so the user can correct it.
    Once the cart has changed and the model has replied, code makes the preview and asks for consent, which saves a request (D92).
-   "Make it two" and "something less spicy" are about the dish in focus, which code works out (D94).
+   "Make it two" and "something less spicy" are about the dish in focus, which code works out (D94). A swap is one call, `swap_dish` (D96).
 4. **Never empty the cart** for another restaurant unless the user asked for it or said yes to code's question (G-CART).
 5. **Never order without consent.** The model never gets `place_order`. Code calls it, through `/mcp`, only when a preview is
    pending and the user's latest message is an explicit yes to it (D49, D53). The server's confirmation id is the second, independent lock.

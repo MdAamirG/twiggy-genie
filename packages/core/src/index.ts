@@ -1,7 +1,7 @@
 export { logIn, logInInput, logOut, signUp, signUpInput } from "./account.ts";
-export { addToCart, addToCartInput, type Cart, cartOutput, forgetExclusions, keepExclusions, restaurantOf, viewCart, viewCartInput } from "./cart.ts";
+export { addToCart, addToCartInput, type Cart, cartOutput, forgetExclusions, keepExclusions, notInCart, restaurantOf, type SwapDish, swapDish, swapDishInput, viewCart, viewCartInput } from "./cart.ts";
 export { type ChatMessage, chatInput, type AskUser, askUserInput, type OfferDishes, offerDishesInput, openChat, readChat, readChatInput, readChatOutput, saveMessage, type Turns } from "./chat.ts";
-export { deleteIdleUsers } from "./cleanup.ts";
+export { cleanUp, deleteIdleUsers } from "./cleanup.ts";
 export type { Context } from "./context.ts";
 export { type Allergen, ALLERGEN_WORDS, toAllergens } from "./dietary.ts";
 export { DEMO_USERS, ensureDemoUsers } from "./demo.ts";
