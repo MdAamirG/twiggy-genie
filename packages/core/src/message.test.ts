@@ -80,6 +80,11 @@ test("leaving the choice to Genie", () => {
 test("something sweet, in English or Hinglish", () => {
   for (const message of ["I want something sweet", "what about sweet then?", "a dessert under 150", "Kuch meetha mangwa do", "mithai chahiye"]) expect(wantsSweets(message)).toBe(true);
   for (const message of ["a dosa", "something spicy", ""]) expect(wantsSweets(message)).toBe(false);
+  // A restaurant's name isn't a craving: buttons send "<dish> from <restaurant>".
+  for (const message of ["Gulab Jamun from Sweet Co 111", "one chole bhature from Sweet Kitchen 81"]) expect(wantsSweets(message)).toBe(false);
+  for (const message of ["something sweet under 200", "a dosa from Sweet Corner 85 and something sweet", "a dosa from any place and something sweet under 200"]) {
+    expect(wantsSweets(message)).toBe(true);
+  }
   // Search refuses an allergy it can't check, but Genie must still be able to answer.
   for (const message of ["I have a kiwi allergy", "mujhe peanut se allergy hai"]) expect(wantsSweets(message)).toBe(false);
 });

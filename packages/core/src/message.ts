@@ -74,8 +74,12 @@ function read(message: string) {
   }
 }
 
+/** "from Sweet Co 111", which says nothing about sweets. Every name is two words and a number. */
+const FROM_RESTAURANT = /\bfrom \w+ \w+ \d+\b/gi;
+
 /** Whether the user wants something sweet. Only some restaurants sell sweets, and they sell nothing else. */
-export const wantsSweets = (message: string) => read(message)?.cuisines.includes("Desserts") ?? false;
+export const wantsSweets = (message: string) =>
+  read(message.replace(FROM_RESTAURANT, " "))?.cuisines.includes("Desserts") ?? false;
 
 type ActiveOrder = { order_id: string; restaurant: string };
 /** The question Genie asked last, if it was which order to cancel: each button's message, and the order it stands for. */
