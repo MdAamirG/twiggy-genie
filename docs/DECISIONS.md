@@ -864,7 +864,9 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **A dropped connection:** the page asks for the chat every 2 seconds until the reply is finished, with or without a reload.
 - **The model reads the last 20 messages,** starting with one of the user's. Results from before the latest reply keep only names, ids, prices,
   statuses and whether a dish was blocked. The page and the database keep everything.
-- **Allergies are collected from the whole chat** and listed for the model, or one said 20 messages ago would be forgotten. Enforcing them is issue 27.
+- **Allergies are collected from the whole chat** and listed for the model, or one said 20 messages ago would be forgotten. They come from messages
+  that speak of an allergy, and from what the model left out in tool calls that worked. "No egg fried rice then?" alone adds none. One that we can't
+  check, such as kiwi, isn't collected. Enforcing them is issue 27.
 - **"New chat" keeps the cart,** and so the allergies set on that cart, which end with it (D51).
 - **Trade-offs:** the chat doesn't follow the user to another device. With two servers, for example during a deploy, the lock doesn't hold across
   them; an order still can't be placed twice, because its confirmation works once. A turn cut off by a restart is lost, and the page says so.
