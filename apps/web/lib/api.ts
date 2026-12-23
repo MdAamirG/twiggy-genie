@@ -1,5 +1,6 @@
 export type Profile = {
   name: string | null;
+  email: string | null;
   city: string;
   address: string | null;
   diet: string;

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { callApi, NOT_NOW_KEY, type Profile } from "@/lib/api";
+import { DEMO_USERS } from "@/lib/options";
 
 type Props = { allergens: string[]; profile: Profile; onSaved: (profile: Profile) => void };
 
@@ -18,6 +19,7 @@ export function AllergyCard({ allergens, profile, onSaved }: Props) {
   const [dismissed, setDismissed] = useState(() => allergens.every((key) => notNow().includes(key)));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
+  const isDemo = DEMO_USERS.some(({ email }) => email === profile.email); // shared, so one visitor's allergy would be everyone's
   const names = allergens.map((key) => key.replaceAll("_", " ")).join(" or ");
 
   async function save() {
@@ -42,9 +44,12 @@ export function AllergyCard({ allergens, profile, onSaved }: Props) {
   if (dismissed) return null;
   return (
     <section aria-label="Save an allergy" className="space-y-3 rounded-xl border bg-card p-4 text-sm">
-      <p>Leave out {names} in every order? Your profile keeps it as an allergy.</p>
+      <p>
+        Leave out {names} in every order?{" "}
+        {isDemo ? "Genie does so in this chat. Demo account: saving is turned off." : "Your profile keeps it as an allergy."}
+      </p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" className="h-11" disabled={saving} focusableWhenDisabled onClick={() => void save()}>
+        <Button variant="secondary" className="h-11" disabled={saving || isDemo} focusableWhenDisabled={!isDemo} onClick={() => void save()}>
           Save to profile
         </Button>
         <Button
