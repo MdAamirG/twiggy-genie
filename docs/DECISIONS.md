@@ -950,6 +950,9 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
   restores the exclusions if the cart was emptied in between. The same now holds for a cart that is put back (G-CART): it used to
   lose allergies that were added outside the chat.
 - **A cart left from before** is mentioned at the start of a new chat. Replacing it is still asked by code (G-CART).
+- **The note spells out both calls of a swap, with ids and quantities,** and in Genie, removing a dish that isn't in the cart is refused (`NOT_IN_CART`).
+  On the live site the model had set the new dish to 0, was told that it worked, and left both in the cart. For other MCP clients it stays
+  harmless, as before. Code doesn't remove the old dish by itself: "it's too spicy, add a raita" would lose the main dish.
 - **Rejected:** a `swap_dish` tool of Genie's own, or changing quantities without the model. Both need more code for what one fact in the prompt does.
 - **Trade-off:** the phrases for "less spicy" are a fixed list. Others still work, but through a search by the model.
 

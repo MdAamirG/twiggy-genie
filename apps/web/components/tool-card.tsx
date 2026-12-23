@@ -47,6 +47,7 @@ const REFUSALS: Record<string, string> = {
   CART_CHANGED: "the cart had changed since the preview",
   ORDER_NOT_FOUND: "that order wasn't found",
   CANNOT_CANCEL: "it's too late to cancel",
+  NOT_IN_CART: "that dish isn't in it",
   ASK_FIRST: "you decide which one",
   NOT_ASKED: "you didn't ask for that",
   RATE_LIMITED: "too many requests just now",

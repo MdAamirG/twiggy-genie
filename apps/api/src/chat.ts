@@ -418,8 +418,9 @@ function stateOf(user: User, { cart, active }: { cart: Cart; active: { all: obje
 async function aboutChanges({ cart, run }: Genie, focus: Cart["lines"][number] | undefined, milder: boolean): Promise<string[]> {
   if (!focus) return cart.lines.length > 1 ? ['- Dish in focus: none. If the user says "make it two" or "less spicy" without naming a dish, ask which one with ask_user.'] : [];
   const { dish_id, name, quantity } = focus;
+  const remove = `add_to_cart with dish_id "${dish_id}", mode "set", quantity 0`;
   const facts = [
-    `- Dish in focus: ${quantity} × ${name} (${dish_id}). "Make it two", "one more" or "something else instead" without a dish's name is about this one. For a new quantity, use mode "set". To swap it, add the new dish and set this one to quantity 0, in one step.`,
+    `- Dish in focus: ${quantity} × ${name} (${dish_id}). "Make it two", "one more" or "something else instead" without a dish's name is about this one. For a new quantity, use mode "set". To swap it, make two calls in one step: add the new dish, and remove ${name} by calling ${remove}.`,
   ];
   if (!milder) return facts;
   const menu = await run("get_menu", { restaurant_id: cart.restaurant!.id });
@@ -442,7 +443,7 @@ async function aboutChanges({ cart, run }: Genie, focus: Cart["lines"][number] |
   return [
     ...facts,
     closest.length > 0
-      ? `- Milder than ${name} (spice ${current.spice_level}) and safe, the most alike first: ${closest.map((dish) => `${dish.name} (${dish.id}), spice ${dish.spice_level}, ${rupees(dish.price)}`).join("; ")}. ${when} To swap: take the first, with quantity ${quantity}, without a search, and say so.`
+      ? `- Milder than ${name} (spice ${current.spice_level}) and safe, the most alike first: ${closest.map((dish) => `${dish.name} (${dish.id}), spice ${dish.spice_level}, ${rupees(dish.price)}`).join("; ")}. ${when} To swap, without a search, make two calls in one step: add_to_cart with dish_id "${closest[0]!.id}", quantity ${quantity}; and ${remove}. Then name both dishes.`
       : `- Milder: nothing that is safe for the user at ${cart.restaurant!.name} is milder than ${name} (spice ${current.spice_level}). ${when} Then say that there is nothing milder, search for mild dishes with spice_max ${Math.max(0, current.spice_level - 1)} and call offer_dishes.`,
   ];
 }

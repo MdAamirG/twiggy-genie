@@ -141,6 +141,11 @@ export async function genieTools({ client, db, user, language, now, message, all
   /** The model's replace_cart is ignored: it is true only when the user asked or agreed. */
   async function addToCart(input: { dish_id: string; quantity?: number; mode?: string }) {
     const removes = input.mode === "set" && input.quantity === 0;
+    if (removes && !cart.lines.some(({ dish_id }) => dish_id === input.dish_id)) {
+      // Core takes this as done. In a swap, the model then believes that the old dish is gone (issue 33).
+      const held = cart.lines.map(({ dish_id, name }) => `${name} (${dish_id})`).join(", ");
+      return failure("NOT_IN_CART", `Nothing was removed: ${input.dish_id} isn't in the cart. ${held ? `The cart holds ${held}. To remove one, set that id to quantity 0.` : "The cart is empty."}`);
+    }
     const to = removes ? undefined : await restaurantOf(db, input.dish_id);
     const replace_cart = to !== undefined && (allowed === true || allowed === to);
     if (to && cart.lines.length === 0 && kept.restaurant && (kept.restaurant.id === to || !replace_cart)) {

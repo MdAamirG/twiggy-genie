@@ -617,6 +617,29 @@ describe("changing the order in a few words (issue 29, D54)", () => {
     expect(question).toMatchObject({ kind: "consent" });
   });
 
+  test("a swap that sets the new dish to 0 instead of the old one is refused, so that the cart can't end up with both", async () => {
+    const user = await newUser();
+    await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001", quantity: 2, exclude_allergens: ["peanut"] } });
+    genie.script.push({ calls: [add("D0019", { mode: "set", quantity: 0 })] }, { calls: [add("D0019", { quantity: 2 }), add("D0001", { mode: "set", quantity: 0 })] }, { text: "." });
+    const { outputs, question } = await say(user, "something less spicy");
+    expect(outputs[0]).toMatchObject({ error: { code: "NOT_IN_CART" } });
+    expect(JSON.stringify(outputs[0])).toMatch(/D0019 isn't in the cart.*D0001/);
+    expect(await cartOf(user)).toMatchObject({ lines: [{ dish_id: "D0019", quantity: 2 }], exclusions: ["peanut"] });
+    expect(question).toMatchObject({ kind: "consent" });
+  });
+
+  test("the model is told both calls of a swap, with the ids and quantities", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [add("D0001", { quantity: 2 })] }, { text: "." }, { text: "." });
+    const { chat_id } = await say(user, "two dosas");
+    await say(user, "something less spicy", chat_id);
+    const [focus, milder] = ["- Dish in focus", "- Milder"].map((start) => told().split("\n").find((fact) => fact.startsWith(start)));
+    expect(focus).toContain('dish_id "D0001", mode "set", quantity 0');
+    const first = milder!.match(/first: .*?\((D\d{4})\)/)![1];
+    expect(milder).toContain(`dish_id "${first}", quantity 2`);
+    expect(milder).toContain('dish_id "D0001", mode "set", quantity 0');
+  });
+
   test("and so does a cart that is put back after the model emptied it for another restaurant", async () => {
     const user = await newUser();
     await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001", exclude_allergens: ["peanut"] } });
