@@ -84,6 +84,53 @@ describe("errors a form can show", () => {
     });
   });
 
+  test("a sign-up with every kind of mistake returns them all at once", async () => {
+    const email = newEmail();
+    await signUp({ email });
+    const change = { email, password: "short", city: "Atlantis", diet: "vegan", allergens: ["peanut", "kiwi", "mango"] };
+    const { code, fields } = await fieldsOf(signUp(change));
+
+    expect(code).toBe("VALIDATION_ERROR");
+    expect(fields).toEqual({
+      email: [expect.stringMatching(/already.*log in/i)],
+      password: ["Use at least 8 characters"],
+      city: [expect.stringMatching(/^Unknown city "Atlantis"/)],
+      diet: [expect.stringMatching(/^Unknown diet "vegan"/)],
+      allergens: [expect.stringMatching(/^Unknown allergen "kiwi", "mango"\./)],
+    });
+  });
+
+  test("a taken email and an unknown allergy are found together, with nothing else wrong", async () => {
+    const email = newEmail();
+    await signUp({ email });
+    const { code, fields } = await fieldsOf(signUp({ email: ` ${email.toUpperCase()}`, allergens: ["kiwi"] }));
+
+    expect(code).toBe("VALIDATION_ERROR");
+    expect(Object.keys(fields!).sort()).toEqual(["allergens", "email"]);
+  });
+
+  test("a wrong map pin is found beside other mistakes", async () => {
+    const swapped = await fieldsOf(signUp({ password: "short", lat: 77.5946, lng: 12.9716 }));
+    expect(Object.keys(swapped.fields!).sort()).toEqual(["lat", "password"]);
+    const half = await fieldsOf(signUp({ password: "short", lng: 77 }));
+    expect(Object.keys(half.fields!).sort()).toEqual(["lat", "password"]);
+  });
+
+  test("a single mistake keeps its own error code", async () => {
+    const email = newEmail();
+    await signUp({ email });
+
+    expect(await errorOf(signUp({ email }))).toMatchObject({ status: 409, code: "EMAIL_TAKEN" });
+    const unknown = await errorOf(signUp({ allergens: ["kiwi"] }));
+    expect(unknown).toMatchObject({ status: 400, code: "UNKNOWN_ALLERGEN", message: expect.stringContaining('"kiwi"') as string });
+  });
+
+  test("a refused sign-up creates no account", async () => {
+    const email = newEmail();
+    await signUp({ email, allergens: ["kiwi"] });
+    expect(await api.db.select().from(users).where(eq(users.email, email))).toEqual([]);
+  });
+
   test("every city and diet the web form offers is accepted as it is", async () => {
     const choices = [...web.CITIES.map((city) => ({ city })), ...Object.keys(web.DIETS).map((diet) => ({ diet }))];
     for (const choice of choices) expect(await json(signUp(choice))).toMatchObject(choice);

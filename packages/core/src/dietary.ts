@@ -41,17 +41,14 @@ export const toDiet = (text: string): Diet | undefined => keysFor(DIET_WORDS, te
 export const toAllergens = (text: string): Allergen[] => keysFor(ALLERGEN_WORDS, text);
 
 /** For an allergy we don't know, said in a request or saved in a profile. */
-export const unknownAllergen = (word: string) =>
-  unknownValue("allergen", word, ALLERGEN_WORDS, "UNKNOWN_ALLERGEN");
+export const unknownAllergen = (words: string | string[]) =>
+  unknownValue("allergen", words, ALLERGEN_WORDS, "UNKNOWN_ALLERGEN");
 
-/** The sorted keys for allergies said in chat. One unknown word refuses them all. */
+/** The sorted keys for allergies said in chat or saved in a profile. One unknown word refuses them all. */
 export function toExclusions(words: readonly string[]): Allergen[] {
-  const keys = words.flatMap((word) => {
-    const found = toAllergens(word);
-    if (found.length === 0) throw unknownAllergen(word);
-    return found;
-  });
-  return [...new Set(keys)].sort();
+  const unknown = words.filter((word) => toAllergens(word).length === 0);
+  if (unknown.length > 0) throw unknownAllergen(unknown);
+  return [...new Set(words.flatMap(toAllergens))].sort();
 }
 
 /** The dataset has no fish key and leaves fish dishes untagged, so fish is read from the name (G-FISH). */

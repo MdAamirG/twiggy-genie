@@ -620,9 +620,12 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **The cities, diets and demo users are written again in `apps/web`.** Importing core would pull the database into the web app. A test
   compares the demo users, and signs up with every city and diet offered.
 - **shadcn/ui** components are copied in. Its own package and the animation package it adds were left out, as nothing here needs them.
-- **Trade-off:** the API checks the shape of all fields first and allergies after that, so an unknown allergy may show up on a second try.
+- **Every mistake is returned at once** (23 Dec): invalid fields, unknown cities, diets and allergies, a wrong map pin and a taken email. A single
+  mistake keeps its own code (`UNKNOWN_ALLERGEN`, `EMAIL_TAKEN`); several together are a `VALIDATION_ERROR` with `details.fields`.
+- **Trade-off:** a sign-up with other mistakes also tells whether an email is taken, so asking doesn't create an account. The limit of 10
+  sign-ups a minute per visitor applies (D47).
 
-Numbers D64 to D69 are left for Milestone 2, which was built at the same time.
+Numbers D64 to D69 are left for Milestone 2, which is being built at the same time.
 
 ### D70 · Build order of the shop, and what is dropped first ✅ 23 Dec
 - **Order:** theme, header, home and menu; cart and checkout; live order page with status pushed to the chat (G3); "your usual" (G2);

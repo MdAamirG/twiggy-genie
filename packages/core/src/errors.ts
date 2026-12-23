@@ -57,9 +57,12 @@ export function toAppError(error: unknown): AppError {
 export function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
   const result = schema.safeParse(input);
   if (result.success) return result.data;
-  // The fields let a form show each mistake where it was made.
-  throw new AppError("VALIDATION_ERROR", z.prettifyError(result.error), { fields: z.flattenError(result.error).fieldErrors });
+  throw invalid(result.error);
 }
+
+/** The fields let a form show each mistake where it was made. */
+export const invalid = (error: z.ZodError) =>
+  new AppError("VALIDATION_ERROR", z.prettifyError(error), { fields: z.flattenError(error).fieldErrors });
 
 export const atMost = (max: number) => `Use at most ${max} characters`;
 
@@ -72,12 +75,12 @@ export const typedText = (max: number) => withoutNul(z.string().trim().min(1, "C
 /** An id from the caller, to look up. */
 export const idText = () => withoutNul(z.string());
 
-/** For a word that isn't in one of our word lists. Lists what is accepted, so the caller can fix it. */
-export function unknownValue(field: string, value: unknown, words: object, code: ErrorCode = "VALIDATION_ERROR") {
+/** For words that aren't in one of our word lists. Lists what is accepted, so the caller can fix it. */
+export function unknownValue(field: string, value: string | string[], words: object, code: ErrorCode = "VALIDATION_ERROR") {
   const accepted = Object.keys(words);
   return new AppError(
     code,
-    `Unknown ${field} ${JSON.stringify(value)}. Use one of: ${accepted.join(", ")}. Common words for these work too.`,
+    `Unknown ${field} ${[value].flat().map((word) => JSON.stringify(word)).join(", ")}. Use one of: ${accepted.join(", ")}. Common words for these work too.`,
     { accepted },
   );
 }
