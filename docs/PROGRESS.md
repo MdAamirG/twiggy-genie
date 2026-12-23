@@ -99,4 +99,5 @@ live link.
   changed in a few words. Demo accounts can't save an allergy.
 - Genie goes over to its second model before the first reaches its limit for the minute (D92). Local checks with real models use Gemma (D93).
 - Issue 33, the live check: all the orders worked, some after a "busy" turn. It found a swap that left both dishes in the cart, so code now does
-  the whole swap (D96). Demo profiles can't be changed until issue 48 (D97). `pnpm smoke` now also places and cancels an order through Genie on a deployed address.
+  the whole swap (D96). Demo profiles can't be changed until issue 48 (D97), and
+  demo carts are emptied daily and after an hour without a change (D98). `pnpm smoke` now also places and cancels an order through Genie on a deployed address.

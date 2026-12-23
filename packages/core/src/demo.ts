@@ -1,4 +1,4 @@
-import { type Db, eq, users } from "@twiggy/db";
+import { and, carts, type Db, eq, inArray, lt, users } from "@twiggy/db";
 import { hashPassword } from "./password.ts";
 import { newUser, profileColumns } from "./profile.ts";
 
@@ -29,6 +29,21 @@ export const DEMO_USERS = [
     },
   },
 ];
+
+export const isDemo = ({ email }: { email: string | null }) => DEMO_USERS.some((demo) => demo.email === email);
+
+/** Deleting a cart also ends the allergies said in the chat, which are kept on it (D42). */
+export const emptyDemoCarts = (db: Db) =>
+  db.delete(carts).where(inArray(carts.user_id, db.select({ id: users.id }).from(users).where(inArray(users.email, DEMO_USERS.map(({ email }) => email)))));
+
+/**
+ * The next visitor shouldn't find what the last one left (D98). Checked when a demo user does anything, because a timer would keep the
+ * database awake (D37).
+ */
+export async function dropIdleDemoCart(db: Db, now: Date, user: { id: string; email: string | null }) {
+  const anHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+  if (isDemo(user)) await db.delete(carts).where(and(eq(carts.user_id, user.id), lt(carts.updated_at, anHourAgo)));
+}
 
 /** Creates the demo users, or puts their profiles back as the README describes them. */
 export async function ensureDemoUsers(db: Db, now: Date) {

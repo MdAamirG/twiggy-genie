@@ -536,4 +536,49 @@ describe("demo users", () => {
     }
     expect((await api.send("GET", "/api/profile", { cookie })).status).toBe(200);
   });
+
+  describe("G-DEMO: a cart, and the allergies said in the chat, don't stay for the next visitor", () => {
+    const HOUR = 60 * 60 * 1000;
+    const EMPTY = { lines: [], exclusions: [] };
+    const FULL = { lines: [{ dish_id: "D0005" }], exclusions: ["egg"] };
+    const cart = (cookie: string) => json(api.send("GET", "/api/cart", { cookie }));
+    const fill = async (cookie: string) => {
+      const res = await api.send("POST", "/api/cart/items", { cookie, body: { dish_id: "D0005", exclude_allergens: ["egg"] } });
+      expect(await json(res)).toMatchObject(FULL);
+    };
+    /** The first demo user and an ordinary one, each with a dish and an allergy in the cart. */
+    async function carts() {
+      await cleanUp(api.db, NOON);
+      const { email, password } = DEMO_USERS[0]!;
+      const demo = cookieOf(await logIn(email, password));
+      const { cookie: own } = await member();
+      await fill(demo);
+      await fill(own);
+      return { demo, own };
+    }
+
+    test("the daily cleanup empties it, whoever used it last, and nobody else's", async () => {
+      const { demo, own } = await carts();
+      await cleanUp(api.db, NOON);
+      expect(await cart(demo)).toMatchObject(EMPTY);
+      expect(await cart(own)).toMatchObject(FULL);
+    });
+
+    test("so does an hour without a change to it, but only for demo users", async () => {
+      const { demo, own } = await carts();
+      api.clock.now = new Date(NOON.getTime() + HOUR);
+      expect(await cart(demo)).toMatchObject(FULL);
+      api.clock.now = new Date(NOON.getTime() + HOUR + 1);
+      expect(await cart(demo)).toMatchObject(EMPTY);
+      expect(await cart(own)).toMatchObject(FULL);
+    });
+
+    test("a change starts the hour again", async () => {
+      const { demo } = await carts();
+      api.clock.now = new Date(NOON.getTime() + HOUR);
+      await api.send("POST", "/api/cart/items", { cookie: demo, body: { dish_id: "D0005", mode: "set", quantity: 2 } });
+      api.clock.now = new Date(NOON.getTime() + 2 * HOUR);
+      expect(await cart(demo)).toMatchObject({ lines: [{ dish_id: "D0005", quantity: 2 }], exclusions: ["egg"] });
+    });
+  });
 });

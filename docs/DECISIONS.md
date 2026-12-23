@@ -395,7 +395,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **Login takes only `application/json`,** so another site's form can't log a visitor in to an account of its own.
 - **An unknown allergy is `UNKNOWN_ALLERGEN`** everywhere, `/api/eval/token` included (it was `VALIDATION_ERROR`). Still a 400.
 - **`place_order` locks the profile row** while it checks it, so an allergy can't be saved between the check and the order.
-- **Demo users** are public, so anyone can edit them. Every start restores their profiles; their tokens, carts and orders stay.
+- **Demo users** are public, so anyone can edit them. Every start restores their profiles; their tokens and orders stay. Their carts did too, until D98.
 - **What `/code-review` found before the merge,** all fixed, each with a test:
   - A budget too large for its column gave a 500, and the failed query was logged with the email and password hash in it. It is
     now refused, and `toAppError` logs a failed query by its cause, never its values.
@@ -985,3 +985,11 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Context:** the card's button was off for demo accounts, but `PUT /api/profile` still worked with a demo login.
 - **Decision:** core refuses it with `DEMO_ACCOUNT` (HTTP 403), whatever the change. The daily cleanup restores the profiles too, not only a restart.
 - **Issue 48 lifts the refusal** when it builds the profile page, which D84 plans to be editable for demo users as well.
+
+### D98 · Demo carts don't outlive their visitor (limits D45) ✅ 23 Dec
+- **Context:** everyone who picks a demo user shares its cart. A dish left there made Genie ask the next visitor about it, and an allergy said in
+  the chat stays on the cart (D42), so it hid dishes from them.
+- **Decision:** the daily cleanup empties the demo carts and their allergies, and so does an hour without a change to the cart.
+- **The hour is checked when a demo user next does anything.** A timer would keep the free database awake (D37).
+- **The cleanup also runs at every start,** so a deploy empties the demo carts too. Orders and tokens stay.
+- **Trade-off:** two visitors within the same hour still share a cart, and one who comes back to an unchanged cart after an hour finds it empty.
