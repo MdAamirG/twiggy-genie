@@ -367,6 +367,10 @@ describe("results", () => {
     test("a word that may be an allergy gets none, and neither does a limit, which is the user's to change", async () => {
       expect((await search(NONVEG, { query: "peanuts make me sick" })).hint).not.toContain("closest");
       expect((await search(NONVEG, { query: "dosa", max_price: 5 })).hint).not.toContain("closest");
+      // Dropping "dosa" finds something too, but a masala dosa can be had: it only costs more.
+      const { hint } = await search(NONVEG, { query: "masala dosa", max_price: 200 });
+      expect(hint).toMatch(/price limit of ₹200; the word "dosa"/);
+      expect(hint).not.toMatch(/closest|can't be had/);
     });
   });
 

@@ -192,7 +192,7 @@ export async function searchRestaurants(ctx: Context, input: unknown, max = MAX_
         filter.relax &&
         candidates.some((c) => all.every((f) => f === filter || f.keep(c)) && !blockedReason(c.dish, eater)),
     );
-    const noDish = relaxable.some((filter) => byWord.includes(filter));
+    const noDish = relaxable.every((filter) => byWord.includes(filter));
     return relaxable.length > 0
       ? `Nothing in ${user.city} matches everything. ${notDiet} Dropping any one of these would find something: ${relaxable.map((f) => f.relax).join("; ")}.${noDish ? ` If the user wants a certain dish, it can't be had: say so, then ${closest()}` : ""}`
       : `No restaurant taking orders in ${user.city} has this now. ${notDiet} ${byWord.length > 0 ? `Say so, then ${closest()} Or try` : "Try"} a dish name or a cuisine: ${Object.keys(CUISINE_WORDS).join(", ")}.`;
