@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanUp, DEMO_USERS, ensureDemoUsers } from "@twiggy/core";
+import { ALLERGEN_WORDS, cleanUp, DEMO_USERS, ensureDemoUsers } from "@twiggy/core";
 import { asc, authTokens, dishes, eq, orderItems, orders, restaurants, users } from "@twiggy/db";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { CUISINE_WORDS } from "../../../packages/core/src/query.ts";
