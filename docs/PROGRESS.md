@@ -48,7 +48,7 @@ live link.
 - [x] Home: search in plain words, cuisines, filters and restaurants with safe dishes and times (issue 36, D74)
 - [x] Menu page: a card per dish with every version, and why a dish isn't for you (issue 37, D75)
 - [x] The cart in a drawer on every page, with quantities (issue 39)
-- [ ] Checkout
+- [x] Checkout: the exact order, one press, and the order's page (issue 42, D83, D105)
 - [x] An order's own page, with its timeline and cancelling (issue 40)
 - [x] The order page follows its order live, over one stream per user (issue 41, D78)
 - [ ] SSE tracking pushed into chat (G3)

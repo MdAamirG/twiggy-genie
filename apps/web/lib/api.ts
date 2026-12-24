@@ -11,6 +11,8 @@ export type Profile = {
 type ErrorDetails = {
   fields?: Record<string, string[]>;
   accepted?: string[];
+  /** With CONFIRMATION_USED: the order it placed. */
+  order_id?: string;
   /** With DIFFERENT_RESTAURANT: what the cart holds now. */
   cart?: { restaurant: string; dishes: string };
 };

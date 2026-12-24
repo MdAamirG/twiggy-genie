@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { CartPanel } from "@/components/cart-panel";
 import { Dialog } from "@/components/dialog";
 import { useSession } from "@/components/session";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { type ApiError, callApi } from "@/lib/api";
 import { type Cart, countOf, refusalOf, rupees } from "@/lib/cart";
@@ -57,7 +58,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     <CartContext value={{ cart, setCart, refresh, openCart }}>
       {children}
       <Dialog title="Your cart" open={open} onClose={() => setOpen(false)} className="mr-0 h-dvh max-h-none w-[min(28rem,100%)] rounded-none sm:rounded-l-xl">
-        <CartDrawer />
+        <CartDrawer onLeave={() => setOpen(false)} />
       </Dialog>
     </CartContext>
   );
@@ -87,7 +88,7 @@ export function CartBar() {
 }
 
 /** The cart, to look at and correct. */
-function CartDrawer() {
+function CartDrawer({ onLeave }: { onLeave: () => void }) {
   const { cart, setCart, refresh } = useCart();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -112,7 +113,14 @@ function CartDrawer() {
     <div ref={top} tabIndex={-1} className="space-y-5 outline-none">
       {cart ? <CartPanel cart={cart} change={(line, quantity) => void change(line, quantity)} busy={busy} /> : <p role="status">Opening your cart…</p>}
       <FieldError>{error}</FieldError>
-      {cart && cart.lines.length > 0 && <p>To order this, ask Genie. You see the exact order before anything is placed.</p>}
+      {cart && cart.lines.length > 0 && (
+        <div className="space-y-2">
+          <Link href="/checkout" className={buttonVariants({ className: "h-13 w-full text-lg" })} onClick={onLeave}>
+            Check out
+          </Link>
+          <p className="text-muted-foreground">You see the exact order before anything is placed.</p>
+        </div>
+      )}
     </div>
   );
 }

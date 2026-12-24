@@ -42,3 +42,4 @@ every line shipped is understood.
 | 24 Dec | Claude Code | Built issue 39: the cart drawer, sharing its parts with the chat | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 40: the page of an order | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 41, tests first: the live stream of orders and the page that follows it (D78) | _To be filled in by me after review_ |
+| 24 Dec | Claude Code | Built issue 42: checkout, tried in a browser with a changed cart, an expired preview, a lost answer and no address | _To be filled in by me after review_ |

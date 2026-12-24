@@ -1037,3 +1037,10 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Decision:** the shop sends the old cart's allergies again with the first dish of the new one, so they stay. Core's rule is unchanged.
 - **Why:** nobody pressing "Start a new cart" means to say that an allergy is over.
 - **The page rereads the menu** when those allergies change, so a dish that was fine is struck out without a reload.
+
+### D105 · Checkout is a page of its own ✅ 24 Dec
+- **Context:** D83 settled what checkout does, not where it is: in the cart drawer or on a page.
+- **Decision:** a page, `/checkout`, opened from the drawer. It survives a reload, and the cart and the address form can open over it.
+- **After a lost connection** the page keeps the preview, even if the cart is empty by then. Pressing again either places the order or
+  leads to the one that was placed (`CONFIRMATION_USED`).
+- **After ordering,** the browser's back button skips the page, because its cart is gone.
