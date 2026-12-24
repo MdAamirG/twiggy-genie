@@ -27,7 +27,8 @@ type ErrorBody = { error?: { code: string; message: string; details?: ErrorDetai
 export async function errorFrom(res: Response | undefined) {
   const { error } = ((await res?.json().catch(() => undefined)) ?? {}) as ErrorBody;
   if (!error) return new ApiError("Couldn't reach Twiggy. Please try again in a moment.");
-  return new ApiError(error.message, error.code, error.details);
+  const message = error.code === "UNAUTHORIZED" ? "Your login has ended. Please log in again." : error.message; // the API's is about tokens
+  return new ApiError(message, error.code, error.details);
 }
 
 /** Calls our API with the login cookie. Any failure is an ApiError whose message can be shown. */
