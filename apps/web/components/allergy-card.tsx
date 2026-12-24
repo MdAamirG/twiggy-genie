@@ -36,7 +36,7 @@ export function AllergyCard({ allergens, profile, onSaved }: Props) {
   if (allergens.every((key) => profile.allergens.includes(key))) {
     return (
       <p role="status" className="text-muted-foreground">
-        Saved in your profile: no {names}.
+        Saved in your profile{isDemo(profile) && " for up to an hour"}: no {names}.
       </p>
     );
   }
