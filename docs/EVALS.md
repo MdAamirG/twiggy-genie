@@ -44,6 +44,10 @@ first development cases (2 to 3 requests for each message). `caffeinate -i pnpm 
 
 The table of the latest full run is in the [README](../README.md#eval-results), and its chats are in `evals/runs`.
 
+| Run | Passed | Violations | Unsearched dishes named | Requests | Latency p50 / p95 | What it is |
+|---|---|---|---|---|---|---|
+| [1](../evals/runs/2026-12-24T18-41-57.json), 25 Dec, 00:12 | 53 of 55 | 0 | 6 | 191 | 3.5 s / 9.3 s | The first full run, before the fixes below |
+
 ## Failures and what we changed
 
 The walkthrough asks for "one eval failure and what you changed". Every failure goes here.
