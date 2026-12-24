@@ -39,7 +39,8 @@ export function useActiveOrders(nudge: unknown, onNews: (text: string) => void) 
       const { other_active_orders = [], ...latest } = await callApi<Latest>("GET", "/api/orders/latest");
       setFollowing(isActive(latest) || other_active_orders.length > 0);
     } catch (thrown) {
-      if ((thrown as ApiError).code !== undefined) setFollowing(false); // no orders yet, or logged out. Otherwise the API can't be reached
+      const { code } = thrown as ApiError;
+      if (code === "ORDER_NOT_FOUND" || code === "UNAUTHORIZED") setFollowing(false); // anything else passes
     }
   }, []);
   /** Orders that a stream no longer has ended while we weren't connected. */

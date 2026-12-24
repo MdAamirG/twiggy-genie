@@ -38,10 +38,15 @@ function Checkout({ profile }: { profile: Profile }) {
   const [busy, setBusy] = useState(false);
   const [agreeing, setAgreeing] = useState(false);
   const agree = useRef<HTMLDivElement>(null);
-  const latest = useRef({ call: 0, preview: undefined as Shown | undefined, content: "" });
+  /** `content` is the cart that the latest answer was about, and undefined until there is one. */
+  const latest = useRef({ call: 0, preview: undefined as Shown | undefined, content: undefined as string | undefined });
   /** Whether the order may have been placed without our hearing of it. The preview stays then, because pressing it again tells. */
   const unsure = preview !== undefined && problem !== undefined;
   const content = cart && contentOf(cart);
+  const current = useRef(content);
+  useEffect(() => {
+    current.current = content;
+  });
 
   /** Gets a new preview. It is only shown: placing it takes another press. */
   const look = useCallback(
@@ -62,7 +67,7 @@ function Checkout({ profile }: { profile: Profile }) {
         if (call !== latest.current.call) return;
         const refusal = thrown as ApiError;
         if (refusal.code === "UNAUTHORIZED") return setProfile(null);
-        latest.current.content = "";
+        latest.current.content = current.current ?? "";
         setPreview(undefined);
         setProblem(refusal);
         if (refusal.code === "ADDRESS_REQUIRED") openAddress();
@@ -74,7 +79,7 @@ function Checkout({ profile }: { profile: Profile }) {
   useEffect(() => void look(), [look, profile.city, profile.address]);
   // Changed in the drawer, or by an assistant and seen on returning to the page.
   useEffect(() => {
-    if (content && latest.current.content && content !== latest.current.content && !busy && !unsure) void look();
+    if (content && latest.current.content !== undefined && content !== latest.current.content && !busy && !unsure) void look();
   }, [content]);
 
   async function place({ confirmation_id, total }: Shown, acknowledged: boolean) {
