@@ -51,7 +51,7 @@ export function Form({ send, button, children }: FormProps) {
 
   return (
     // The method only matters before the script has loaded: a GET would put the password in the address.
-    <form ref={form} method="post" noValidate onSubmit={(event) => void submit(event)} onChange={({ target }) => setChanged([...changed, (target as unknown as HTMLInputElement).name])}>
+    <form ref={form} method="post" noValidate onSubmit={(event) => void submit(event)} onChange={({ target }) => setChanged((before) => [...before, (target as unknown as HTMLInputElement).name])}>
       <ErrorsContext value={Object.fromEntries(Object.entries(errors).filter(([name]) => !changed.includes(name)))}>
         <FieldGroup>
           {children}
