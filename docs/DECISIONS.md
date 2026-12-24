@@ -993,3 +993,17 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **The hour is checked when a demo user next does anything.** A timer would keep the free database awake (D37).
 - **The cleanup also runs at every start,** so a deploy empties the demo carts too. Orders and tokens stay.
 - **Trade-off:** two visitors within the same hour still share a cart, and one who comes back to an unchanged cart after an hour finds it empty.
+
+### D99 · The smoke test can leave Genie out ✅ 24 Dec
+- **Context:** on a live address `pnpm smoke` orders through Genie, which takes 3 requests of the free Gemini quota. Milestone 3 merges about twenty
+  times, and each merge is checked on two addresses.
+- **Decision:** `--no-genie` skips only Genie's order. It is used after each merge of Milestone 3, and the full test before a release.
+- **Trade-off:** a merge that breaks only the live model's side of Genie isn't noticed by it. The scripted tests cover the rest of Genie.
+
+### D100 · Details of the look and the header (D72, D76) ✅ 24 Dec
+- **Fonts:** Baloo 2 for headings and Mukta for text. Both are by an Indian type studio and have the ₹ sign. Next.js serves them from our address.
+- **The browser holds one profile for all pages.** The server only looks whether there is a session cookie, so visitors see the landing page at once.
+  An expired session shows the login page.
+- **Logging out loads a fresh landing page,** so nothing of the last user stays in the browser's memory.
+- **On a phone the header isn't fixed,** because with the address it would take a sixth of the screen. Its links have a word under the icon.
+- **No dark mode:** the "dark" classes that came with the components stay off.

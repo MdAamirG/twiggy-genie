@@ -36,11 +36,15 @@ Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`. With the API running, `pnpm 
 contract the way a grader would; it defaults to the local server. So far the API has accounts, test tokens and all
 eight MCP tools, from search to tracking and cancelling an order. On the live link an order is delivered in about 15
 minutes, because the simulation runs 3× faster than real time. The same tools are available
-over REST, documented at [`/api/docs`](https://twiggy-genie-web-beta.vercel.app/api/docs). In the web app, you can log in and ask
+over REST, documented at [`/api/docs`](https://twiggy-genie-web-beta.vercel.app/api/docs). In the web app, you can pick a demo user or log in, and ask
 Genie for food, in English or Hinglish. It searches, fills the cart, previews the order, and places it only after your yes. You can
 change, track and cancel an order in the same chat.
 
 On a deployed address, `pnpm smoke` also places and cancels one order through Genie, which takes 3 requests of the free Gemini quota.
+`pnpm smoke [base-url] --no-genie` leaves that out.
+
+To run a second copy beside the first, start its API with `PORT=8788`, and its web app in `apps/web` with
+`API_URL=http://localhost:8788 pnpm exec next dev -p 3001`.
 
 **Which model Genie uses:** `gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite` when the first nears its limit for the minute, then a
 free OpenRouter model. For local work, set `LLM_MODEL=gemma-4-31b-it` and leave `LLM_FALLBACK_MODEL` empty, so that you don't use the live

@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Log in" };
 
 export default function LogIn() {
   return (
-    <main className="mx-auto max-w-md space-y-8 px-6 py-10 sm:py-16">
+    <main className="mx-auto w-full max-w-md space-y-8 px-6 py-10 sm:py-16">
       <h1 className="text-3xl font-bold">Log in to Twiggy</h1>
       <section className="space-y-3">
         <h2 className="font-semibold">Try it as a demo user</h2>

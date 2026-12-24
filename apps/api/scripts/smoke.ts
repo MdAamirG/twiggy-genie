@@ -1,13 +1,14 @@
 // Checks the public contract of a running API the way a grader would, and stops at the first failure.
-// Usage: pnpm smoke [base-url]
-// On a deployed address it also orders through Genie, which takes 3 requests of the model's free quota.
+// Usage: pnpm smoke [base-url] [--no-genie]
+// On a deployed address it also orders through Genie, which takes 3 requests of the model's free quota. --no-genie leaves that out.
 import assert from "node:assert/strict";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
 /** Every tool published so far. Names are fixed: add to this list, never edit it. */
 const TOOLS = ["get_menu", "search_restaurants", "add_to_cart", "view_cart", "preview_order", "place_order", "track_order", "cancel_order"];
 
-const base = process.argv[2] ?? "http://localhost:8787";
+const withGenie = !process.argv.includes("--no-genie");
+const base = process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? "http://localhost:8787";
 const url = (path: string) => new URL(path, base);
 const send = (path: string, init?: RequestInit) =>
   fetch(url(path), { ...init, signal: AbortSignal.timeout(90_000) }); // a sleeping free service is slow to wake, and a turn of Genie may take 75 seconds
@@ -281,7 +282,7 @@ await check("a revoked token is refused at once, and logging out ends the sessio
 // ---- Genie comes last, so that a busy free model doesn't hide the checks above.
 type Chunk = { type: string; delta?: string; data?: { kind?: string }; output?: Tracked; messageMetadata?: { chat_id?: string; turn?: { models: string[] } } };
 
-if (base.startsWith("https:")) {
+if (withGenie && base.startsWith("https:")) {
   const say = async (body: object) => {
     const res = await sendJson("POST", "/api/chat", body, { authorization: `Bearer ${token}` });
     assert.equal(res.status, 200, res.ok ? "" : await res.text());

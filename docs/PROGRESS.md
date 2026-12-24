@@ -43,6 +43,7 @@ live link.
 
 ### Day 4 · Thu 24 Dec: the product
 - [x] Design settled (D70 to D86)
+- [x] Colours, logo, a header on every page and a landing page with the demo users (issue 35, D76, D100)
 - [ ] Home (location, search, cuisine chips, filters, restaurant cards with ETA), menu page, cart, checkout
 - [ ] Orders page with live timeline; SSE tracking pushed into chat (G3)
 - [ ] Profile (diet, allergens, budget, address + map pin), tokens for assistants

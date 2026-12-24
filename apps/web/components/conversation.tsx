@@ -2,11 +2,11 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, getToolName, isTextUIPart, isToolUIPart, type UIMessage } from "ai";
-import { useRouter } from "next/navigation";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 import { AllergyCard } from "@/components/allergy-card";
 import { CartPanel } from "@/components/cart-panel";
 import { PreviewCard } from "@/components/preview-card";
+import { useSession } from "@/components/session";
 import { ToolCard } from "@/components/tool-card";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
@@ -92,8 +92,8 @@ function Answers({ question, disabled, onAnswer }: { question: Question; disable
   );
 }
 
-export function Conversation({ profile, onProfile }: { profile: Profile; onProfile: (profile: Profile) => void }) {
-  const router = useRouter();
+export function Conversation({ profile }: { profile: Profile }) {
+  const { setProfile } = useSession();
   const end = useRef<HTMLDivElement>(null);
   const endOfLog = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
@@ -103,7 +103,7 @@ export function Conversation({ profile, onProfile }: { profile: Profile; onProfi
   const { messages, setMessages, sendMessage, status, error, clearError } = useChat<Message>({
     transport,
     onError: (thrown) => {
-      if (thrown instanceof ApiError && thrown.code === "UNAUTHORIZED") router.replace("/login");
+      if (thrown instanceof ApiError && thrown.code === "UNAUTHORIZED") setProfile(null);
       const taken = thrown instanceof ApiError && thrown.code === "CHAT_BUSY"; // by a turn begun in another tab, say
       if (taken) setText(sent.current);
       // Or the connection dropped. The turn goes on without it (D55).
@@ -134,7 +134,7 @@ export function Conversation({ profile, onProfile }: { profile: Profile; onProfi
       } catch (thrown) {
         if (left) return;
         const code = thrown instanceof ApiError && thrown.code;
-        if (code === "UNAUTHORIZED") return router.replace("/login");
+        if (code === "UNAUTHORIZED") return setProfile(null);
         if (code === "CHAT_NOT_FOUND") {
           startAfresh(); // another account's, or deleted since
           running = false;
@@ -238,7 +238,7 @@ export function Conversation({ profile, onProfile }: { profile: Profile; onProfi
                       <div key={index}>{answers}</div>
                     );
                   }
-                  if (part.type === "data-allergies") return <AllergyCard key={index} allergens={part.data.allergens} profile={profile} onSaved={onProfile} />;
+                  if (part.type === "data-allergies") return <AllergyCard key={index} allergens={part.data.allergens} profile={profile} onSaved={setProfile} />;
                   if (isToolUIPart(part)) return <ToolCard key={part.toolCallId} name={getToolName(part)} call={part} running={busy} />;
                   if (!isTextUIPart(part) || !part.text || brokeOff(message.parts, index)) return null;
                   return (
@@ -304,7 +304,7 @@ export function Conversation({ profile, onProfile }: { profile: Profile; onProfi
         <div ref={end} />
       </div>
       {cart && (
-        <aside aria-label="Your cart" className="sticky top-6 hidden h-fit space-y-3 rounded-xl border bg-card p-4 lg:block">
+        <aside aria-label="Your cart" className="sticky top-20 hidden h-fit space-y-3 rounded-xl border bg-card p-4 lg:block">
           <h2 className="font-medium">Your cart</h2>
           <CartPanel cart={cart} />
         </aside>

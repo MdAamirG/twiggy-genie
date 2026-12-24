@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Sign up" };
 
 export default function SignUp() {
   return (
-    <main className="mx-auto max-w-md space-y-8 px-6 py-10 sm:py-16">
+    <main className="mx-auto w-full max-w-md space-y-8 px-6 py-10 sm:py-16">
       <h1 className="text-3xl font-bold">Sign up for Twiggy</h1>
       <SignUpForm />
       <p>

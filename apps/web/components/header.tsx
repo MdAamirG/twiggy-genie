@@ -1,0 +1,84 @@
+"use client";
+
+import { LogOut, MapPin, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { type ComponentProps, useState } from "react";
+import { Lamp } from "@/components/logo";
+import { useSession } from "@/components/session";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
+
+/** On a phone, a small label under the icon. */
+const ITEM = "px-3 max-sm:h-12 max-sm:flex-col max-sm:gap-0.5 max-sm:px-2 max-sm:text-xs";
+const PAGES = [{ href: "/chat", label: "Genie", icon: Sparkles }];
+
+export function Header() {
+  const { profile, logOut } = useSession();
+  const [error, setError] = useState<string>();
+
+  async function leave() {
+    try {
+      await logOut();
+    } catch (thrown) {
+      setError(`You are still logged in. ${(thrown as Error).message}`);
+    }
+  }
+
+  return (
+    <header className="border-b bg-card sm:sticky sm:top-0 sm:z-40">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 py-2 sm:px-6">
+        <Link href="/" className="flex h-11 items-center gap-2 rounded-lg font-display text-2xl leading-none font-bold text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <Lamp className="h-7" />
+          Twiggy
+        </Link>
+        {profile && (
+          <p className="order-last flex min-w-0 basis-full items-center gap-1.5 pb-1 text-sm text-muted-foreground sm:order-none sm:flex-1 sm:basis-0 sm:pb-0">
+            <MapPin aria-hidden="true" className="size-4 shrink-0" />
+            <span className="truncate">
+              Delivering to <span className="font-medium text-foreground">{profile.address ?? profile.city}</span>
+            </span>
+          </p>
+        )}
+        <nav aria-label="Main" className="ml-auto flex items-center gap-1">
+          {profile && (
+            <>
+              {PAGES.map((page) => (
+                <NavLink key={page.href} {...page} />
+              ))}
+              <Button variant="ghost" className={ITEM} onClick={() => void leave()}>
+                <LogOut aria-hidden="true" className="size-5 sm:hidden" />
+                Log out
+              </Button>
+            </>
+          )}
+          {profile === null && (
+            <>
+              <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
+                Log in
+              </Link>
+              <Link href="/signup" className={buttonVariants()}>
+                Sign up
+              </Link>
+            </>
+          )}
+        </nav>
+      </div>
+      {error && (
+        <div className="px-4 pb-2 sm:px-6">
+          <FieldError>{error}</FieldError>
+        </div>
+      )}
+    </header>
+  );
+}
+
+function NavLink({ href, label, icon: Icon }: { href: string; label: string; icon: (props: ComponentProps<"svg">) => React.ReactNode }) {
+  const current = usePathname().startsWith(href);
+  return (
+    <Link href={href} aria-current={current ? "page" : undefined} className={buttonVariants({ variant: current ? "secondary" : "ghost", className: ITEM })}>
+      <Icon aria-hidden="true" className="size-5" />
+      {label}
+    </Link>
+  );
+}

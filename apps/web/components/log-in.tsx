@@ -5,11 +5,13 @@ import { useState } from "react";
 import { Form, FormField } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
+import { useSession } from "@/components/session";
 import { logIn } from "@/lib/api";
 import { DEMO_USERS } from "@/lib/options";
 
 export function DemoUsers() {
   const router = useRouter();
+  const { setProfile } = useSession();
   const [chosen, setChosen] = useState<string>();
   const [error, setError] = useState<string>();
 
@@ -18,8 +20,8 @@ export function DemoUsers() {
     setChosen(email);
     setError(undefined);
     try {
-      await logIn({ email, password });
-      router.replace("/chat");
+      setProfile(await logIn({ email, password }));
+      router.replace("/");
     } catch (thrown) {
       setError((thrown as Error).message);
       setChosen(undefined);
@@ -48,12 +50,13 @@ export function DemoUsers() {
 
 export function LogInForm() {
   const router = useRouter();
+  const { setProfile } = useSession();
   return (
     <Form
       button="Log in"
       send={async ({ email = "", password = "" }) => {
-        await logIn({ email, password });
-        router.replace("/chat");
+        setProfile(await logIn({ email, password }));
+        router.replace("/");
       }}
     >
       <FormField name="email" label="Email" type="email" autoComplete="email" required />
