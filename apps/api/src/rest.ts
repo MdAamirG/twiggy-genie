@@ -1,4 +1,4 @@
-import { browseInput, browseRestaurants, searchOutput } from "@twiggy/core";
+import { browseInput, browseRestaurants, searchOutput, usualInput, usualOrder, usualOutput } from "@twiggy/core";
 import { type Tool, TOOLS } from "./tools.ts";
 
 type Route = { method: "GET" | "POST"; path: string; summary: string; status?: 201 };
@@ -25,6 +25,11 @@ const PAGE_ROUTES: (Route & Omit<Tool, "annotations">)[] = [
     ...{ method: "POST", path: "/api/restaurants/search", summary: "Search for the home page" },
     description: "The same search as /api/search, but with up to 20 restaurants, which is all of a city.",
     ...{ input: browseInput, output: searchOutput, run: browseRestaurants },
+  },
+  {
+    ...{ method: "GET", path: "/api/usual", summary: "See the user's usual order" },
+    description: "The dishes the user has ordered at least twice from their favourite restaurant, if it can be ordered now. Add them with /api/cart/items.",
+    ...{ input: usualInput, output: usualOutput, run: usualOrder },
   },
 ];
 

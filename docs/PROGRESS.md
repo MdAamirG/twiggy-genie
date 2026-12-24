@@ -53,7 +53,8 @@ live link.
 - [x] The order page follows its order live, over one stream per user (issue 41, D78)
 - [x] The chat shows where every order is, and tells each new status (issue 43, G3, D79, D106)
 - [ ] Profile (diet, allergens, budget, address + map pin), tokens for assistants
-- [ ] "Your usual from …?" (G2)
+- [x] "Your usual from …" on the home page (issue 45, D81)
+- [ ] Genie knows the usual (G2)
 - [ ] Dish photos; rider map
 
 ### Day 5 · Fri 25 Dec: evals + bonuses
