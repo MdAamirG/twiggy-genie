@@ -1416,6 +1416,25 @@ describe("a craving gets a choice", () => {
     expect([outputs[0], outputs[2]]).toMatchObject([{ error: { code: "VALIDATION_ERROR" } }, { error: { code: "VALIDATION_ERROR" } }]);
   });
 
+  test("a dish that is offered twice is left out once, whatever its size or restaurant, and the turn needs no second try", async () => {
+    const user = await newUser();
+    const [one, two] = await sweets(user);
+    genie.script.push({ calls: [search, offer([one.id, one.id, two.id])] }, { text: "Sorry." });
+    const { question, outputs } = await say(user, "something sweet");
+    expect(question!.options.map(({ label }) => label)).toEqual([one.name, two.name]);
+    expect(outputs[1]).toMatchObject({ offered: [{ id: one.id }, { id: two.id }] });
+    expect(genie.requests).toHaveLength(1);
+  });
+
+  test("offering only one dish is refused, with what else the search returned", async () => {
+    const user = await newUser();
+    const [one, two] = await sweets(user);
+    genie.script.push({ calls: [search, offer([one.id, one.id])] }, { text: "Hm." }, { calls: [["search_restaurants", { query: "medu vada" }], offer(["D0005", "D0005"])] }, { text: "Hm." });
+    const refusal = async (message: string) => JSON.stringify((await say(user, message)).outputs[1]);
+    expect(await refusal("something sweet")).toContain(two.name.split(" (")[0]);
+    expect(await refusal("a snack")).toMatch(/Offer only|add the best one/);
+  });
+
   test("G-BUTTON: a dish that search didn't return is never a button, whatever else the model has read or says", async () => {
     const user = await newUser();
     const [one, two] = await sweets(user);

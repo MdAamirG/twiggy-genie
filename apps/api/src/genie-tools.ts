@@ -187,11 +187,16 @@ export async function genieTools({ client, settings, user, language, now, messag
   }
 
   function offer({ question, dish_ids }: OfferDishes) {
-    const dishes = dish_ids.flatMap((id) => found.get(id) ?? []);
-    if (dishes.length < dish_ids.length) return failure("VALIDATION_ERROR", "Offer only dishes that search_restaurants returned in this turn.");
-    const different = new Set(dishes.map((dish) => withoutSize(dish.name)));
-    if (different.size === 1) return failure("VALIDATION_ERROR", `These are all ${[...different].join()}, so there is nothing to choose. Don't ask: add the best one.`);
-    if (different.size < dishes.length) return failure("VALIDATION_ERROR", "Two of these are the same dish. Leave one out, or offer another dish.");
+    const all = dish_ids.flatMap((id) => found.get(id) ?? []);
+    if (all.length < dish_ids.length) return failure("VALIDATION_ERROR", "Offer only dishes that search_restaurants returned in this turn.");
+    // The same dish again, in another size or from another restaurant, is left out. Refused, the model tried the same three up to five times.
+    const dishes = [...Map.groupBy(all, ({ name }) => withoutSize(name)).values()].map(([first]) => first!);
+    if (dishes.length === 1) {
+      const only = withoutSize(dishes[0]!.name);
+      const others = [...new Set([...found.values()].map(({ name }) => withoutSize(name)))].filter((name) => name !== only);
+      const next = others.length > 0 ? `Offer different dishes: the search also returned ${others.slice(0, 5).join(", ")}.` : "There is nothing to choose, so don't ask: add the best one.";
+      return failure("VALIDATION_ERROR", `These are all ${only}. ${next}`);
+    }
     const options = dishes.map(({ name, price, restaurant, eta_min }) => ({
       label: name,
       detail: `${rupees(price)} · ${restaurant} · ${eta_min} min`,
