@@ -44,7 +44,7 @@ const model = () => modelsFrom({ ...process.env, LLM_MODEL: name, LLM_FALLBACK_M
 // A free Gemma often refuses or takes long to start, so a development run asks it several times. A full run waits as long as the live link.
 const api = await startApi(options.full ? withFallback([model()]) : withFallback([model(), model(), model(), model()], { firstMs: 25_000, lastFirstMs: 45_000, stepMs: 60_000, skipMs: 1000 }));
 // Google allows a Gemini model 15 requests a minute, and Gemma 16,000 tokens, which is about one turn (D35).
-const pace = pacer(options.full ? { requests: 8, tokens: 200_000, retries: 1 } : { requests: 8, tokens: 1000, retries: 8, restMs: 10_000 });
+const pace = pacer(options.full ? { requests: 8, tokens: 200_000, retries: 1 } : { requests: 8, tokens: 1000, retries: 8, restMs: 30_000 });
 
 async function resultOf(script: EvalCase): Promise<Result> {
   try {
