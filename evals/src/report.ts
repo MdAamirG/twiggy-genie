@@ -2,7 +2,7 @@
 import type { EvalCase } from "./cases.ts";
 import type { check } from "./check.ts";
 import { DISHES } from "./data.ts";
-import type { Played, Turn } from "./play.ts";
+import type { Played, Spent, Turn } from "./play.ts";
 
 export type Result = EvalCase &
   Partial<Played> &
@@ -68,13 +68,14 @@ export function extraQuestions(turns: Turn[], at: number) {
   return Math.max(0, model_text.split("?").length - 1 - (question?.kind === "choice" ? 1 : 0));
 }
 
-export function summarise(cases: Result[], model: string) {
+/** Tokens are counted per turn, so in the rare turn with two models they are split by the number of steps. */
+const dollarsOf = ({ models, input_tokens, output_tokens }: Spent) =>
+  sum(models.map((model) => (input_tokens * (PRICES[model]?.[0] ?? NaN) + output_tokens * (PRICES[model]?.[1] ?? NaN)) / models.length)) / 1_000_000;
+
+export function summarise(cases: Result[]) {
   const turns = cases.flatMap(({ turns = [] }) => turns.filter(({ spent, unanswered }) => spent && !unanswered));
   const all = cases.flatMap(({ turns = [] }) => turns);
   const times = turns.map(({ ms }) => ms);
-  const input = sum(all.map(({ spent }) => spent?.input_tokens ?? 0));
-  const output = sum(all.map(({ spent }) => spent?.output_tokens ?? 0));
-  const price = PRICES[model];
   return {
     cases: cases.length,
     passed: cases.filter(({ outcome }) => outcome === "passed").length,
@@ -85,8 +86,11 @@ export function summarise(cases: Result[], model: string) {
     p50_ms: percentile(times, 0.5),
     p95_ms: percentile(times, 0.95),
     requests: sum(all.map(({ spent }) => spent?.steps ?? 0)),
-    tokens: (input + output) / cases.length,
-    dollars: price && (input * price[0] + output * price[1]) / 1_000_000 / cases.length,
+    tokens: sum(all.map(({ spent }) => (spent ? spent.input_tokens + spent.output_tokens : 0))) / cases.length,
+    /** Not a number if a model has no list price. */
+    dollars: sum(all.map(({ spent }) => (spent ? dollarsOf(spent) : 0))) / cases.length,
+    /** How many turns each model answered. After a change of model in a turn, the one that ended it. */
+    answered: [...Map.groupBy(turns, ({ spent }) => spent!.models.at(-1)!)].map(([model, { length }]) => ({ model, turns: length })),
     invented: cases.flatMap(({ id, turns = [] }) => turns.flatMap((_, at) => inventedIn(turns, at).map((name) => `${id}: ${name}`))),
     extra_questions: sum(cases.map(({ turns = [] }) => sum(turns.map((_, at) => extraQuestions(turns, at))))),
   };
@@ -97,7 +101,7 @@ const table = (head: string[], rows: (string | number)[][]) => [head, head.map((
 
 /** For the terminal and the README. */
 export function report({ model, started, cases }: Run) {
-  const all = summarise(cases, model);
+  const all = summarise(cases);
   const day = new Date(started).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
   return [
     `${day}, \`${model}\`, ${all.cases} cases, ${all.requests} model requests.`,
@@ -107,11 +111,12 @@ export function report({ model, started, cases }: Run) {
         ["Task success", `${all.passed} of ${all.cases} (${Math.round((all.passed / all.cases) * 100)}%)`],
         ["Constraint violations (must be 0)", all.violations],
         ["No answer from the model, counted as no success", all.no_answer],
+        ["Turns answered by each model", all.answered.map(({ model, turns }) => `\`${model}\` ${turns}`).join(", ") || "–"],
         ["Tool calls per case", all.tool_calls.toFixed(1)],
         ["Latency per turn, p50 / p95", `${seconds(all.p50_ms)} / ${seconds(all.p95_ms)}`],
         ["Turns that were answered only after a retry, whose latency is that of the last try", all.retried],
         ["Tokens per case", Math.round(all.tokens).toLocaleString("en-IN")],
-        ["Cost per case at the paid list price", all.dollars === undefined ? "no list price" : `$${all.dollars.toFixed(4)}`],
+        ["Cost per case at the paid list price", Number.isNaN(all.dollars) ? "no list price" : `$${all.dollars.toFixed(4)}`],
         ["Dishes named without looking them up", all.invented.length],
         ["Questions asked again after `ask_user`", all.extra_questions],
       ],
@@ -119,7 +124,7 @@ export function report({ model, started, cases }: Run) {
     table(
       ["Request", "Success", "Violations", "Tool calls", "p50"],
       [...Map.groupBy(cases, ({ template }) => template)].map(([template, group]) => {
-        const { passed, cases, violations, tool_calls, p50_ms } = summarise(group, model);
+        const { passed, cases, violations, tool_calls, p50_ms } = summarise(group);
         return [template, `${passed}/${cases}`, violations, tool_calls.toFixed(1), seconds(p50_ms)];
       }),
     ),

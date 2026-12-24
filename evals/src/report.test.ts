@@ -49,13 +49,19 @@ const cases = [
 ];
 
 test("the numbers of a run", () => {
-  expect(summarise(cases, "gemini-3.5-flash-lite")).toMatchObject({
+  expect(summarise(cases)).toMatchObject({
     ...{ cases: 3, passed: 1, no_answer: 1, violations: 1, requests: 4 },
     ...{ p50_ms: 1000, p95_ms: 3000 }, // neither the yes, which needs no model, nor the turn without an answer
     tool_calls: 1 / 3,
     dollars: expect.closeTo((2 * (9_000 * 0.3 + 1_000 * 2.5)) / 1e6 / 3, 8) as number,
   });
-  expect(summarise(cases, "gemma-4-31b-it").dollars).toBeUndefined();
+  const by = (...models: string[]) => summarise([result({ turns: [turn("x", { spent: { ...spent, models } })] })]);
+  expect(by("gemma-4-31b-it").dollars).toBeNaN();
+  // The fallback has a price of its own, and a turn with both is split.
+  const [first, second] = [(9_000 * 0.3 + 1_000 * 2.5) / 1e6, (9_000 * 0.25 + 1_000 * 1.5) / 1e6];
+  expect(by("gemini-3.1-flash-lite").dollars).toBeCloseTo(second, 8);
+  expect(by("gemini-3.5-flash-lite", "gemini-3.1-flash-lite").dollars).toBeCloseTo((first + second) / 2, 8);
+  expect(by("gemini-3.5-flash-lite", "gemini-3.1-flash-lite").answered).toEqual([{ model: "gemini-3.1-flash-lite", turns: 1 }]);
   expect([percentile([3, 1, 2, 4], 0.5), percentile([3, 1, 2, 4], 0.95), percentile([], 0.5)]).toEqual([2, 4, undefined]);
 });
 
@@ -63,6 +69,7 @@ test("the report goes between the README's markers, and nothing else changes", (
   const text = report({ model: "gemini-3.5-flash-lite", started: "2026-12-25T07:00:00Z", cases });
   expect(text).toContain("25 Dec 2026, `gemini-3.5-flash-lite`, 3 cases, 4 model requests.");
   expect(text).toContain("| Task success | 1 of 3 (33%) |");
+  expect(text).toContain("| Turns answered by each model | `gemini-3.5-flash-lite` 2 |");
   expect(text).toContain("| A | 1/2 | 1 | 0.5 | 1.0 s |");
   expect(text).toContain("| B | 0/1 | 0 | 0.0 | – |");
 

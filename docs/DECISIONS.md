@@ -1117,7 +1117,7 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
   which a second process couldn't do with PGlite, and nothing of an eval run reaches Neon.
 - **It waits between turns, not between requests.** D57 spaced the requests with `LLM_RPM`, which made the model wait inside a turn. That counted as latency
   and towards the 75 seconds a turn may take. A turn now begins once the last minute has room for it. `LLM_RPM` is gone, because nothing else used it.
-- **One model, without the fallbacks.** The numbers are then about one model, and visitors keep the other two while a run uses up the first one's minute. If the model is
+- **One model, without the fallbacks** (changed by D116). The numbers are then about one model, and visitors keep the other two while a run uses up the first one's minute. If the model is
   overloaded, a full run waits a minute and presses Retry once, as a visitor would. A turn's latency is that of the try that was answered, and the report counts such turns.
   A development run tries more often, because the free Gemma refuses about half of the requests.
 - **`--full` is needed for the live link's model.** Without it `gemini-*-flash-lite` is refused, so a development run can't use up a visitor's quota (D93).
@@ -1133,3 +1133,10 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **The scripted user never pays more than they said.** So a dinner for ₹400 after "under 350" fails, though asking about the total breaks no rule.
 - **Trade-off:** whether a reply admits that something isn't available is a matter of words such as "no", "closest" or "nahi". A model as a judge would read it better, but
   not the same way twice.
+
+### D116 · A full run has the live link's fallback, and says which model answered (changes D114) ✅ 25 Dec
+- **Context:** D114 played a full run on one model alone. Asked by the owner on 25 Dec: do as live Genie does, so that a run doesn't end when the first model is out of quota.
+- **Decision:** `gemini-3.5-flash-lite` first, then `gemini-3.1-flash-lite`, with the live link's waiting times. The third model, on OpenRouter, stays for visitors.
+- **The report counts the turns that each model answered,** and prices each at its own rate. The JSON names the model of every step.
+- **`--failed-only <run>`** plays the cases that failed in a run, to check a fix for a few requests. Only a complete run can write the README or be committed.
+- **Trade-off:** the numbers are about Genie as visitors meet it, no longer about one model. A run also uses up some of the second model's quota.

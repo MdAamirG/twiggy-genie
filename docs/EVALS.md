@@ -8,11 +8,12 @@ average tool calls, latency and cost.
 ```
 pnpm evals                      # all cases on LLM_MODEL from .env, for development (D93)
 pnpm evals --only 1-7,12,m3     # some of them
-pnpm evals --full               # all cases on the live link's model. Uses its quota for the day, and writes the README's table
+pnpm evals --full               # all cases on the live link's first two models (D116). Uses their quota for the day, and writes the README's table
 pnpm evals --full --resume evals/runs/<file>.json   # goes on with a run that stopped, and repeats cases without an answer
+pnpm evals --full --failed-only evals/runs/<file>.json   # only the cases that failed in that run, to check a fix
 ```
 
-A full run belongs shortly before 1:30 PM India time, when the live link's quota is renewed. Development runs are saved as `.tmp.json`, which git ignores.
+A full run belongs shortly before 1:30 PM India time, when the live link's quota is renewed. Development runs and runs of some cases are saved as `.tmp.json`, which git ignores.
 
 **Before a full run:** it needs about 200 model requests, 350 at most, of the 500 a day that it shares with the live link, and takes 30 to 40 minutes. Both are estimates from the
 first development cases (2 to 3 requests for each message). `caffeinate -i pnpm evals --full` keeps a Mac awake meanwhile. Afterwards, commit the README and the run's JSON.
