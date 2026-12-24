@@ -119,7 +119,8 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-genie-web-beta.vercel.a
 | nonveg@example.com | `twiggy-nonveg-demo` | Non-veg, ₹1,000 budget, Delhi |
 
 These accounts are public and shared, so don't put anything personal in them. Their profiles can't be changed for now, and
-their carts are emptied daily and after an hour without a change.
+their carts are emptied daily and after an hour without a change. Each has three past orders, which always stay. Orders that visitors
+place on them are cleared daily, once they are 24 hours old.
 
 ## Feature status
 

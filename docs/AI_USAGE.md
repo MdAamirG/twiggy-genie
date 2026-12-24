@@ -34,3 +34,4 @@ every line shipped is understood.
 | 23 Dec | Claude Code | Issue 33: checked Genie on the live site, found a swap that kept both dishes, then built `swap_dish` and the lock on demo profiles as I asked, tests first; a Genie order in the smoke test (D96, D97) | _To be filled in by me after review_ |
 | 23 Dec | Claude Code | Demo carts and their chat allergies are emptied daily and after an idle hour, as I asked, tests first (D98) | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 35: colours, logo, header, landing page; checked in Chrome at 375 and 1280 px (D99, D100) | _To be filled in by me after review_ |
+| 24 Dec | Claude Code | Built issue 44, tests first: past orders for the demo users, visitors' orders cleared daily (D101) | _To be filled in by me after review_ |

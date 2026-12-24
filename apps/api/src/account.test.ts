@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanUp, DEMO_USERS, ensureDemoUsers } from "@twiggy/core";
-import { authTokens, eq, users } from "@twiggy/db";
+import { asc, authTokens, dishes, eq, orderItems, orders, restaurants, users } from "@twiggy/db";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import * as web from "../../web/lib/options.ts";
 import { startApi } from "./testing.ts";
@@ -535,6 +535,76 @@ describe("demo users", () => {
       expect(byEmail(await demoRows())).toEqual(byEmail(before));
     }
     expect((await api.send("GET", "/api/profile", { cookie })).status).toBe(200);
+  });
+
+  describe("G-DEMO: their past orders", () => {
+    const all = async () => ({
+      orders: await api.db.select().from(orders).orderBy(asc(orders.id)),
+      items: await api.db.select().from(orderItems).orderBy(asc(orderItems.order_id), asc(orderItems.dish_id)),
+    });
+    const order = async (cookie: string) => {
+      await api.send("POST", "/api/cart/items", { cookie, body: { dish_id: "D0005" } });
+      const { confirmation_id } = await json(api.send("POST", "/api/orders/preview", { cookie }));
+      return (await json(api.send("POST", "/api/orders", { cookie, body: { confirmation_id } }))).order_id as string;
+    };
+    const demoCookie = async () => cookieOf(await logIn(DEMO_USERS[0]!.email, DEMO_USERS[0]!.password));
+
+    test("three delivered ones each, safe for them, from an open restaurant in their city, with a dish in common", async () => {
+      await ensureDemoUsers(api.db, NOON);
+      for (const { email, password } of DEMO_USERS) {
+        const [user] = await api.db.select().from(users).where(eq(users.email, email));
+        const past = await api.db.select().from(orders).where(eq(orders.user_id, user!.id));
+        expect(past).toHaveLength(3);
+        expect(new Set(past.map(({ restaurant_id }) => restaurant_id)).size).toBe(1);
+        const [restaurant] = await api.db.select().from(restaurants).where(eq(restaurants.id, past[0]!.restaurant_id));
+        expect(restaurant).toMatchObject({ city: user!.city, is_open: true });
+
+        const cookie = cookieOf(await logIn(email, password));
+        const menu = (await json(api.send("GET", `/api/restaurants/${restaurant!.id}/menu`, { cookie }))) as { dishes: { id: string; safe_for_you: boolean }[] };
+        const times = new Map<string, number>();
+        for (const { id, total } of past) {
+          expect(await json(api.send("GET", `/api/orders/${id}`, { cookie }))).toMatchObject({ status: "DELIVERED", total });
+          const lines = await api.db.select().from(orderItems).innerJoin(dishes, eq(dishes.id, orderItems.dish_id)).where(eq(orderItems.order_id, id));
+          expect(lines.reduce((sum, { order_items: line }) => sum + line.price * line.quantity, 0)).toBe(total);
+          expect(total).toBeLessThanOrEqual(user!.default_budget!);
+          for (const line of lines) {
+            expect(line.order_items).toMatchObject({ name: line.dishes.name, price: line.dishes.price });
+            expect(menu.dishes.find((dish) => dish.id === line.dishes.id)?.safe_for_you, line.dishes.id).toBe(true);
+            times.set(line.dishes.id, (times.get(line.dishes.id) ?? 0) + 1);
+          }
+        }
+        expect(Math.max(...times.values())).toBe(3);
+      }
+    });
+
+    test("a restart puts them back, and changes nothing when they are all there", async () => {
+      await ensureDemoUsers(api.db, NOON);
+      const before = await all();
+      const [first] = before.orders;
+      await api.db.delete(orders).where(eq(orders.id, first!.id));
+      await api.db.update(orders).set({ total: 1 }).where(eq(orders.id, before.orders[1]!.id));
+      for (let n = 0; n < 2; n++) {
+        await ensureDemoUsers(api.db, NOON);
+        expect(await all()).toEqual(before);
+      }
+    });
+
+    test("the daily cleanup deletes visitors' orders after 24 hours, but never these, nor an ordinary user's", async () => {
+      await cleanUp(api.db, NOON);
+      const seeded = await all();
+      const demo = await order(await demoCookie());
+      const own = await order((await member({ address: "1 Test Road" })).cookie);
+
+      await cleanUp(api.db, new Date(NOON.getTime() + DAY));
+      expect((await all()).orders.map(({ id }) => id)).toEqual(expect.arrayContaining([demo, own]));
+      for (const later of [DAY + 1, 1000 * DAY]) {
+        await cleanUp(api.db, new Date(NOON.getTime() + later));
+        const left = await all();
+        expect(left.orders.filter(({ id }) => id !== own)).toEqual(seeded.orders);
+        expect(left.items.filter(({ order_id }) => order_id !== own)).toEqual(seeded.items);
+        expect(left.orders.some(({ id }) => id === own)).toBe(true);
+      }
+    });
   });
 
   describe("G-DEMO: a cart, and the allergies said in the chat, don't stay for the next visitor", () => {

@@ -1008,3 +1008,8 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **A tab that is shown again asks who is logged in.** All tabs share one login, so if another tab changed it, the page loads afresh.
 - **On a phone the header isn't fixed,** because with the address it would take a sixth of the screen. Its links have a word under the icon.
 - **No dark mode:** the "dark" classes that came with the components stay off.
+
+### D101 · The demo users' past orders (details of D82) ✅ 24 Dec
+- **One restaurant each,** with a favourite in all three orders: Paneer Butter Masala, Idli Sambar and Butter Chicken.
+- **Prices and names come from the dataset** at every start, so an order can't disagree with the menu.
+- **"The latest order" of a demo user is now a delivered one from December,** when no visitor has ordered in the last day. Before, there was none.
