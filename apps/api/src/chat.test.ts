@@ -1038,6 +1038,31 @@ describe("G-CONSENT: code places the order, only after a yes to the question ask
     expect(await ordersOf(user)).toMatchObject([{ total: (question as Consent).total }]);
   });
 
+  test("G-CONSENT: an order's new status isn't a message: a yes after one counts for the preview, or for nothing (D79)", async () => {
+    const { user, chat_id } = await previewed();
+    await say(user, "yes", chat_id);
+    api.clock.now = new Date(api.clock.now.getTime() + 60_000);
+    const [order] = await ordersOf(user);
+    expect(await (await api.send("GET", "/api/orders/latest", user)).json()).toMatchObject({ order_id: order!.id, status: "ACCEPTED" });
+    const saved = async () => ((await (await api.send("GET", `/api/chat/${chat_id}`, user)).json()) as { messages: object[] }).messages.length;
+    const before = await saved();
+    genie.requests.length = 0;
+    genie.script.push({ text: "Anything else?" });
+    await say(user, "yes", chat_id);
+    expect(await ordersOf(user)).toHaveLength(1);
+    expect(before).toBe(4);
+    const chat = genie.requests[0]!.prompt.filter(({ role }) => role !== "system"); // its summary names every order's status (D54)
+    expect(JSON.stringify(chat)).not.toMatch(/accepted/i);
+
+    // With a preview open, the first order moves on, and a yes still answers the preview.
+    await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001" } });
+    genie.script.push({ calls: [["preview_order", {}]] }, { text: "Here it is." });
+    expect((await say(user, "show me the order", chat_id)).question?.kind).toBe("consent");
+    api.clock.now = new Date(api.clock.now.getTime() + 60_000);
+    await say(user, "yes", chat_id);
+    expect(await ordersOf(user)).toHaveLength(2);
+  });
+
   test("a second yes after an order places nothing more", async () => {
     const { user, chat_id } = await previewed();
     await say(user, "yes", chat_id);

@@ -51,7 +51,7 @@ live link.
 - [x] Checkout: the exact order, one press, and the order's page (issue 42, D83, D105)
 - [x] An order's own page, with its timeline and cancelling (issue 40)
 - [x] The order page follows its order live, over one stream per user (issue 41, D78)
-- [ ] SSE tracking pushed into chat (G3)
+- [x] The chat shows where every order is, and tells each new status (issue 43, G3, D79, D106)
 - [ ] Profile (diet, allergens, budget, address + map pin), tokens for assistants
 - [ ] "Your usual from …?" (G2)
 - [ ] Dish photos; rider map

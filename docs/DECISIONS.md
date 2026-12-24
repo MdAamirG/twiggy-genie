@@ -1044,3 +1044,11 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **After a lost connection** the page keeps the preview, even if the cart is empty by then. Pressing again either places the order or
   leads to the one that was placed (`CONFIRMATION_USED`).
 - **After ordering,** the browser's back button skips the page, because its cart is gone.
+
+### D106 · Which news the chat tells ✅ 24 Dec
+- **Decision:** an order seen for the first time adds no line, whether it was there when the chat opened or was placed since: the card
+  shows it. Each later status adds one. If the page missed some while it wasn't connected, only the latest is told.
+- **Finding orders** costs one request when the chat opens, when the user returns to it and after Genie places an order. The stream is
+  opened only if an order is on its way, so an idle chat keeps nothing awake (D37).
+- **Trade-off:** an order placed by another assistant, while the chat is open and nothing else is on its way, shows up when the user
+  returns to the page.

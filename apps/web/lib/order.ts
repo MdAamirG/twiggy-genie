@@ -22,6 +22,16 @@ export const STATUS_NAMES: Record<Status, string> = {
   CANCELLED: "Cancelled",
 };
 
+/** One line for a new status. */
+export function newsOf({ status, restaurant: { name } }: Pick<Order, "status" | "restaurant">) {
+  if (status === "ACCEPTED") return `${name} has accepted your order.`;
+  if (status === "PREPARING") return `${name} is preparing your food.`;
+  if (status === "OUT_FOR_DELIVERY") return `Your food from ${name} is on its way.`;
+  if (status === "DELIVERED") return `Your food from ${name} has been delivered.`;
+  if (status === "CANCELLED") return `Your order from ${name} was cancelled.`;
+  return `${name} has your order.`;
+}
+
 export const isActive = ({ status }: Pick<Order, "status">) => status !== "DELIVERED" && status !== "CANCELLED";
 /** Core decides (D31). This only hides the button once it is no use. */
 export const canCancel = ({ status }: Order) => isActive({ status }) && status !== "OUT_FOR_DELIVERY";

@@ -3,10 +3,11 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, getToolName, isTextUIPart, isToolUIPart, type UIMessage } from "ai";
 import { ArrowRight, ChevronRight } from "lucide-react";
-import { type SubmitEvent, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, type SubmitEvent, useEffect, useRef, useState } from "react";
 import { AllergyCard } from "@/components/allergy-card";
 import { useCart } from "@/components/cart";
 import { CartPanel } from "@/components/cart-panel";
+import { OrderStatus, useActiveOrders } from "@/components/order-status";
 import { PreviewCard } from "@/components/preview-card";
 import { useSession } from "@/components/session";
 import { ToolCard } from "@/components/tool-card";
@@ -15,6 +16,7 @@ import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ApiError, callApi, CHAT_KEY, errorFrom, forgetChat, type Profile } from "@/lib/api";
 import { countOf, type Preview, rupees } from "@/lib/cart";
+import { STATUS_NAMES } from "@/lib/order";
 
 /** What Genie asked, with a button for each answer. A tap sends the button's message, as if it had been typed. */
 type Question = {
@@ -98,6 +100,17 @@ function Answers({ question, disabled, onAnswer }: { question: Question; disable
   );
 }
 
+/** Something that phones show folded, above the message box. */
+const Fold = ({ summary, children }: { summary: ReactNode; children: ReactNode }) => (
+  <details className="group rounded-lg bg-secondary lg:hidden">
+    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-lg px-3 py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+      <ChevronRight aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-90" />
+      {summary}
+    </summary>
+    <div className="max-h-[40dvh] overflow-auto px-3 pb-3">{children}</div>
+  </details>
+);
+
 export function Conversation({ profile }: { profile: Profile }) {
   const { setProfile } = useSession();
   const end = useRef<HTMLDivElement>(null);
@@ -163,6 +176,7 @@ export function Conversation({ profile }: { profile: Profile }) {
   function startAfresh() {
     forgetChat();
     setMessages([]);
+    setNews([]);
     clearError();
     setFetching(false);
   }
@@ -170,6 +184,24 @@ export function Conversation({ profile }: { profile: Profile }) {
   const { cart, refresh } = useCart();
   const changes = cartChanges(messages);
   useEffect(() => void refresh(), [changes, refresh]);
+
+  /** Lines about orders (D79). They live only on this page: the server never gets them, so they can't touch what a yes means. */
+  const [news, setNews] = useState<{ after: number; text: string }[]>([]);
+  const orders = useActiveOrders(changes, (text) => setNews((lines) => [...lines, { after: messages.length, text }]));
+  useEffect(() => {
+    // Only for a reader at the end of the chat. Anyone reading further up stays there.
+    const { scrollHeight, scrollTop, clientHeight } = document.documentElement;
+    if (news.length > 0 && scrollHeight - scrollTop - clientHeight < 200) end.current?.scrollIntoView({ block: "end" });
+  }, [news]);
+  const newsAfter = (count: number) =>
+    news.map(
+      ({ after, text }, index) =>
+        after === count && (
+          <p key={index} className="border-l-4 border-primary pl-3 font-semibold">
+            {text}
+          </p>
+        ),
+    );
 
   useEffect(() => {
     if (messages.length > 0) end.current?.scrollIntoView({ block: "end" });
@@ -216,6 +248,7 @@ export function Conversation({ profile }: { profile: Profile }) {
         </div>
         <div
           role="log"
+          aria-live="polite"
           aria-label="Chat with Genie"
           aria-busy={busy}
           className="flex flex-1 flex-col gap-6"
@@ -240,41 +273,45 @@ export function Conversation({ profile }: { profile: Profile }) {
               ))}
             </div>
           )}
-          {messages.map((message) => (
-            <div key={message.id} className="space-y-3">
-              <span className="sr-only">{message.role === "user" ? "You:" : "Genie:"}</span>
-              {message.role === "user" ? (
-                <p className="ml-auto w-fit max-w-[85%] rounded-xl bg-primary px-4 py-2 text-lg break-words whitespace-pre-wrap text-primary-foreground">
-                  {textOf(message)}
-                </p>
-              ) : (
-                message.parts.map((part, index) => {
-                  if (part.type === "data-question") {
-                    const question = part.data;
-                    const preview = previewOf(message, question);
-                    // Only the latest question can be answered.
-                    const answers = message === messages.at(-1) && (
-                      <Answers key={question.confirmation_id} question={question} disabled={busy} onAnswer={(answer) => send(answer, question.confirmation_id)} />
+          {newsAfter(0)}
+          {messages.map((message, at) => (
+            <Fragment key={message.id}>
+              <div className="space-y-3">
+                <span className="sr-only">{message.role === "user" ? "You:" : "Genie:"}</span>
+                {message.role === "user" ? (
+                  <p className="ml-auto w-fit max-w-[85%] rounded-xl bg-primary px-4 py-2 text-lg break-words whitespace-pre-wrap text-primary-foreground">
+                    {textOf(message)}
+                  </p>
+                ) : (
+                  message.parts.map((part, index) => {
+                    if (part.type === "data-question") {
+                      const question = part.data;
+                      const preview = previewOf(message, question);
+                      // Only the latest question can be answered.
+                      const answers = message === messages.at(-1) && (
+                        <Answers key={question.confirmation_id} question={question} disabled={busy} onAnswer={(answer) => send(answer, question.confirmation_id)} />
+                      );
+                      return preview ? (
+                        <PreviewCard key={index} preview={preview}>
+                          {answers}
+                        </PreviewCard>
+                      ) : (
+                        <div key={index}>{answers}</div>
+                      );
+                    }
+                    if (part.type === "data-allergies") return <AllergyCard key={index} allergens={part.data.allergens} profile={profile} onSaved={setProfile} />;
+                    if (isToolUIPart(part)) return <ToolCard key={part.toolCallId} name={getToolName(part)} call={part} running={busy} />;
+                    if (!isTextUIPart(part) || !part.text || brokeOff(message.parts, index)) return null;
+                    return (
+                      <p key={index} className="max-w-[60ch] text-lg break-words whitespace-pre-wrap">
+                        {part.text}
+                      </p>
                     );
-                    return preview ? (
-                      <PreviewCard key={index} preview={preview}>
-                        {answers}
-                      </PreviewCard>
-                    ) : (
-                      <div key={index}>{answers}</div>
-                    );
-                  }
-                  if (part.type === "data-allergies") return <AllergyCard key={index} allergens={part.data.allergens} profile={profile} onSaved={setProfile} />;
-                  if (isToolUIPart(part)) return <ToolCard key={part.toolCallId} name={getToolName(part)} call={part} running={busy} />;
-                  if (!isTextUIPart(part) || !part.text || brokeOff(message.parts, index)) return null;
-                  return (
-                    <p key={index} className="max-w-[60ch] text-lg break-words whitespace-pre-wrap">
-                      {part.text}
-                    </p>
-                  );
-                })
-              )}
-            </div>
+                  })
+                )}
+              </div>
+              {newsAfter(at + 1)}
+            </Fragment>
           ))}
           {busy && (
             <p role="status" className="text-sm text-muted-foreground">
@@ -291,16 +328,15 @@ export function Conversation({ profile }: { profile: Profile }) {
           <div ref={endOfLog} tabIndex={-1} className="outline-none" />
         </div>
         <div className="sticky bottom-0 space-y-2 bg-background py-4">
+          {orders[0] && (
+            <Fold summary={orders.length > 1 ? `Orders: ${orders.length}, latest: ${STATUS_NAMES[orders[0].status]}` : `Order: ${STATUS_NAMES[orders[0].status]}`}>
+              <OrderStatus orders={orders} />
+            </Fold>
+          )}
           {cart && (
-            <details className="group rounded-lg bg-secondary lg:hidden">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-lg px-3 py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                <ChevronRight aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-90" />
-                {summary}
-              </summary>
-              <div className="max-h-[40dvh] overflow-auto px-3 pb-3">
-                <CartPanel cart={cart} />
-              </div>
-            </details>
+            <Fold summary={summary}>
+              <CartPanel cart={cart} />
+            </Fold>
           )}
           <form
             className="flex gap-2"
@@ -324,10 +360,20 @@ export function Conversation({ profile }: { profile: Profile }) {
         </div>
         <div ref={end} />
       </div>
-      {cart && (
-        <aside aria-label="Your cart" className="sticky top-24 hidden h-fit max-h-[calc(100dvh-7rem)] overflow-y-auto lg:block">
-          <h2 className="mb-3 border-b-4 border-primary pb-1 text-xl font-bold">Your cart</h2>
-          <CartPanel cart={cart} />
+      {(cart || orders.length > 0) && (
+        <aside aria-label="Your orders and cart" className="sticky top-24 hidden h-fit max-h-[calc(100dvh-7rem)] space-y-8 overflow-y-auto lg:block">
+          {orders.length > 0 && (
+            <section>
+              <h2 className="mb-3 border-b-4 border-primary pb-1 text-xl font-bold">{orders.length > 1 ? "Your orders" : "Your order"}</h2>
+              <OrderStatus orders={orders} />
+            </section>
+          )}
+          {cart && (
+            <section>
+              <h2 className="mb-3 border-b-4 border-primary pb-1 text-xl font-bold">Your cart</h2>
+              <CartPanel cart={cart} />
+            </section>
+          )}
         </aside>
       )}
     </div>

@@ -43,3 +43,4 @@ every line shipped is understood.
 | 24 Dec | Claude Code | Built issue 40: the page of an order | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 41, tests first: the live stream of orders and the page that follows it (D78) | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 42: checkout, tried in a browser with a changed cart, an expired preview, a lost answer and no address | _To be filled in by me after review_ |
+| 24 Dec | Claude Code | Built issue 43: the order card and status lines in the chat, with a test that they never count as Genie's question (G-CONSENT) | _To be filled in by me after review_ |
