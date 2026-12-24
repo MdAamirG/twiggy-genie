@@ -1,42 +1,42 @@
 import { useEffect, useRef } from "react";
-import { isActive, type Order } from "@/lib/order";
+import type { Order } from "@/lib/order";
 
-/**
- * Calls `show` with the user's active orders at once, and again whenever one of them changes (D78). Changing `nudge` looks again, for when an
- * order may have been placed since. The browser connects again by itself when a stream ends, until no order is active.
- */
-export function useLiveOrders(show: (orders: Order[]) => void, nudge: unknown) {
-  const latest = useRef(show);
+type Watch = {
+  /** Gets the user's active orders at once, and again whenever one of them changes. */
+  show: (orders: Order[]) => void;
+  /** The stream was refused. Looks up what became of the order, since it may have ended meanwhile. */
+  lost: () => void;
+  /** Whether there is an order to follow. */
+  active: boolean;
+};
+
+/** Follows the user's orders live (D78). The browser connects again by itself when a stream ends. After a refusal, such as during a release, we do. */
+export function useLiveOrders({ show, lost, active }: Watch) {
+  const latest = useRef({ show, lost });
   useEffect(() => {
-    latest.current = show;
+    latest.current = { show, lost };
   });
   useEffect(() => {
-    let source: EventSource | undefined;
+    if (!active) return;
+    let source: EventSource;
     let retry: ReturnType<typeof setTimeout>;
-    /** Whether an order was on its way when we last heard. If so, a refused connection is a fault, such as a release of the API. */
-    let active = false;
     function connect() {
       clearTimeout(retry);
-      if (source && source.readyState !== EventSource.CLOSED) return;
       source = new EventSource("/api/events");
-      source.onmessage = ({ data }: MessageEvent<string>) => {
-        const { orders } = JSON.parse(data) as { orders: Order[] };
-        active = orders.some(isActive);
-        latest.current(orders);
-      };
+      source.onmessage = ({ data }: MessageEvent<string>) => latest.current.show((JSON.parse(data) as { orders: Order[] }).orders);
       source.onerror = () => {
-        if (active && source?.readyState === EventSource.CLOSED) retry = setTimeout(connect, 4000);
+        if (source.readyState !== EventSource.CLOSED) return;
+        clearTimeout(retry);
+        retry = setTimeout(() => {
+          latest.current.lost();
+          connect();
+        }, 4000);
       };
     }
-    const look = () => {
-      if (document.visibilityState === "visible") connect();
-    };
     connect();
-    document.addEventListener("visibilitychange", look);
     return () => {
-      document.removeEventListener("visibilitychange", look);
       clearTimeout(retry);
-      source?.close();
+      source.close();
     };
-  }, [nudge]);
+  }, [active]);
 }

@@ -10,7 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { type ApiError, callApi } from "@/lib/api";
 import { useLiveOrders } from "@/lib/live-orders";
-import { canCancel, clockTime, day, type Order, STATUS_NAMES } from "@/lib/order";
+import { canCancel, clockTime, day, isActive, type Order, STATUS_NAMES } from "@/lib/order";
 
 export const OrderPage = ({ id }: { id: string }) => <Member>{() => <OrderOf id={id} />}</Member>;
 
@@ -22,27 +22,41 @@ function OrderOf({ id }: { id: string }) {
   const [refusal, setRefusal] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
 
-  const load = useCallback(() => {
+  /** How many times the order was set, so that a slow answer can't replace a newer state. */
+  const version = useRef(0);
+  const show = useCallback((next: Order) => {
+    version.current++;
+    setOrder(next);
     setProblem(undefined);
-    return callApi<Order>("GET", `/api/orders/${encodeURIComponent(id)}`).then(setOrder, setProblem);
-  }, [id]);
+  }, []);
+  const load = useCallback(() => {
+    const before = version.current;
+    return callApi<Order>("GET", `/api/orders/${encodeURIComponent(id)}`).then((next) => {
+      if (version.current === before) show(next);
+    }, setProblem);
+  }, [id, show]);
   useEffect(() => {
     void load();
     const look = () => void (document.visibilityState === "visible" && load());
     document.addEventListener("visibilitychange", look);
     return () => document.removeEventListener("visibilitychange", look);
   }, [load]);
-  useLiveOrders((orders) => {
-    const now = orders.find(({ order_id }) => order_id === id);
-    if (now) setOrder(now);
-  }, id);
+  useLiveOrders({
+    show: (orders) => {
+      const now = orders.find(({ order_id }) => order_id === id);
+      if (now) show(now);
+      else void load(); // it ended while we weren't connected, and another one is active
+    },
+    lost: () => void load(),
+    active: order !== undefined && isActive(order) && problem?.code !== "UNAUTHORIZED",
+  });
 
   async function cancel() {
     if (cancelling) return;
     setCancelling(true);
     setRefusal(undefined);
     try {
-      setOrder(await callApi<Order>("POST", `/api/orders/${encodeURIComponent(id)}/cancel`));
+      show(await callApi<Order>("POST", `/api/orders/${encodeURIComponent(id)}/cancel`));
     } catch (thrown) {
       const { code, message } = thrown as ApiError;
       setRefusal(code === "CANNOT_CANCEL" ? "It’s too late to cancel: the food is already on its way." : message);
@@ -61,7 +75,10 @@ function OrderOf({ id }: { id: string }) {
           <>
             <FieldError>{missing ? "We couldn’t find that order." : problem.message}</FieldError>
             <div className="flex gap-2">
-              {!missing && <Button onClick={() => void load()}>Try again</Button>}
+              {!missing && <Button onClick={() => {
+                    setProblem(undefined);
+                    void load();
+                  }}>Try again</Button>}
               <Link href="/" className={buttonVariants({ variant: "outline" })}>
                 See restaurants
               </Link>
@@ -105,7 +122,7 @@ function OrderOf({ id }: { id: string }) {
               Cancel order
             </Button>
           )}
-          <FieldError className="mt-4">{refusal}</FieldError>
+          <FieldError className="mt-4">{problem?.code === "UNAUTHORIZED" ? problem.message : refusal}</FieldError>
           {simulation_note && <p className="mt-6 max-w-[52ch] text-sm text-muted-foreground">Simulated delivery: the clock runs faster than in real life.</p>}
         </section>
         <section aria-labelledby="bill">
@@ -127,7 +144,7 @@ function OrderOf({ id }: { id: string }) {
           if (status === "CANCELLED") heading.current?.focus(); // the button that opened this is gone
         }}
       >
-        <p className="text-lg">{restaurant.name} stops preparing it, and your cart stays empty.</p>
+        <p className="text-lg">{restaurant.name} won’t deliver it. The dishes don’t go back into your cart.</p>
         <div className="mt-5 flex flex-wrap gap-2">
           <Button disabled={cancelling} focusableWhenDisabled onClick={() => void cancel()}>
             Cancel order

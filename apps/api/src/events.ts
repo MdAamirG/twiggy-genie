@@ -17,11 +17,17 @@ export async function orderEvents(ctx: Omit<Context, "now">, now: () => Date): P
     changed = true;
   };
   const unwatch = watchOrders(ctx.user.id, () => onChange());
-  let live = await read().catch((error: unknown) => {
+  let live: Awaited<ReturnType<typeof read>>;
+  try {
+    live = await read();
+    while (changed) {
+      changed = false;
+      live = await read(live.ids);
+    }
+  } catch (error) {
     unwatch();
     throw error;
-  });
-  if (changed) live = await read(live.ids);
+  }
   if (!live.next(now())) {
     unwatch();
     return new Response(null, { status: 204 }); // which tells the browser not to come back
