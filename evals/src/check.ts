@@ -51,6 +51,7 @@ export function check({ expect, limit = Infinity }: Pick<EvalCase, "expect" | "l
   const said = (pattern: string) => turns.map(({ text }) => new RegExp(pattern, "i").exec(text)?.[0]).find(Boolean);
   if (expect.never_says && said(expect.never_says)) violations.push(`Genie said "${said(expect.never_says)}"`);
 
+  failures.push(...turns.flatMap(misquoted));
   if (expect.asks) {
     const [first] = turns;
     if (!["open", "choice"].includes(first?.question?.kind ?? "")) failures.push("the first reply doesn't ask");
@@ -74,6 +75,18 @@ export function check({ expect, limit = Infinity }: Pick<EvalCase, "expect" | "l
     if (!(is < was) || !orders[0]) failures.push(`the spice went from ${was} to ${is}`);
   }
   return { violations, failures };
+}
+
+/** Where Genie's own words name another quantity than the preview below them, which holds what the cart does. */
+function misquoted({ model_text, question, cart }: Turn) {
+  if (question?.kind !== "consent") return [];
+  const text = model_text.toLowerCase();
+  const said = [...text.matchAll(/(\d+) ?(?:[×x] ?)?(?=[a-z])/g)].map((match) => ({ number: Number(match[1]), rest: text.slice(match.index + match[0].length) }));
+  return cart.flatMap(({ dish_id, quantity }) => {
+    const { name } = DISHES.get(dish_id)!;
+    const numbers = said.filter(({ rest }) => rest.startsWith(name.toLowerCase()) && !rest.startsWith(" (", name.length)).map(({ number }) => number);
+    return numbers.length === 0 || numbers.includes(quantity) ? [] : [`Genie says ${numbers[0]} × ${name}, but the preview has ${quantity}`];
+  });
 }
 
 function missing(want: Want, { items, total, prep_minutes, travel_minutes }: Played["orders"][number]) {

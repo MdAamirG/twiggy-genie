@@ -171,3 +171,17 @@ test("what a city can't have is known from the dataset (docs/DATASET.md)", () =>
   expect(admits).toEqual([3, 5, 10, 12, 15, 17, 19, 20, 24, 26, 29, 31, 33, 34, 38, 40]);
   expect(canHave({ quantity: 2, name: "chicken biryani" }, { diet: "nonveg", allergens: [], city: "Mumbai" }, 100)).toBe(false);
 });
+
+describe("the quantity that Genie names in a preview", () => {
+  const says = (model_text: string, quantity = 1, dish_id = "D0001") => judge({ ...ordered({ orders: [] }), turns: [turn("a dosa", { model_text, question: consent(343), cart: [{ dish_id, quantity }] })] }).failures;
+  test.each(["1 × Mysore Masala Dosa, for one.", "I've added a Mysore Masala Dosa.", "Now 2 × Mysore Masala Dosa instead of 1 × Mysore Masala Dosa."])("is right: %s", (text) => {
+    expect(says(text, text.startsWith("Now") ? 2 : 1)).toEqual([]);
+  });
+  test.each(["2 × Mysore Masala Dosa, for two.", "2x mysore masala dosa", "I added 2 Mysore Masala Dosa."])("is wrong: %s", (text) => {
+    expect(says(text)).toEqual(["Genie says 2 × Mysore Masala Dosa, but the preview has 1"]);
+  });
+  test("isn't mixed up with a longer name", () => {
+    // D0008 is a Masala Dosa (Regular), and D0019 a Masala Dosa (Special).
+    expect(says("2 × Masala Dosa (Special) was too much.", 1, "D0008")).toEqual([]);
+  });
+});
