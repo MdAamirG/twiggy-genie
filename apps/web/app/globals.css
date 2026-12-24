@@ -20,8 +20,8 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-marigold: var(--marigold);
-  --color-marigold-foreground: var(--marigold-foreground);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -33,27 +33,28 @@
 }
 
 :root {
-  /* Aubergine, marigold and warm white (D76). Red and green are left for the veg marks. */
-  --background: oklch(0.985 0.008 85);
-  --foreground: oklch(0.24 0.045 335);
+  /* Teal, apricot and near-white (D103). Red and green are left for the veg marks. */
+  --background: oklch(0.99 0.004 60);
+  --foreground: oklch(0.22 0.03 205);
   --card: oklch(1 0 0);
   --card-foreground: var(--foreground);
   --popover: oklch(1 0 0);
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.34 0.11 335);
-  --primary-foreground: oklch(0.985 0.008 85);
-  --secondary: oklch(0.945 0.025 335);
-  --secondary-foreground: oklch(0.34 0.11 335);
-  --muted: oklch(0.955 0.012 80);
-  --muted-foreground: oklch(0.46 0.03 335);
-  --accent: oklch(0.945 0.025 335);
-  --accent-foreground: oklch(0.34 0.11 335);
-  --marigold: oklch(0.82 0.16 80);
-  --marigold-foreground: oklch(0.24 0.07 335);
+  --primary: oklch(0.34 0.065 205);
+  --primary-foreground: oklch(0.99 0.004 60);
+  --secondary: oklch(0.945 0.02 200);
+  --secondary-foreground: oklch(0.34 0.065 205);
+  --muted: oklch(0.965 0.006 60);
+  --muted-foreground: oklch(0.45 0.025 205);
+  --accent: oklch(0.945 0.02 200);
+  --accent-foreground: oklch(0.34 0.065 205);
+  --highlight: oklch(0.87 0.075 60);
+  --twig: oklch(0.62 0.13 50); /* the highlight, dark enough for the logo on white */
+  --highlight-foreground: oklch(0.22 0.03 205);
   --destructive: oklch(0.52 0.2 27);
-  --border: oklch(0.9 0.015 75);
-  --input: oklch(0.6 0.03 335); /* dark enough to see where a field is */
-  --ring: oklch(0.5 0.14 335);
+  --border: oklch(0.9 0.01 60);
+  --input: oklch(0.6 0.03 205); /* dark enough to see where a field is */
+  --ring: oklch(0.52 0.09 205);
   --radius: 0.75rem;
 }
 
@@ -65,7 +66,7 @@
     @apply bg-background font-sans text-foreground antialiased;
   }
   ::selection {
-    @apply bg-marigold text-marigold-foreground;
+    @apply bg-highlight text-highlight-foreground;
   }
   h1,
   h2,

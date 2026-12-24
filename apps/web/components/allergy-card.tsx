@@ -36,25 +36,24 @@ export function AllergyCard({ allergens, profile, onSaved }: Props) {
 
   if (allergens.every((key) => profile.allergens.includes(key))) {
     return (
-      <p role="status" className="text-sm text-muted-foreground">
+      <p role="status" className="text-muted-foreground">
         Saved in your profile: no {names}.
       </p>
     );
   }
   if (dismissed) return null;
   return (
-    <section aria-label="Save an allergy" className="space-y-3 rounded-xl border bg-card p-4 text-sm">
+    <section aria-label="Save an allergy" className="max-w-lg space-y-3 rounded-xl bg-secondary p-4">
       <p>
         Leave out {names} in every order?{" "}
         {isDemo ? "Genie does so in this chat. Demo account: saving is turned off." : "Your profile keeps it as an allergy."}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" className="h-11" disabled={saving || isDemo} focusableWhenDisabled={!isDemo} onClick={() => void save()}>
+        <Button disabled={saving || isDemo} focusableWhenDisabled={!isDemo} onClick={() => void save()}>
           Save to profile
         </Button>
         <Button
           variant="ghost"
-          className="h-11"
           disabled={saving}
           onClick={() => {
             localStorage.setItem(NOT_NOW_KEY, [...notNow(), ...allergens].join());

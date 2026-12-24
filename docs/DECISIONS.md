@@ -750,7 +750,7 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
   spice, rating, time and an Add button.
 - **Versions with the same name all stay,** because an assistant may order any of them by id.
 
-### D76 · Colours: aubergine and marigold, light mode only (details of D14) ✅ 23 Dec
+### D76 · Colours: aubergine and marigold, light mode only (details of D14) ✅ 23 Dec, colours changed by D103
 - **Decision:** deep aubergine as the main colour, marigold as the accent, warm white behind, and a wordmark with a lamp and a twig.
 - **Why:** orange and red belong to Swiggy and Zomato, and green and red are needed for the veg and non-veg marks.
 
@@ -1014,12 +1014,20 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Prices and names come from the dataset** at every start, so an order can't disagree with the menu.
 - **"The latest order" of a demo user is now a delivered one from December,** when no visitor has ordered in the last day. Before, there was none.
 
-### D102 · The landing page is a printed menu (changes D72's list of demo users) ✅ 24 Dec
+### D102 · The landing page is a printed menu (changes D72's one-click demo users) ✅ 24 Dec
 - **Context:** the first version, text on the left and a card of demo users on the right, looked like any generated page. I asked for more taste, with
   the `ui-ux-pro-max`, `taste-skill` and `impeccable` design skills as help.
-- **Decision:** two inks, aubergine on marigold, and one real menu in large type. Choosing who eats strikes out what that person can't have and says
-  why. That is what Twiggy does, shown before anyone logs in, and it needs no photo.
-- **Choose, then "Start shopping",** instead of three login buttons: one click for the vegetarian, two for the others. The login page keeps the buttons.
+- **Decision:** two inks and one real menu in large type. Choosing who eats strikes out what that person can't have and says why. That is what
+  Twiggy does, shown before anyone logs in, and it needs no photo.
+- **Choose, then "Start shopping",** instead of three login buttons: one click for the vegetarian, two for the others. The login page keeps one click each.
 - **The menu is a copy in the web app,** so visitors see it at once. A test logs in as each demo user and compares it with the real menu and rules.
-- **Inside the shop the look is calmer:** white, one text family, and marigold only for what matters most.
-- **`impeccable` was only read.** Its plugin runs a downloaded program after every edit, in every project.
+- **`impeccable` was only read.** Its plugin runs a downloaded program after every edit, in every project. Its critique was done by hand.
+
+### D103 · Teal and apricot instead of aubergine and marigold (revises D76) ✅ 24 Dec
+- **Context:** I didn't like the first palette. Four pairs were tried on the real landing page: teal and apricot, wine and blush, bottle green and
+  pistachio, cobalt and sky.
+- **Decision:** teal text and buttons, apricot for the large areas, near-white behind. It is warm like food and leaves red and green for the veg marks.
+- **Not the others:** wine is close to Zomato's red and to error messages, green drowns the veg marks, and blue is cold for food.
+- **The accent is named by its role** (`--highlight`), so another palette means changing `globals.css` and `icon.svg` only.
+- **The critique also found** focus rings below the 3:1 contrast minimum on every page, which Lighthouse doesn't report. They are solid now.
+- **In the chat,** Genie's steps are quiet lines that still open, and the answer and the order preview are the largest things.

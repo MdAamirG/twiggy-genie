@@ -10,7 +10,7 @@ import { DEMO_USERS } from "@/lib/options";
 import { SAMPLE_MENU } from "@/lib/sample-menu";
 import { cn } from "cn";
 
-const LINK = "font-semibold underline decoration-2 underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+const LINK = "font-semibold underline decoration-2 underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring";
 
 /** Printed like a takeaway menu, in two inks (D102). Choosing who eats strikes out what that person can't have, as the shop does. */
 export function Landing() {
@@ -18,7 +18,7 @@ export function Landing() {
   const { use, chosen, error } = useDemoLogIn();
   return (
     <main>
-      <div className="bg-marigold text-primary">
+      <div className="bg-highlight text-primary">
         <div className="mx-auto grid max-w-6xl gap-x-16 px-4 pt-8 pb-14 sm:px-6 sm:pt-14 sm:pb-20 lg:grid-cols-[19rem_minmax(0,1fr)]">
           <h1 className="max-w-[13ch] text-5xl leading-[0.95] font-extrabold tracking-tight sm:text-7xl lg:col-span-2 lg:text-8xl">
             Food delivery that knows what you can’t eat
@@ -37,7 +37,7 @@ export function Landing() {
                 {DEMO_USERS.map((user) => (
                   <label
                     key={user.email}
-                    className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg py-1.5 has-focus-visible:ring-3 has-focus-visible:ring-primary/60"
+                    className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg py-1.5 has-focus-visible:ring-3 has-focus-visible:ring-primary"
                   >
                     <input type="radio" name="eater" className="size-5 shrink-0 accent-primary outline-none" checked={user === eater} onChange={() => setEater(user)} />
                     <span className="leading-tight">
@@ -51,7 +51,7 @@ export function Landing() {
             <Button type="submit" className="h-13 w-full text-lg" disabled={chosen !== undefined} focusableWhenDisabled>
               {chosen ? "One moment…" : "Start shopping"}
             </Button>
-            <FieldError className="font-semibold">{error}</FieldError>
+            <FieldError className="font-semibold text-primary">{error}</FieldError>
             <p className="text-sm leading-snug">These are shared demo accounts, so don’t enter real details. No sign-up, and nothing is charged.</p>
           </form>
 
@@ -95,7 +95,7 @@ export function Landing() {
         </dl>
       </section>
 
-      <footer className="bg-primary text-primary-foreground">
+      <footer className="[--ring:var(--highlight)] bg-primary text-primary-foreground">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-2">
           <p className="max-w-[46ch]">
             <strong className="block font-display text-2xl">Order from Claude or Cursor</strong>

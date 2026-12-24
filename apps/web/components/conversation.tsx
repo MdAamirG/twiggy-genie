@@ -2,6 +2,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, getToolName, isTextUIPart, isToolUIPart, type UIMessage } from "ai";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 import { AllergyCard } from "@/components/allergy-card";
 import { CartPanel } from "@/components/cart-panel";
@@ -28,6 +29,10 @@ type Saved = { running: boolean; messages: Message[] };
 
 /** Each finds something safe for all three demo users: Mumbai has no sweets and no dosa that a Jain user can eat. */
 const EXAMPLES = ["Something spicy under ₹300", "Ek plate rice mangwa do", "Whatever delivers fastest"];
+
+/** What Genie keeps to, from the profile. */
+const DISHES: Record<string, string> = { veg: "Vegetarian dishes only", jain: "Jain dishes only", eggetarian: "Vegetarian dishes and eggs only", nonveg: "Any kind of dish" };
+const rulesOf = ({ diet, allergens }: Profile) => `${DISHES[diet]}${allergens.length > 0 ? `, without ${allergens.join(" or ").replaceAll("_", " ")}` : ""}.`;
 
 /** The server keeps the chat, so only its id and the new message are sent (D55). The id comes with the first reply. */
 const transport = new DefaultChatTransport<Message>({
@@ -83,7 +88,7 @@ function Answers({ question, disabled, onAnswer }: { question: Question; disable
             onClick={() => onAnswer(option.message)}
           >
             <span>{option.label}</span>
-            {option.detail && <span className="text-xs text-muted-foreground">{option.detail}</span>}
+            {option.detail && <span className="text-sm font-normal">{option.detail}</span>}
           </Button>
         ))}
       </div>
@@ -188,37 +193,61 @@ export function Conversation({ profile }: { profile: Profile }) {
         ? "Genie was too busy to finish this. Your cart is safe."
         : messages.at(-1)?.role === "user" && "Genie's reply to this was lost. Check your cart, then send it again."));
 
-  const summary = cart && (cart.lines.length > 0 ? `Cart: ${cart.lines.map((line) => `${line.quantity} × ${line.name}`).join(", ")}, ${rupees(cart.total)}` : "Cart: empty");
+  const count = cart?.lines.reduce((sum, { quantity }) => sum + quantity, 0) ?? 0;
+  const summary = cart && (count > 0 ? `Cart: ${count} ${count === 1 ? "item" : "items"}, ${rupees(cart.total)}` : "Cart: empty");
   return (
-    <div className="grid flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <div className="flex min-w-0 flex-col gap-4">
+    <div className="grid flex-1 gap-x-14 lg:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-4xl leading-none font-extrabold">Ask Genie</h1>
+            <p className="mt-1 text-muted-foreground">{rulesOf(profile)}</p>
+          </div>
+          {(messages.length > 0 || fetching) && (
+            // Works while the old chat can't be reached, too.
+            <Button
+              variant="outline"
+              disabled={streaming}
+              onClick={() => {
+                startAfresh();
+                endOfLog.current?.focus({ preventScroll: true }); // this button vanishes, too
+              }}
+            >
+              New chat
+            </Button>
+          )}
+        </div>
         <div
           role="log"
           aria-label="Chat with Genie"
           aria-busy={busy}
-          className="flex flex-1 flex-col gap-4"
+          className="flex flex-1 flex-col gap-6"
           onClick={({ target }) => {
             // The chat's buttons vanish once used, which would send a keyboard user back to the top of the page.
             if ((target as Element).closest("button")) endOfLog.current?.focus({ preventScroll: true });
           }}
         >
           {messages.length === 0 && !fetching && (
-            <div className="space-y-3">
-              <p>Tell Genie what you want to eat, in English or Hinglish.</p>
-              <div className="flex flex-wrap gap-2">
-                {EXAMPLES.map((example) => (
-                  <Button key={example} variant="outline" onClick={() => send(example)}>
-                    {example}
-                  </Button>
-                ))}
-              </div>
+            <div>
+              <p className="border-b-4 border-primary pb-2 text-lg">Say it in English or Hinglish. For example:</p>
+              {EXAMPLES.map((example) => (
+                <Button
+                  key={example}
+                  variant="ghost"
+                  className="h-auto w-full justify-between rounded-none border-b-border px-0 py-3 text-left font-display text-2xl leading-tight font-bold whitespace-normal text-primary sm:text-3xl"
+                  onClick={() => send(example)}
+                >
+                  {example}
+                  <ArrowRight aria-hidden="true" className="size-6" />
+                </Button>
+              ))}
             </div>
           )}
           {messages.map((message) => (
-            <div key={message.id} className="space-y-2">
+            <div key={message.id} className="space-y-3">
               <span className="sr-only">{message.role === "user" ? "You:" : "Genie:"}</span>
               {message.role === "user" ? (
-                <p className="ml-auto w-fit max-w-[85%] rounded-xl bg-primary px-4 py-2 break-words whitespace-pre-wrap text-primary-foreground">
+                <p className="ml-auto w-fit max-w-[85%] rounded-xl bg-primary px-4 py-2 text-lg break-words whitespace-pre-wrap text-primary-foreground">
                   {textOf(message)}
                 </p>
               ) : (
@@ -242,7 +271,7 @@ export function Conversation({ profile }: { profile: Profile }) {
                   if (isToolUIPart(part)) return <ToolCard key={part.toolCallId} name={getToolName(part)} call={part} running={busy} />;
                   if (!isTextUIPart(part) || !part.text || brokeOff(message.parts, index)) return null;
                   return (
-                    <p key={index} className="max-w-[85%] break-words whitespace-pre-wrap">
+                    <p key={index} className="max-w-[60ch] text-lg break-words whitespace-pre-wrap">
                       {part.text}
                     </p>
                   );
@@ -265,22 +294,17 @@ export function Conversation({ profile }: { profile: Profile }) {
           <div ref={endOfLog} tabIndex={-1} className="outline-none" />
         </div>
         <div className="sticky bottom-0 space-y-2 bg-background py-4">
-          <div className="flex items-start justify-end gap-2">
-            {cart && (
-              <details className="min-w-0 flex-1 rounded-lg border bg-card text-sm lg:hidden">
-                <summary className="cursor-pointer rounded-lg px-3 py-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">{summary}</summary>
-                <div className="max-h-[40dvh] overflow-auto border-t p-3">
-                  <CartPanel cart={cart} />
-                </div>
-              </details>
-            )}
-            {(messages.length > 0 || fetching) && (
-              // Works while the old chat can't be reached, too.
-              <Button variant="outline" className="h-11" disabled={streaming} onClick={startAfresh}>
-                New chat
-              </Button>
-            )}
-          </div>
+          {cart && (
+            <details className="group rounded-lg bg-secondary lg:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-lg px-3 py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-90" />
+                {summary}
+              </summary>
+              <div className="max-h-[40dvh] overflow-auto px-3 pb-3">
+                <CartPanel cart={cart} />
+              </div>
+            </details>
+          )}
           <form
             className="flex gap-2"
             onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
@@ -296,7 +320,7 @@ export function Conversation({ profile }: { profile: Profile }) {
               value={text}
               onChange={(event) => setText(event.target.value)}
             />
-            <Button type="submit" className="h-11" disabled={busy} focusableWhenDisabled>
+            <Button type="submit" className="h-12 px-6" disabled={busy} focusableWhenDisabled>
               Send
             </Button>
           </form>
@@ -304,8 +328,8 @@ export function Conversation({ profile }: { profile: Profile }) {
         <div ref={end} />
       </div>
       {cart && (
-        <aside aria-label="Your cart" className="sticky top-20 hidden h-fit space-y-3 rounded-xl border bg-card p-4 lg:block">
-          <h2 className="font-medium">Your cart</h2>
+        <aside aria-label="Your cart" className="sticky top-24 hidden h-fit max-h-[calc(100dvh-7rem)] overflow-y-auto lg:block">
+          <h2 className="mb-3 border-b-4 border-primary pb-1 text-xl font-bold">Your cart</h2>
           <CartPanel cart={cart} />
         </aside>
       )}

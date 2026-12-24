@@ -1,13 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { Form, FormField } from "@/components/form";
 import { useSession } from "@/components/session";
 import { ApiError, callApi, logIn } from "@/lib/api";
 import { CITIES, DIETS } from "@/lib/options";
 
 export function SignUpForm() {
-  const router = useRouter();
   const { setProfile } = useSession();
 
   async function signUp({ email = "", password = "", allergens = "", ...profile }: Record<string, string>) {
@@ -19,7 +17,6 @@ export function SignUpForm() {
     } catch (error) {
       throw new ApiError(`Your account is ready, but logging in failed. ${(error as Error).message} Use the Log in link below.`);
     }
-    router.replace("/");
   }
 
   return (

@@ -26,6 +26,8 @@ type FormProps = { send: (values: Record<string, string>) => Promise<void>; butt
 export function Form({ send, button, children }: FormProps) {
   const form = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<Errors>({});
+  /** Fields typed in since. Their mistakes are no longer shown, and are looked for again on sending. */
+  const [changed, setChanged] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
 
   useEffect(() => form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus(), [errors]);
@@ -33,6 +35,7 @@ export function Form({ send, button, children }: FormProps) {
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending) return;
+    setChanged([]);
     const inputs = [...event.currentTarget.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select")];
     const wrong = inputs.filter((input) => !input.validity.valid);
     setErrors(Object.fromEntries(wrong.map((input) => [input.name, input.validationMessage])));
@@ -48,8 +51,8 @@ export function Form({ send, button, children }: FormProps) {
 
   return (
     // The method only matters before the script has loaded: a GET would put the password in the address.
-    <form ref={form} method="post" noValidate onSubmit={(event) => void submit(event)}>
-      <ErrorsContext value={errors}>
+    <form ref={form} method="post" noValidate onSubmit={(event) => void submit(event)} onChange={({ target }) => setChanged([...changed, (target as unknown as HTMLInputElement).name])}>
+      <ErrorsContext value={Object.fromEntries(Object.entries(errors).filter(([name]) => !changed.includes(name)))}>
         <FieldGroup>
           {children}
           <FieldError>{errors[""]}</FieldError>
