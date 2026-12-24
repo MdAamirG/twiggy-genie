@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CartBar, useCart } from "@/components/cart";
 import { Dialog } from "@/components/dialog";
+import { DishPhoto, PhotoCredits } from "@/components/dish-photo";
 import { Minutes, Rating, type Restaurant, RestaurantFacts } from "@/components/restaurant-facts";
 import { Member } from "@/components/session";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { FieldError } from "@/components/ui/field";
 import { VegMark, type VegType } from "@/components/veg-mark";
 import { ApiError, callApi, type Profile } from "@/lib/api";
 import { type Cart, refusalOf, rupees } from "@/lib/cart";
+import { baseOf, sizeOf } from "@/lib/dishes";
 import { cn } from "cn";
 
 type Dish = {
@@ -27,9 +29,6 @@ type Dish = {
   eta_min: number;
 };
 type Menu = { restaurant: Restaurant & { is_open: boolean }; dishes: Dish[] };
-
-const baseOf = (name: string) => name.replace(/ \(.*\)$/, "");
-const sizeOf = (name: string) => / \((.*)\)$/.exec(name)?.[1] ?? "Standard";
 
 /** One entry per dish with all its versions, cheapest first (D75). What the user can't have comes last. */
 const cardsOf = (dishes: Dish[]) =>
@@ -133,6 +132,7 @@ function MenuOf({ id, profile }: { id: string; profile: Profile }) {
             />
           ))}
         </ul>
+        <PhotoCredits />
       </main>
       <CartBar />
       <Dialog title="Start a new cart?" open={replacing !== undefined} onClose={() => setReplacing(undefined)}>
@@ -164,15 +164,20 @@ function DishCard({ versions, inCart, canOrder, adding, refused, onAdd }: DishCa
   const { name, veg_type, jain_friendly, allergens, blocked_reason } = versions[0]!;
   return (
     <li className="border-b py-6 last:border-b-0">
-      <h2 className="text-2xl leading-tight font-bold sm:text-3xl">
-        <span className={blocked_reason ? "strike struck text-muted-foreground" : undefined}>{baseOf(name)}</span>
-      </h2>
-      <p className="mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground">
-        <VegMark type={veg_type} withName />
-        {jain_friendly && <span>Jain</span>}
-        <span>{allergens.length > 0 ? `Contains ${allergens.join(", ").replaceAll("_", " ")}` : "No listed allergens"}</span>
-      </p>
-      {blocked_reason && <p className="mt-1 font-semibold">Not for you: {blocked_reason}</p>}
+      <div className="flex items-start gap-4 sm:gap-5">
+        <DishPhoto name={name} className={cn("size-24 sm:size-32", blocked_reason && "opacity-60 grayscale")} />
+        <div className="min-w-0">
+          <h2 className="text-2xl leading-tight font-bold sm:text-3xl">
+            <span className={blocked_reason ? "strike struck text-muted-foreground" : undefined}>{baseOf(name)}</span>
+          </h2>
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground">
+            <VegMark type={veg_type} withName />
+            {jain_friendly && <span>Jain</span>}
+            <span>{allergens.length > 0 ? `Contains ${allergens.join(", ").replaceAll("_", " ")}` : "No listed allergens"}</span>
+          </p>
+          {blocked_reason && <p className="mt-1 font-semibold">Not for you: {blocked_reason}</p>}
+        </div>
+      </div>
       <ul className={cn("mt-2", blocked_reason && "**:text-muted-foreground")}>
         {versions.map((dish) => (
           <li key={dish.id} className="py-1.5">

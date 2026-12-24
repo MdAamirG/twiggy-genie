@@ -4,6 +4,7 @@ import { Search } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { CartBar } from "@/components/cart";
+import { DishPhoto, PhotoCredits } from "@/components/dish-photo";
 import { type Restaurant, RestaurantFacts } from "@/components/restaurant-facts";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
@@ -13,6 +14,7 @@ import { UsualCard } from "@/components/usual";
 import { VegMark, type VegType } from "@/components/veg-mark";
 import { ApiError, callApi, type Profile } from "@/lib/api";
 import { rupees } from "@/lib/cart";
+import { photoOf } from "@/lib/dishes";
 import { CUISINES } from "@/lib/options";
 
 type Result = Restaurant & {
@@ -177,6 +179,7 @@ export function Shop({ profile }: { profile: Profile }) {
             </div>
           )}
         </section>
+        <PhotoCredits />
       </main>
       <CartBar />
     </>
@@ -210,12 +213,18 @@ const LeftOut = ({ count, reasons }: Found["excluded_summary"]) => (
 
 const RestaurantRow = (restaurant: Result) => (
   <li className="relative border-b py-5 hover:border-primary">
-    <h3 className="text-2xl leading-tight font-bold">
-      <Link href={`/restaurants/${restaurant.id}`} className="outline-none after:absolute after:inset-x-0 after:inset-y-1 after:rounded-lg hover:underline hover:decoration-2 hover:underline-offset-4 focus-visible:after:ring-3 focus-visible:after:ring-ring">
-        {restaurant.name}
-      </Link>
-    </h3>
-    <RestaurantFacts restaurant={restaurant} eta_min={restaurant.eta_min} />
+    <div className="flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <h3 className="text-2xl leading-tight font-bold">
+          <Link href={`/restaurants/${restaurant.id}`} className="outline-none after:absolute after:inset-x-0 after:inset-y-1 after:rounded-lg hover:underline hover:decoration-2 hover:underline-offset-4 focus-visible:after:ring-3 focus-visible:after:ring-ring">
+            {restaurant.name}
+          </Link>
+        </h3>
+        <RestaurantFacts restaurant={restaurant} eta_min={restaurant.eta_min} />
+      </div>
+      {/* Of the first dish listed that has one. */}
+      <DishPhoto name={(restaurant.dishes.find(({ name }) => photoOf(name)) ?? restaurant.dishes[0])?.name} className="size-20" />
+    </div>
     <ul className="mt-2.5 space-y-1">
       {restaurant.dishes.map((dish) => (
         <li key={dish.id} className="flex items-center gap-2">

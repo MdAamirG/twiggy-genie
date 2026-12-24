@@ -60,7 +60,7 @@ live link.
 - [x] Genie knows the usual, and a new chat offers it (issue 46, G2)
 - [x] The order page shows the rider on a map (issue 51, D80, D110)
 - [x] The live check of the shop (issue 53)
-- [ ] Dish photos (issue 50): the suggestions wait for approval (D77, D112)
+- [x] Dish photos for 40 of the 46 dishes, with a credits page (issue 50, D77, D112, D113)
 
 ### Day 5 · Fri 25 Dec: evals + bonuses
 - [ ] Eval runner, all 40 + multi-turn, results in README, failures logged and fixed (M6)
@@ -121,4 +121,4 @@ live link.
 - Issue 53, the live check, on the web address with a demo user, at phone size and with the keyboard: an order above the budget,
   which asked first; a dish with peanut, refused; a cancellation; "Order again"; and the usual. An order placed through an MCP client
   appeared in the web app, and went from placed to delivered on its page and in the chat, which also told of the cancelled one.
-- Dish photos: candidates for 41 of the 46 dishes, none downloaded yet (D112).
+- Issue 50: the owner approved 40 dish photos. They are on the menus and restaurant cards, with a credits page (D112, D113).

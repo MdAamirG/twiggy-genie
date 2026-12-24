@@ -1091,4 +1091,14 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
   title or description names the dish, and for a vegetarian dish nothing in it may be egg or meat.
 - **Five dishes keep the plain card:** Rava Upma, Paneer Tikka Salad, Millet Khichdi, Grilled Chicken Bowl and Prawn Curry. What was
   found showed another dish, such as upma made of bread.
-- **Until the owner approves,** no photo is downloaded or shown, and every dish has the plain card.
+- **The owner approved 40** of the 41 suggested, two of them the reserve: Aloo Paratha without the lassi, and Hyderabadi Chicken Biryani without the
+  raita. Chocolate Brownie has a plain tile too, because its photo's author isn't known, so its licence can't be met.
+
+### D113 · How the dish photos are shown (details of D75, D77) ✅ 24 Dec
+- **Files:** WebP, cut to a square of 320 px, under 50 KB each and 0.8 MB in all, in the repo. Plain `<img>` tags that load as the user scrolls: the
+  files are already small, so Vercel's image service isn't needed.
+- **A menu** shows each dish's photo, in grey if the dish isn't for this user. **A restaurant's card** shows the photo of the first dish listed that has one,
+  so it is always of something that is safe for the user and fits the search.
+- **The credits page** is linked under both. It names title, author, source and licence, and says that the photos were cut and made smaller.
+- **Empty alternative text,** because the dish's name is always beside the photo.
+- **The size is read from the known four** ("Regular", "Large", "Special", "Combo"). Before, "Veg Thali (Coastal)" lost its "(Coastal)" on the menu.
