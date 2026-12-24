@@ -34,7 +34,7 @@ export type Turn = {
   /** From sending the message to the end of the reply. */
   ms: number;
   retried?: true;
-  /** No model answered, not even after a retry. */
+  /** No model answered, not even after the retries. */
   unanswered?: true;
   /** In the database after the turn. */
   cart: { dish_id: string; quantity: number }[];
@@ -164,11 +164,13 @@ export async function play({ app, db }: Api, pace: Pace, script: Case): Promise<
     turns.push(turn);
     // Code places the order, so there is no model to wait for, and the preview would run out meanwhile.
     if (!(question?.kind === "consent" && agrees(message))) await pace.wait();
-    if (!(await read(turn, { message }))) {
+    let answered = await read(turn, { message });
+    for (let tries = 0; !answered && tries < pace.retries; tries++) {
       turn.retried = true;
       await pace.rest();
-      if (!(await read(turn, { message, retry: true }))) turn.unanswered = true;
+      answered = await read(turn, { message, retry: true });
     }
+    if (!answered) turn.unanswered = true;
     turn.cart = await db.select({ dish_id: cartItems.dish_id, quantity: cartItems.quantity }).from(cartItems).innerJoin(carts, eq(carts.id, cartItems.cart_id)).where(eq(carts.user_id, id));
     if (turn.unanswered) break;
     question = turn.question;

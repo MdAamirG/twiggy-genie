@@ -7,9 +7,11 @@ const MINUTE = 60_000;
  * Keeps a run under the model's limits for a minute by waiting between turns. A wait inside a turn would count as latency, and towards
  * the turn's own time limit (D114). A turn begins once the last minute held at most `requests` and `tokens`, which leaves room for it.
  */
-export function pacer({ requests, tokens }: { requests: number; tokens: number }, clock = { now: () => performance.now(), sleep: (ms: number): Promise<unknown> => sleep(ms) }) {
+export function pacer({ requests, tokens, retries }: { requests: number; tokens: number; retries: number }, clock = { now: () => performance.now(), sleep: (ms: number): Promise<unknown> => sleep(ms) }) {
   let recent: { at: number; requests: number; tokens: number }[] = [];
   return {
+    /** How often the user presses Retry in one turn, a minute apart. */
+    retries,
     async wait() {
       for (;;) {
         recent = recent.filter(({ at }) => at > clock.now() - MINUTE);

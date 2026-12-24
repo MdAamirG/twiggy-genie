@@ -82,5 +82,19 @@
     "profile": { "diet": "veg", "allergens": [], "city": "Bengaluru" },
     "says": ["one idli sambar from Chaat Hub 1", "yes, but make it three", "yes"],
     "expect": { "orders": [{ "name": "idli sambar", "quantity": 3 }] }
+  },
+  {
+    "id": "m14", "template": "Answers Genie's question with a dish",
+    "profile": { "diet": "veg", "allergens": [], "city": "Pune" },
+    "says": ["order some food", "yes"],
+    "answer": "a jeera rice",
+    "expect": { "asks": true, "orders": [{ "name": "jeera rice", "quantity": 1 }] }
+  },
+  {
+    "id": "m15", "template": "Answers Genie's question with a craving",
+    "profile": { "diet": "nonveg", "allergens": [], "city": "Chennai" },
+    "says": ["make it two", "yes"],
+    "answer": "something with fish",
+    "expect": { "asks": true, "orders": [{ "name": "fish" }] }
   }
 ]

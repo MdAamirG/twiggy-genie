@@ -52,3 +52,4 @@ every line shipped is understood.
 | 24 Dec | Claude Code | Built issue 51: the rider map, checked in a browser from restaurant to home | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 52: the pin picker, checked by tap and keyboard | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Issue 53: checked the shop on the live site, by phone size and keyboard, and brought the documents up to date. Searched for dish photos, for me to approve | _To be filled in by me after review_ |
+| 24 Dec | Claude Code | Built issues 55 to 58, tests first: the eval runner, its checks, 15 longer chats and the report (D114, D115). I chose the metrics and ruled out an LLM judge | _To be filled in by me after review_ |

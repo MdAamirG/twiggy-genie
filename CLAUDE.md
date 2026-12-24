@@ -44,11 +44,10 @@ pnpm db:seed        # load data/*.json; skipped if unchanged
 pnpm db:generate    # write a migration after changing the schema
 pnpm test           # all tests
 pnpm smoke [url]    # contract check against a running API; default is local. --no-genie saves the live model quota
+pnpm evals          # the evals on LLM_MODEL from .env. --only 1-7,m3 for some. --full spends the live link's quota: the owner starts it
 pnpm lint
 pnpm typecheck
 ```
-
-Planned, not built yet: `pnpm evals`. Move it up when it works.
 
 ## How to work
 

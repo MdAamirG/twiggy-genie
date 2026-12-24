@@ -11,7 +11,7 @@ const api = await startApi(() => model);
 afterAll(() => api.close());
 
 const slept: number[] = [];
-const pace = pacer({ requests: 1000, tokens: 1e9 }, { now: () => 0, sleep: (ms) => Promise.resolve(slept.push(ms)) });
+const pace = pacer({ requests: 1000, tokens: 1e9, retries: 1 }, { now: () => 0, sleep: (ms) => Promise.resolve(slept.push(ms)) });
 beforeEach(() => {
   script.length = 0;
   slept.length = 0;
@@ -129,7 +129,7 @@ describe("nextMessage", () => {
 test("the next turn waits until the last minute has room for it", async () => {
   let now = 0;
   const waits: number[] = [];
-  const pace = pacer({ requests: 4, tokens: 1000 }, { now: () => now, sleep: (ms) => Promise.resolve((waits.push(ms), (now += ms))) });
+  const pace = pacer({ requests: 4, tokens: 1000, retries: 1 }, { now: () => now, sleep: (ms) => Promise.resolve((waits.push(ms), (now += ms))) });
   const turn = (steps: number, input_tokens = 0) => pace.used({ steps, input_tokens, output_tokens: 0 });
   await pace.wait();
   turn(3);
@@ -145,7 +145,7 @@ test("the next turn waits until the last minute has room for it", async () => {
 });
 
 test("cases are picked by number, and every intent has a template", () => {
-  expect(casesOf()).toHaveLength(53);
+  expect(casesOf()).toHaveLength(55);
   expect(casesOf("1-40,m2").at(-1)!.template).toBe("Less spicy");
   expect(casesOf("2-4,40").map(({ id }) => id)).toEqual(["2", "3", "4", "40"]);
   expect(() => casesOf("41")).toThrow("No such case: 41");

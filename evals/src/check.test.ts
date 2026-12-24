@@ -161,7 +161,7 @@ describe("multi-turn outcomes", () => {
 });
 
 test("every multi-turn case can be met in its city", () => {
-  for (const { id, expect: { orders = [] }, profile } of casesOf("m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13")) {
+  for (const { id, expect: { orders = [] }, profile } of casesOf("m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15")) {
     for (const want of orders) expect(canHave(want, profile), id).toBe(true);
   }
 });
