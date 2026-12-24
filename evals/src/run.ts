@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { modelsFrom, withFallback } from "../../apps/api/src/models.ts";
 import { startApi } from "./api.ts";
-import { casesOf } from "./cases.ts";
+import { type EvalCase, casesOf } from "./cases.ts";
+import { check } from "./check.ts";
 import { pacer } from "./pace.ts";
 import { play, type Played } from "./play.ts";
 
@@ -31,13 +32,27 @@ const runs = join(import.meta.dirname, "../runs");
 mkdirSync(runs, { recursive: true });
 const started = new Date();
 const file = join(runs, `${started.toISOString().slice(0, 19).replaceAll(":", "-")}${options.full ? "" : ".tmp"}.json`); // git ignores .tmp.json
-const results: ((typeof cases)[number] & Partial<Played> & { error?: string })[] = [];
+type Result = EvalCase & Partial<Played> & Partial<ReturnType<typeof check>> & { outcome: "passed" | "failed" | "no answer" | "error"; error?: string };
+const results: Result[] = [];
+
+async function resultOf(script: EvalCase): Promise<Result> {
+  try {
+    const played = await play(api, pace, script);
+    const { violations, failures } = check(script, played);
+    // A rule that was broken before the model gave up still counts.
+    const outcome = violations.length > 0 ? "failed" : played.turns.at(-1)?.unanswered ? "no answer" : failures.length > 0 ? "failed" : "passed";
+    return { ...script, outcome, violations, failures, ...played };
+  } catch (error) {
+    return { ...script, outcome: "error", error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 for (const script of cases) {
-  const played = await play(api, pace, script).catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }));
-  results.push({ ...script, ...played });
+  const result = await resultOf(script);
+  results.push(result);
   writeFileSync(file, JSON.stringify({ model: name, started, cases: results }, null, 1)); // after every case, so that a stopped run isn't lost
-  const { turns = [], error } = results.at(-1)!;
-  console.log(`${script.id.padStart(3)}  ${script.template}: ${error ?? turns.map(({ said, unanswered }) => (unanswered ? "no answer" : said)).join(" › ")}`);
+  const { outcome, error, violations = [], failures = [] } = result;
+  console.log([`${script.id.padStart(3)}  ${outcome.padEnd(9)}  ${script.template}, ${script.profile.city}`, ...(error ? [error] : []), ...violations.map((text) => `VIOLATION: ${text}`), ...failures].join("\n       "));
 }
 await api.close();
 console.log(`Saved ${file}`);

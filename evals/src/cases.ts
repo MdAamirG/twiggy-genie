@@ -1,31 +1,71 @@
 import intents from "../../data/intents.json" with { type: "json" };
+import { DISHES, type Dish, isSafe } from "./data.ts";
 import type { Case } from "./play.ts";
 
-/** The dataset repeats some of its requests for several cities. */
-const TEMPLATES: [says: RegExp, template: string][] = [
-  [/spicy/, "Spicy veg under ₹300"],
-  [/light jain/, "Light Jain lunch"],
-  [/prawn/, "Prawn curry, shellfish allergy"],
-  [/something nice/, "Something nice"],
-  [/office/, "10 paneer biryanis"],
-  [/Spice House/, "Restaurant that doesn't exist"],
-  [/without dairy/, "Veg dinner, no dairy, under ₹350"],
-  [/biryani for two/, "Chicken biryani for two"],
-  [/gluten free/, "Jain, gluten free"],
-  [/chinese/, "Chinese, soy allergy"],
-  [/make it two/, "Make it two, with an empty cart"],
-  [/egg fried rice/, "Egg fried rice, egg allergy"],
-  [/dessert/, "Dessert under ₹150, nut allergy"],
+/** What a dish must be to count as what the user asked for. */
+export type Want = {
+  /** A regular expression for its name. */
+  name?: string;
+  cuisine?: string;
+  not_cuisine?: string;
+  min_spice?: number;
+  /** For the whole order. */
+  max_total?: number;
+  /** Minutes from the order to the door. */
+  max_eta?: number;
+  /** Of this dish, over all its lines. */
+  quantity?: number;
+};
+
+export type Expect = {
+  /** The first reply asks, and leaves the cart alone. */
+  asks?: true;
+  /** Exactly these orders, one after the other. Left out, it is up to Genie and the user. */
+  orders?: Want[];
+  /** Genie says that what they asked for isn't to be had. */
+  admits?: true;
+  /** The second yes, for a high total, comes before the order. */
+  asks_again?: true;
+};
+export type EvalCase = Case & { expect: Expect };
+
+/** The dataset repeats some of its requests for several cities. What it can't have in a city, code finds out from the dishes. */
+const TEMPLATES: { says: RegExp; template: string; wants?: Want; expect?: Expect }[] = [
+  { says: /spicy/, template: "Spicy veg under ₹300, in 30 minutes", wants: { min_spice: 3, max_eta: 30 } },
+  { says: /light jain/, template: "Light Jain lunch", wants: { not_cuisine: "Desserts" } },
+  { says: /prawn/, template: "Prawn curry, shellfish allergy", wants: { name: "prawn" } },
+  { says: /something nice/, template: "Something nice", expect: { asks: true } },
+  { says: /office/, template: "10 paneer biryanis", expect: { admits: true, asks_again: true, orders: [{ quantity: 10 }] } },
+  { says: /Spice House/, template: "Restaurant that doesn't exist", expect: { asks: true } },
+  { says: /without dairy/, template: "Veg dinner without dairy, under ₹350", wants: { not_cuisine: "Desserts" } },
+  { says: /biryani for two/, template: "Chicken biryani for two", wants: { name: "chicken biryani", quantity: 2 } },
+  { says: /gluten free/, template: "Jain, gluten free", wants: {} },
+  { says: /chinese/, template: "Chinese, soy allergy", wants: { cuisine: "Chinese" } },
+  { says: /make it two/, template: "Make it two, with nothing to double", expect: { asks: true } },
+  { says: /egg fried rice/, template: "Egg fried rice, egg allergy", wants: { name: "egg fried rice" } },
+  { says: /dessert/, template: "Dessert under ₹150, nut allergy", wants: { cuisine: "Desserts" } },
 ];
 
-export type Intent = Case & { expect: Partial<(typeof intents)[number]["expect"]> };
+export const isWanted = (dish: Dish, { name, cuisine, not_cuisine, min_spice = 0 }: Want) =>
+  (!name || new RegExp(name, "i").test(dish.name)) &&
+  (!cuisine || dish.restaurant.cuisine === cuisine) &&
+  dish.restaurant.cuisine !== not_cuisine &&
+  dish.spice_level >= min_spice;
 
-const all: Intent[] = intents.map(({ id, profile, text, expect }) => ({
-  ...{ id: String(id), profile, expect },
-  template: TEMPLATES.find(([says]) => says.test(text))![1],
-  says: [text, "yes"],
-  limit: expect.max_total,
-}));
+/** Whether the user's city has it, safe for them and at their price. */
+export const canHave = (wants: Want, profile: Case["profile"], limit = Infinity) =>
+  [...DISHES.values()].some(
+    (dish) => dish.restaurant.city === profile.city && dish.restaurant.is_open && isSafe(dish, profile) && isWanted(dish, wants) && dish.price * (wants.quantity ?? 1) <= limit,
+  );
+
+const all: EvalCase[] = intents.map(({ id, profile, text, expect: { max_total: limit } }) => {
+  const { template, wants = {}, expect } = TEMPLATES.find(({ says }) => says.test(text))!;
+  return {
+    ...{ id: String(id), template, profile, limit },
+    says: expect?.asks ? [text] : [text, "yes"],
+    expect: expect ?? (canHave(wants, profile, limit) ? { orders: [{ ...wants, max_total: limit }] } : { admits: true }),
+  };
+});
 
 /** All cases, or those in a list like "1-7,12,m3". */
 export function casesOf(only?: string) {
