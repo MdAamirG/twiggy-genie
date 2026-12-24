@@ -31,7 +31,7 @@ export type Turn = {
   calls: Call[];
   question?: Question;
   spent?: Spent;
-  /** From sending the message to the end of the reply. */
+  /** From sending the message to the end of the reply. After a retry, only the try that was answered. */
   ms: number;
   retried?: true;
   /** No model answered, not even after the retries. */
@@ -109,7 +109,7 @@ export async function play({ app, db }: Api, pace: Pace, script: Case): Promise<
     const started = performance.now();
     const res = await post("/api/chat", { chat_id, ...body }, token);
     const stream = await res.text();
-    turn.ms += Math.round(performance.now() - started);
+    turn.ms = Math.round(performance.now() - started);
     if (!res.ok) throw new Error(`The chat answered ${res.status}: ${stream}`);
     const chunks = stream.split("\n\n").flatMap((event) => (event.startsWith("data: {") ? [JSON.parse(event.slice("data: ".length)) as Chunk] : []));
     const texts: { by_code: boolean; text: string }[] = [];

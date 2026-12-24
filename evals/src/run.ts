@@ -33,7 +33,8 @@ if (run.model !== name) {
 const file = options.resume ?? join(root, "evals/runs", `${now.slice(0, 19).replaceAll(":", "-")}${options.full ? "" : ".tmp"}.json`); // git ignores .tmp.json
 mkdirSync(join(root, "evals/runs"), { recursive: true });
 
-const results = new Map(run.cases.filter(({ outcome }) => outcome === "passed" || outcome === "failed").map((result) => [result.id, result]));
+const finished = (result?: Result) => result?.outcome === "passed" || result?.outcome === "failed";
+const results = new Map(run.cases.filter(finished).map((result) => [result.id, result]));
 const cases = casesOf(options.only);
 const left = cases.filter(({ id }) => !results.has(id));
 console.log(`${left.length} cases on ${name}`);
@@ -43,7 +44,7 @@ const model = () => modelsFrom({ ...process.env, LLM_MODEL: name, LLM_FALLBACK_M
 // A free Gemma often refuses or takes long to start, so a development run asks it several times. A full run waits as long as the live link.
 const api = await startApi(options.full ? withFallback([model()]) : withFallback([model(), model(), model(), model()], { firstMs: 30_000, lastFirstMs: 45_000, stepMs: 60_000 }));
 // Google allows a Gemini model 15 requests a minute, and Gemma 16,000 tokens, which is about one turn (D35).
-const pace = pacer(options.full ? { requests: 8, tokens: 200_000, retries: 1 } : { requests: 8, tokens: 1000, retries: 5 });
+const pace = pacer(options.full ? { requests: 8, tokens: 200_000, retries: 1 } : { requests: 8, tokens: 1000, retries: 8, restMs: 10_000 });
 
 async function resultOf(script: EvalCase): Promise<Result> {
   try {
@@ -73,9 +74,9 @@ await api.close();
 console.log(`\n${report(run)}\n`);
 for (const dish of summarise(run.cases, name).invented) console.log(`Named without looking it up, ${dish}`);
 const path = relative(root, file);
-const waiting = cases.filter(({ id }) => !["passed", "failed"].includes(results.get(id)?.outcome ?? "")).length;
+const waiting = cases.filter(({ id }) => !finished(results.get(id))).length;
 if (waiting > 0) console.log(`${waiting} cases have no result yet. Go on with: pnpm evals${options.full ? " --full" : ""}${options.only ? ` --only ${options.only}` : ""} --resume ${path}`);
-if (options.full && run.cases.length === casesOf().length) {
+if (options.full && casesOf().every(({ id }) => finished(results.get(id)))) {
   const readme = join(root, "README.md");
   writeFileSync(readme, inReadme(readFileSync(readme, "utf8"), `${report(run)}\n\nEvery chat of this run: [\`${path}\`](${path})`));
   console.log("The table is in README.md.");
