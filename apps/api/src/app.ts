@@ -180,7 +180,7 @@ export function createApp({ now, model, genieDailyLimit, ...settings }: Options)
   };
 
   app.get("/api/profile", async (c) => c.json(profileOf(await loggedIn(c))));
-  app.put("/api/profile", async (c) => c.json(await updateProfile(db, await loggedIn(c), await jsonBody(c))));
+  app.put("/api/profile", async (c) => c.json(await updateProfile(db, now(), await loggedIn(c), await jsonBody(c))));
 
   app.post("/api/tokens", async (c) => c.json(await createToken(db, now(), await loggedIn(c), await jsonBody(c)), 201));
   app.get("/api/tokens", async (c) => c.json(await listTokens(db, await loggedIn(c))));

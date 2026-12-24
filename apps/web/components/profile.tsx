@@ -18,7 +18,7 @@ export const ProfilePage = () => (
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
         <h1 className="text-5xl leading-[0.95] font-extrabold sm:text-7xl">Your profile</h1>
         {isDemo(profile) && (
-          <p className="mt-4 w-fit rounded-lg bg-highlight/45 px-3 py-2">{DEMO_NOTE} This profile is reset at every restart, and at least once a day.</p>
+          <p className="mt-4 w-fit rounded-lg bg-highlight/45 px-3 py-2">{DEMO_NOTE} This profile is put back an hour after its last change.</p>
         )}
         <ProfileForm profile={profile} />
         <Assistants />

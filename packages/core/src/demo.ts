@@ -1,6 +1,7 @@
 import { and, carts, type Db, dishes, eq, inArray, lt, notInArray, orderItems, orders, users } from "@twiggy/db";
 import { hashPassword } from "./password.ts";
 import { newUser, profileColumns } from "./profile.ts";
+import type { User } from "./tokens.ts";
 
 /** Public logins, listed in the README. */
 export const DEMO_USERS = [
@@ -52,8 +53,6 @@ const PAST_ORDERS: Record<string, { id: string; placed_at: string; dishes: Recor
   ],
 };
 
-export const isDemo = ({ email }: { email: string | null }) => DEMO_USERS.some((demo) => demo.email === email);
-
 const demoUserIds = (db: Db) => db.select({ id: users.id }).from(users).where(inArray(users.email, DEMO_USERS.map(({ email }) => email)));
 
 /** Visitors' orders go after a day. The past orders above never do. */
@@ -70,19 +69,29 @@ export const deleteOldDemoOrders = (db: Db, now: Date) =>
 export const emptyDemoCarts = (db: Db) =>
   db.delete(carts).where(inArray(carts.user_id, demoUserIds(db)));
 
+/** The columns of a demo user as the README describes them. */
+const asInReadme = (profile: (typeof DEMO_USERS)[number]["profile"]) => ({ ...profileColumns(profile), profile_changed_at: null });
+
 /**
- * The next visitor shouldn't find what the last one left (D98). Checked when a demo user does anything, because a timer would keep the
- * database awake (D37).
+ * The next visitor shouldn't find what the last one left: a cart (D98) or a profile (D108) that nobody changed for an hour. Checked when a
+ * demo user does anything, because a timer would keep the database awake (D37). Returns the user as they are now.
  */
-export async function dropIdleDemoCart(db: Db, now: Date, user: { id: string; email: string | null }) {
+export async function resetIdleDemo(db: Db, now: Date, user: User): Promise<User> {
+  const demo = DEMO_USERS.find(({ email }) => email === user.email);
+  if (!demo) return user;
   const anHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
-  if (isDemo(user)) await db.delete(carts).where(and(eq(carts.user_id, user.id), lt(carts.updated_at, anHourAgo)));
+  await db.delete(carts).where(and(eq(carts.user_id, user.id), lt(carts.updated_at, anHourAgo)));
+  if (!user.profile_changed_at || user.profile_changed_at >= anHourAgo) return user;
+  // Not if another visitor has changed it since `user` was read.
+  await db.update(users).set(asInReadme(demo.profile)).where(and(eq(users.id, user.id), lt(users.profile_changed_at, anHourAgo)));
+  const [current] = await db.select().from(users).where(eq(users.id, user.id));
+  return current!;
 }
 
 /** Creates the demo users, or puts their profiles back as the README describes them, and their past orders. */
 export async function ensureDemoUsers(db: Db, now: Date) {
   for (const { email, password, profile } of DEMO_USERS) {
-    const columns = profileColumns(profile);
+    const columns = asInReadme(profile);
     const restored = await db.update(users).set(columns).where(eq(users.email, email)).returning({ id: users.id });
     if (restored.length === 0) {
       await db

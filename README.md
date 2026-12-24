@@ -118,8 +118,8 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-genie-web-beta.vercel.a
 | jain@example.com | `twiggy-jain-demo` | Jain, ₹600 budget, Mumbai |
 | nonveg@example.com | `twiggy-nonveg-demo` | Non-veg, ₹1,000 budget, Delhi |
 
-These accounts are public and shared, so don't put anything personal in them. You can change their profiles, which
-are put back daily and at every restart. Their carts are emptied daily and after an hour without a change. Each has three past orders, which always stay. Orders that visitors
+These accounts are public and shared, so don't put anything personal in them. You can change their profiles.
+Profiles are put back, and carts emptied, daily, at every restart and after an hour without a change. Each has three past orders, which always stay. Orders that visitors
 place on them are cleared daily, once they are 24 hours old.
 
 ## Feature status

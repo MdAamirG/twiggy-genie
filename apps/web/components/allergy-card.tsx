@@ -45,7 +45,7 @@ export function AllergyCard({ allergens, profile, onSaved }: Props) {
     <section aria-label="Save an allergy" className="max-w-lg space-y-3 rounded-xl bg-secondary p-4">
       <p>
         Leave out {names} in every order?{" "}
-        {isDemo(profile) ? "This shared demo account keeps it until it is reset." : "Your profile keeps it as an allergy."}
+        {isDemo(profile) ? "This shared demo account keeps it for up to an hour." : "Your profile keeps it as an allergy."}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button disabled={saving} focusableWhenDisabled onClick={() => void save()}>

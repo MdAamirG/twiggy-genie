@@ -589,6 +589,58 @@ describe("demo users", () => {
     expect((await api.send("GET", "/api/profile", { cookie })).status).toBe(200);
   });
 
+  describe("G-DEMO: a changed profile doesn't stay for the next visitor", () => {
+    const HOUR = 60 * 60 * 1000;
+    const { email, password, profile: README } = DEMO_USERS[0]!;
+    const CHANGE = { diet: "nonveg", allergens: ["egg"], budget: null };
+    const at = (ms: number) => void (api.clock.now = new Date(NOON.getTime() + ms));
+    const profile = (cookie: string) => json(api.send("GET", "/api/profile", { cookie }));
+    const change = async (cookie: string, body: object = CHANGE) =>
+      expect((await api.send("PUT", "/api/profile", { cookie, body })).status).toBe(200);
+    async function visitor() {
+      await ensureDemoUsers(api.db, NOON);
+      return cookieOf(await logIn(email, password));
+    }
+
+    test("an hour without a change to it puts it back, but only for demo users", async () => {
+      const demo = await visitor();
+      const { cookie: own } = await member();
+      await change(demo);
+      await change(own);
+      at(HOUR);
+      expect(await profile(demo)).toMatchObject(CHANGE);
+      at(HOUR + 1);
+      expect(await profile(demo)).toEqual({ ...README, email });
+      expect(await profile(own)).toMatchObject(CHANGE);
+    });
+
+    test("a change starts the hour again", async () => {
+      const demo = await visitor();
+      await change(demo);
+      at(HOUR);
+      await change(demo, { budget: 700 });
+      at(2 * HOUR);
+      expect(await profile(demo)).toMatchObject({ ...CHANGE, budget: 700 });
+      at(2 * HOUR + 1);
+      expect(await profile(demo)).toEqual({ ...README, email });
+    });
+
+    test("the next visitor's login already shows it as the README does", async () => {
+      await change(await visitor());
+      at(HOUR + 1);
+      expect(await json(logIn(email, password))).toEqual({ ...README, email });
+    });
+
+    test("the request that puts it back already goes by it: a peanut dish is refused again", async () => {
+      const demo = await visitor();
+      await change(demo, { allergens: [] });
+      const add = () => api.send("POST", "/api/cart/items", { cookie: demo, body: { dish_id: "D0031" } });
+      expect((await add()).status).toBe(200);
+      at(HOUR + 1);
+      expect(await errorOf(add())).toMatchObject({ status: 409, code: "ALLERGEN_BLOCKED" });
+    });
+  });
+
   describe("G-DEMO: their past orders", () => {
     const all = async () => ({
       orders: await api.db.select().from(orders).orderBy(asc(orders.id)),

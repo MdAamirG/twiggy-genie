@@ -85,10 +85,10 @@ function pinFor(
 }
 
 /** Changes only the fields given; null clears the address, the pin or the budget (D45). */
-export async function updateProfile(db: Db, user: User, input: unknown) {
+export async function updateProfile(db: Db, now: Date, user: User, input: unknown) {
   const columns = profileColumns(parse(profileInput, input), user);
   if (Object.values(columns).every((value) => value === undefined)) return profileOf(user);
-  const [saved] = await db.update(users).set(columns).where(eq(users.id, user.id)).returning();
+  const [saved] = await db.update(users).set({ ...columns, profile_changed_at: now }).where(eq(users.id, user.id)).returning();
   return profileOf(saved!);
 }
 

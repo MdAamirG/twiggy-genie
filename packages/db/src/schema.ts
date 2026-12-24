@@ -45,6 +45,8 @@ export const users = pgTable("users", {
   is_eval: boolean().notNull().default(false),
   /** Kept up to date for test users only, to the hour. They are deleted once idle (D27). */
   last_active_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  /** When the user last changed their profile. A demo user's is put back an hour later (D108). */
+  profile_changed_at: timestamp({ withTimezone: true }),
   created_at: timestamp({ withTimezone: true }).notNull(),
 });
 

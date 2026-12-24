@@ -62,7 +62,7 @@ changes the cart is `swap_dish`, which core does with the checks of `add_to_cart
 users            id, email (unique), password_hash (argon2id), name,
                  address_text null, city, lat, lng, diet (veg|jain|eggetarian|nonveg),
                  allergens text[] (canonical keys), default_budget int null,
-                 is_eval bool, last_active_at, created_at          (email and password null for eval users)
+                 is_eval bool, last_active_at, profile_changed_at, created_at   (email and password null for eval users)
 auth_tokens      token_hash (sha256, PK), id (shown to the user), name null, user_id, kind (session|mcp|eval; planned: oauth_access, oauth_refresh),
                  expires_at null, created_at (revoking deletes the row; planned: client_id null)
 oauth_clients    client_id, name, redirect_uris[], created_at                 (planned: dynamic client registration)

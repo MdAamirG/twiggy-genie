@@ -122,3 +122,5 @@ live link.
   which asked first; a dish with peanut, refused; a cancellation; "Order again"; and the usual. An order placed through an MCP client
   appeared in the web app, and went from placed to delivered on its page and in the chat, which also told of the cancelled one.
 - Dish photos: candidates for 41 of the 46 dishes, none downloaded yet (D112).
+- After the owner's review: demo profiles are put back an hour after their last change (D108), and the landing page's menu always follows
+  the demo user that is selected (D102).

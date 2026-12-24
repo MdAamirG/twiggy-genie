@@ -1,5 +1,6 @@
 import { type Db, eq, users } from "@twiggy/db";
 import { z } from "zod";
+import { resetIdleDemo } from "./demo.ts";
 import { AppError, atMost, invalid, parse } from "./errors.ts";
 import { hashPassword, passwordMatches } from "./password.ts";
 import { newUser, profileColumns, profileInput, profileOf } from "./profile.ts";
@@ -77,7 +78,7 @@ export async function logIn(db: Db, now: Date, input: unknown) {
   }
   const expires_at = new Date(now.getTime() + SESSION_SECONDS * 1000);
   const { token } = await issueToken(db, now, user.id, { kind: "session", expires_at });
-  return { session: token, maxAge: SESSION_SECONDS, profile: profileOf(user) };
+  return { session: token, maxAge: SESSION_SECONDS, profile: profileOf(await resetIdleDemo(db, now, user)) };
 }
 
 export const logOut = endSession;

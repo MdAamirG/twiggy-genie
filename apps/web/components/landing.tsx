@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDemoLogIn } from "@/components/log-in";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
@@ -16,6 +16,12 @@ const LINK = "font-semibold underline decoration-2 underline-offset-4 outline-no
 export function Landing() {
   const [eater, setEater] = useState(DEMO_USERS[0]!);
   const { use, chosen, error } = useDemoLogIn();
+  const form = useRef<HTMLFormElement>(null);
+  // The browser may have another one selected: restored by its Back button, or clicked before this ran.
+  useEffect(() => {
+    const selected = new FormData(form.current!).get("eater");
+    setEater((user) => DEMO_USERS.find(({ email }) => email === selected) ?? user);
+  }, []);
   return (
     <main>
       <div className="bg-highlight text-primary">
@@ -25,6 +31,7 @@ export function Landing() {
           </h1>
 
           <form
+            ref={form}
             className="mt-8 h-fit space-y-5 sm:mt-14"
             onSubmit={(event) => {
               event.preventDefault();
@@ -39,7 +46,7 @@ export function Landing() {
                     key={user.email}
                     className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg py-1.5 has-focus-visible:ring-3 has-focus-visible:ring-primary"
                   >
-                    <input type="radio" name="eater" className="size-5 shrink-0 accent-primary outline-none" checked={user === eater} onChange={() => setEater(user)} />
+                    <input type="radio" name="eater" value={user.email} className="size-5 shrink-0 accent-primary outline-none" checked={user === eater} onChange={() => setEater(user)} />
                     <span className="leading-tight">
                       <span className="block font-display text-xl font-bold">{user.name}</span>
                       {user.about}
@@ -57,7 +64,7 @@ export function Landing() {
 
           <section aria-labelledby="menu" className="mt-10 sm:mt-14">
             <h2 id="menu" className="flex flex-wrap items-baseline justify-between gap-x-6 border-b-4 border-primary pb-1 text-xl font-bold">
-              {SAMPLE_MENU.name} <span className="font-sans text-base font-medium">from its menu in Mumbai</span>
+              {SAMPLE_MENU.name} <span className="font-sans text-base font-medium">Menu for: {eater.name}</span>
             </h2>
             <ul>
               {SAMPLE_MENU.dishes.map(({ id, name, price, not_for }) => {

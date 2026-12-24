@@ -1020,6 +1020,8 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Decision:** two inks and one real menu in large type. Choosing who eats strikes out what that person can't have and says why. That is what
   Twiggy does, shown before anyone logs in, and it needs no photo.
 - **Choose, then "Start shopping",** instead of three login buttons: one click for the vegetarian, two for the others. The login page keeps one click each.
+- **The menu says whom it is for,** "Menu for: Jain", instead of its city (changed 24 Dec), because "Mumbai" beside the vegetarian from Bengaluru
+  looked like a mistake. The page also reads which demo user the browser has selected, which may differ after its Back button.
 - **The menu is a copy in the web app,** so visitors see it at once. A test logs in as each demo user and compares it with the real menu and rules.
 - **`impeccable` was only read.** Its plugin runs a downloaded program after every edit, in every project. Its critique was done by hand.
 
@@ -1063,7 +1065,14 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Allergies are eight boxes and a text field.** The boxes make it certain which allergy is removed, so the page can ask first. The field takes
   any other word, and core refuses one it can't check, next to the field. A test keeps the boxes equal to core's list.
 - **Demo profiles can be edited,** as D84 planned, and so can be saved to from the chat's allergy card. The refusal of D97 is gone.
-  **Trade-off:** until the next restart or daily cleanup, a visitor may find a demo user with another diet. The page says that it is shared.
+- **A demo profile is put back an hour after its last change** (revised 24 Dec), the rule of the demo carts (D98), as well as daily and at every
+  restart. Otherwise a visitor could find a stranger's diet or allergies until the next day.
+- **How:** `users.profile_changed_at`, checked when the demo user next does anything or logs in. That same request already goes by the restored
+  profile, so a dish that it rules out is refused at once.
+- **The hour runs from the last change, not from the last visit.** Visitors share the account, so one who keeps looking around would otherwise
+  keep another's change alive.
+- **Trade-off:** two visitors within the same hour still share a change, and one who stays longer than an hour loses their own, an added allergy
+  included. The profile page and the chat's allergy card say so.
 - **Log out moved** from the header to the profile page, because five entries don't fit on a phone.
 
 ### D109 · Connecting an assistant from the profile page (details of D84) ✅ 24 Dec

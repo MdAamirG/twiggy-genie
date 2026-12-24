@@ -71,6 +71,13 @@
       "when": 1798105646203,
       "tag": "0009_order_pin",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798112602280,
+      "tag": "0010_profile_changed_at",
+      "breakpoints": true
     }
   ]
 }
