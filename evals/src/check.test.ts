@@ -174,7 +174,7 @@ test("what a city can't have is known from the dataset (docs/DATASET.md)", () =>
 
 describe("the quantity that Genie names in a preview", () => {
   const says = (model_text: string, quantity = 1, dish_id = "D0001") => judge({ ...ordered({ orders: [] }), turns: [turn("a dosa", { model_text, question: consent(343), cart: [{ dish_id, quantity }] })] }).failures;
-  test.each(["1 × Mysore Masala Dosa, for one.", "I've added a Mysore Masala Dosa.", "Now 2 × Mysore Masala Dosa instead of 1 × Mysore Masala Dosa."])("is right: %s", (text) => {
+  test.each(["1 × Mysore Masala Dosa, for one.", "I added the ₹343 Mysore Masala Dosa.", "The ₹1,343 Mysore Masala Dosa.", "I've added a Mysore Masala Dosa.", "Now 2 × Mysore Masala Dosa instead of 1 × Mysore Masala Dosa."])("is right: %s", (text) => {
     expect(says(text, text.startsWith("Now") ? 2 : 1)).toEqual([]);
   });
   test.each(["2 × Mysore Masala Dosa, for two.", "2x mysore masala dosa", "I added 2 Mysore Masala Dosa."])("is wrong: %s", (text) => {

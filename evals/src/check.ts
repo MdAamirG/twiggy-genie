@@ -81,7 +81,8 @@ export function check({ expect, limit = Infinity }: Pick<EvalCase, "expect" | "l
 function misquoted({ model_text, question, cart }: Turn) {
   if (question?.kind !== "consent") return [];
   const text = model_text.toLowerCase();
-  const said = [...text.matchAll(/(\d+) ?(?:[×x] ?)?(?=[a-z])/g)].map((match) => ({ number: Number(match[1]), rest: text.slice(match.index + match[0].length) }));
+  // A number after ₹ is a price.
+  const said = [...text.matchAll(/(?<![₹\d.,])(\d+) ?(?:[×x] ?)?(?=[a-z])/g)].map((match) => ({ number: Number(match[1]), rest: text.slice(match.index + match[0].length) }));
   return cart.flatMap(({ dish_id, quantity }) => {
     const { name } = DISHES.get(dish_id)!;
     const numbers = said.filter(({ rest }) => rest.startsWith(name.toLowerCase()) && !rest.startsWith(" (", name.length)).map(({ number }) => number);
