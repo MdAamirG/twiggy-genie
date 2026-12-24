@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronDown, LogOut, MapPin, MessageCircle } from "lucide-react";
+import { ChevronDown, LogOut, MapPin, MessageCircle, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ComponentProps, useState } from "react";
 import { useAddressForm } from "@/components/address";
+import { useCart } from "@/components/cart";
 import { Lamp } from "@/components/logo";
 import { useSession } from "@/components/session";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -17,6 +18,8 @@ const PAGES = [{ href: "/chat", label: "Genie", icon: MessageCircle }];
 export function Header() {
   const { profile, logOut } = useSession();
   const openAddress = useAddressForm();
+  const { cart, openCart } = useCart();
+  const items = cart?.lines.reduce((sum, { quantity }) => sum + quantity, 0);
   const [error, setError] = useState<string>();
 
   async function leave() {
@@ -52,6 +55,12 @@ export function Header() {
               {PAGES.map((page) => (
                 <NavLink key={page.href} {...page} />
               ))}
+              <Button variant="ghost" className={ITEM} aria-haspopup="dialog" onClick={openCart}>
+                <ShoppingBag aria-hidden="true" className="size-5" />
+                <span>
+                  Cart{items ? <span className="tabular-nums"> ({items})</span> : null}
+                </span>
+              </Button>
               <Button variant="ghost" className={ITEM} onClick={() => void leave()}>
                 <LogOut aria-hidden="true" className="size-5 sm:hidden" />
                 Log out

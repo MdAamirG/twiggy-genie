@@ -47,7 +47,8 @@ live link.
 - [x] The address in the header opens one form for city and address (issue 38, D73)
 - [x] Home: search in plain words, cuisines, filters and restaurants with safe dishes and times (issue 36, D74)
 - [x] Menu page: a card per dish with every version, and why a dish isn't for you (issue 37, D75)
-- [ ] Cart, checkout
+- [x] The cart in a drawer on every page, with quantities (issue 39)
+- [ ] Checkout
 - [ ] Orders page with live timeline; SSE tracking pushed into chat (G3)
 - [ ] Profile (diet, allergens, budget, address + map pin), tokens for assistants
 - [ ] "Your usual from …?" (G2)

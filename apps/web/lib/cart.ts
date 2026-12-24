@@ -6,6 +6,7 @@ export type Cart = {
   lines: { dish_id: string; name: string; quantity: number; price: number; line_total: number; blocked_reason?: string }[];
   total: number;
   exclusions?: string[];
+  eta_min?: number;
 };
 export type Preview = Cart & { confirmation_id: string; eta_min: number; address: string };
 

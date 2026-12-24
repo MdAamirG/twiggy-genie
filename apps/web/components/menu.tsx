@@ -181,6 +181,7 @@ function DishCard({ versions, inCart, canOrder, adding, refused, onAdd }: DishCa
                 <p className="flex gap-3 text-lg font-semibold sm:contents">
                   <span>{sizeOf(dish.name)}</span>
                   <span className="tabular-nums">{rupees(dish.price)}</span>
+                  {inCart(dish) > 0 && <span className="text-primary sm:hidden">{inCart(dish)} in cart</span>}
                 </p>
                 <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
                   <Rating value={dish.rating} />
@@ -188,7 +189,7 @@ function DishCard({ versions, inCart, canOrder, adding, refused, onAdd }: DishCa
                   <span>Spice {dish.spice_level} of 5</span>
                 </p>
               </div>
-              {inCart(dish) > 0 && <span className="shrink-0 font-semibold">{inCart(dish)} in cart</span>}
+              {inCart(dish) > 0 && <span className="shrink-0 font-semibold text-primary max-sm:hidden">{inCart(dish)} in cart</span>}
               {!blocked_reason && canOrder && (
                 <Button variant="secondary" aria-label={`Add ${baseOf(dish.name)}, ${sizeOf(dish.name)}, ${rupees(dish.price)}`} disabled={adding === dish.id} focusableWhenDisabled onClick={() => onAdd(dish)}>
                   Add

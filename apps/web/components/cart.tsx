@@ -1,15 +1,20 @@
 "use client";
 
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { CartPanel } from "@/components/cart-panel";
+import { Dialog } from "@/components/dialog";
 import { useSession } from "@/components/session";
-import { callApi } from "@/lib/api";
-import { type Cart, countOf, rupees } from "@/lib/cart";
+import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
+import { type ApiError, callApi } from "@/lib/api";
+import { type Cart, countOf, refusalOf, rupees } from "@/lib/cart";
 
 type CartState = {
   /** Undefined until it is known. */
   cart: Cart | undefined;
   setCart: (cart: Cart) => void;
   refresh: () => Promise<void>;
+  openCart: () => void;
 };
 const CartContext = createContext<CartState | undefined>(undefined);
 export const useCart = () => useContext(CartContext)!;
@@ -42,22 +47,72 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("visibilitychange", look);
   }, [user, refresh]);
 
-  return <CartContext value={{ cart, setCart, refresh }}>{children}</CartContext>;
+  const [open, setOpen] = useState(false);
+  const openCart = useCallback(() => {
+    setOpen(true);
+    void refresh();
+  }, [refresh]);
+
+  return (
+    <CartContext value={{ cart, setCart, refresh, openCart }}>
+      {children}
+      <Dialog title="Your cart" open={open} onClose={() => setOpen(false)} className="mr-0 h-dvh max-h-none w-[min(28rem,100%)] rounded-none sm:rounded-l-xl">
+        <CartDrawer />
+      </Dialog>
+    </CartContext>
+  );
 }
 
 /** What is in the cart, at the bottom of the shop's pages. */
 export function CartBar() {
-  const { cart } = useCart();
+  const { cart, openCart } = useCart();
   return (
-    <div role="status" className="sticky bottom-0 z-10">
+    <div className="sticky bottom-0 z-10">
+      <span role="status" className="sr-only">
+        {cart && cart.lines.length > 0 && `Cart: ${countOf(cart)}, ${rupees(cart.total)}`}
+      </span>
       {cart && cart.lines.length > 0 && (
-        <p className="mx-auto mb-4 flex w-[calc(100%-2rem)] max-w-2xl items-center justify-between gap-4 rounded-xl bg-primary px-4 py-3 text-lg text-primary-foreground">
+        <Button
+          className="mx-auto mb-4 flex h-auto w-[calc(100%-2rem)] max-w-2xl justify-between gap-4 rounded-xl px-4 py-3 text-lg hover:bg-[color-mix(in_oklch,var(--primary),white_12%)]"
+          onClick={openCart}
+        >
           <span className="min-w-0 truncate">
-            {countOf(cart)} from {cart.restaurant?.name}
+            <span className="font-semibold underline underline-offset-4">See cart</span>: {countOf(cart)} from {cart.restaurant?.name}
           </span>
           <strong className="font-display text-2xl leading-none tabular-nums">{rupees(cart.total)}</strong>
-        </p>
+        </Button>
       )}
+    </div>
+  );
+}
+
+/** The cart, to look at and correct. */
+function CartDrawer() {
+  const { cart, setCart, refresh } = useCart();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const top = useRef<HTMLDivElement>(null);
+
+  async function change({ dish_id, name }: Cart["lines"][number], quantity: number) {
+    if (busy) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const next = await callApi<Cart>("POST", "/api/cart/items", { dish_id, mode: "set", quantity });
+      setCart(next);
+      if (!next.lines.some((line) => line.dish_id === dish_id)) top.current?.focus(); // the button that was pressed is gone
+    } catch (thrown) {
+      setError(refusalOf(thrown as ApiError, name));
+      void refresh();
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div ref={top} tabIndex={-1} className="space-y-5 outline-none">
+      {cart ? <CartPanel cart={cart} change={(line, quantity) => void change(line, quantity)} busy={busy} /> : <p role="status">Opening your cart…</p>}
+      <FieldError>{error}</FieldError>
+      {cart && cart.lines.length > 0 && <p>To order this, ask Genie. You see the exact order before anything is placed.</p>}
     </div>
   );
 }
