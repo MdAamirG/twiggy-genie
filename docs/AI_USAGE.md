@@ -35,3 +35,4 @@ every line shipped is understood.
 | 23 Dec | Claude Code | Demo carts and their chat allergies are emptied daily and after an idle hour, as I asked, tests first (D98) | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 35: colours, logo, header, landing page; checked in Chrome at 375 and 1280 px (D99, D100) | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 44, tests first: past orders for the demo users, visitors' orders cleared daily (D101) | _To be filled in by me after review_ |
+| 24 Dec | Claude Code | Redesigned the landing page as a printed menu, after I asked for more taste, with three design skills (D102) | _To be filled in by me after review_ |

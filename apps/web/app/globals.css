@@ -64,11 +64,25 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
   }
+  ::selection {
+    @apply bg-marigold text-marigold-foreground;
+  }
   h1,
   h2,
   h3 {
     @apply font-display text-balance;
   }
+}
+
+/* A line drawn through a name, also when it takes two lines. */
+.strike {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0 0.09em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: background-size 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.struck {
+  background-size: 100% 0.09em;
 }
 
 @media (prefers-reduced-motion: reduce) {

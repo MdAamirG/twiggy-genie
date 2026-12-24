@@ -4,6 +4,7 @@ import { cleanUp, DEMO_USERS, ensureDemoUsers } from "@twiggy/core";
 import { asc, authTokens, dishes, eq, orderItems, orders, restaurants, users } from "@twiggy/db";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import * as web from "../../web/lib/options.ts";
+import { SAMPLE_MENU } from "../../web/lib/sample-menu.ts";
 import { startApi } from "./testing.ts";
 
 const api = await startApi();
@@ -521,6 +522,24 @@ describe("demo users", () => {
   test("the login page offers the same ones", () => {
     const logins = (list: { email: string; password: string }[]) => list.map(({ email, password }) => ({ email, password }));
     expect(logins(web.DEMO_USERS)).toEqual(logins(DEMO_USERS));
+  });
+
+  test("the landing page's menu is real, and strikes out exactly what each of them can't have", async () => {
+    await ensureDemoUsers(api.db, NOON);
+    for (const { email, password } of DEMO_USERS) {
+      const cookie = cookieOf(await logIn(email, password));
+      const menu = (await json(api.send("GET", `/api/restaurants/${SAMPLE_MENU.id}/menu`, { cookie }))) as {
+        restaurant: { name: string };
+        dishes: { id: string; name: string; price: number; blocked_reason?: string }[];
+      };
+      expect(menu.restaurant.name).toBe(SAMPLE_MENU.name);
+      for (const { id, name, price, not_for } of SAMPLE_MENU.dishes) {
+        const dish = menu.dishes.find((real) => real.id === id);
+        expect(dish).toMatchObject({ name, price });
+        const words = { "has peanuts": "Contains peanut.", "not vegetarian": "Doesn't fit a veg diet.", "not Jain": "Doesn't fit a jain diet." };
+        expect(dish?.blocked_reason, `${name} for ${email}`).toBe(words[not_for?.[email] as keyof typeof words]);
+      }
+    }
   });
 
   test("the daily cleanup and a restart restore their profiles, but keep their id, password and tokens", async () => {

@@ -1013,3 +1013,13 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **One restaurant each,** with a favourite in all three orders: Paneer Butter Masala, Idli Sambar and Butter Chicken.
 - **Prices and names come from the dataset** at every start, so an order can't disagree with the menu.
 - **"The latest order" of a demo user is now a delivered one from December,** when no visitor has ordered in the last day. Before, there was none.
+
+### D102 · The landing page is a printed menu (changes D72's list of demo users) ✅ 24 Dec
+- **Context:** the first version, text on the left and a card of demo users on the right, looked like any generated page. I asked for more taste, with
+  the `ui-ux-pro-max`, `taste-skill` and `impeccable` design skills as help.
+- **Decision:** two inks, aubergine on marigold, and one real menu in large type. Choosing who eats strikes out what that person can't have and says
+  why. That is what Twiggy does, shown before anyone logs in, and it needs no photo.
+- **Choose, then "Start shopping",** instead of three login buttons: one click for the vegetarian, two for the others. The login page keeps the buttons.
+- **The menu is a copy in the web app,** so visitors see it at once. A test logs in as each demo user and compares it with the real menu and rules.
+- **Inside the shop the look is calmer:** white, one text family, and marigold only for what matters most.
+- **`impeccable` was only read.** Its plugin runs a downloaded program after every edit, in every project.

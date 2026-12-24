@@ -9,13 +9,14 @@ import { useSession } from "@/components/session";
 import { logIn } from "@/lib/api";
 import { DEMO_USERS } from "@/lib/options";
 
-export function DemoUsers() {
+/** Logs in as a demo user in one click. `chosen` is the one it is busy with. */
+export function useDemoLogIn() {
   const router = useRouter();
   const { setProfile } = useSession();
   const [chosen, setChosen] = useState<string>();
   const [error, setError] = useState<string>();
 
-  async function use({ email, password }: (typeof DEMO_USERS)[number]) {
+  async function use({ email, password }: { email: string; password: string }) {
     if (chosen) return;
     setChosen(email);
     setError(undefined);
@@ -27,7 +28,11 @@ export function DemoUsers() {
       setChosen(undefined);
     }
   }
+  return { use, chosen, error };
+}
 
+export function DemoUsers() {
+  const { use, chosen, error } = useDemoLogIn();
   return (
     <div className="space-y-2">
       {DEMO_USERS.map((user) => (
