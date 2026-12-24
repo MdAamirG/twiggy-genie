@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Context } from "./context.ts";
 import { AppError, idText, parse } from "./errors.ts";
 import { expected_delivery_at, logRefusal, orderOutput, simulation_note } from "./order.ts";
+import { CITY_CENTRES, type City } from "./places.ts";
 import { publicRestaurant } from "./restaurant.ts";
 import { arrivalOf, realTime, simulationNote } from "./simulation.ts";
 import type { User } from "./tokens.ts";
@@ -101,8 +102,7 @@ function timelineOf(order: Order, { now, simSpeed }: Clock) {
     stage("PLACED", 0),
     stage("ACCEPTED", 1),
     stage("PREPARING", 2),
-    // The 2 minutes before cooking come out of the handover in travel_minutes, so that delivery is when the ETA said.
-    stage("OUT_FOR_DELIVERY", 2 + prep_minutes),
+    stage("OUT_FOR_DELIVERY", departureMinute(order)),
     stage("DELIVERED", prep_minutes + travel_minutes),
   ];
   if (!cancelled_at) return stages;
@@ -111,6 +111,9 @@ function timelineOf(order: Order, { now, simSpeed }: Clock) {
     { status: "CANCELLED" as const, minute: Math.floor(passed), reached: true, at: cancelled_at },
   ];
 }
+
+/** The 2 minutes before cooking come out of the handover in travel_minutes, so that delivery is when the ETA said. */
+const departureMinute = ({ prep_minutes }: Pick<Order, "prep_minutes">) => 2 + prep_minutes;
 
 /** Never negative, even if this server's clock is slightly behind the one that placed the order. */
 const minutesPassed = ({ placed_at }: Order, until: Date, simSpeed: number) =>
@@ -169,6 +172,26 @@ function describe({ order, restaurant, items }: Loaded, clock: Clock): z.output<
   });
 }
 
+/**
+ * For the map (D80), so only in the live stream. The rider goes straight from the restaurant to the order's own pin, between the two times.
+ * `now` lets a browser with a wrong clock show the right place. Undefined once the order is over, and for orders without a pin.
+ */
+function routeOf({ order, restaurant }: Loaded, clock: Clock) {
+  const { lat, lng, prep_minutes, travel_minutes } = order;
+  if (lat === null || lng === null || !isActive(order, clock)) return undefined;
+  const centre = CITY_CENTRES[restaurant.city as City];
+  const moment = (minute: number) => realTime(order.placed_at, minute, clock.simSpeed).toISOString();
+  return {
+    from: { lat: restaurant.lat, lng: restaurant.lng },
+    to: { lat, lng },
+    city: restaurant.city,
+    approximate: lat === centre.lat && lng === centre.lng, // the user has set no pin
+    leaves_at: moment(departureMinute(order)),
+    arrives_at: moment(prep_minutes + travel_minutes),
+    now: clock.now.toISOString(),
+  };
+}
+
 /** The dishes of each order, for as many orders as wanted with one query. */
 async function withItems(db: Db, rows: Omit<Loaded, "items">[]): Promise<Loaded[]> {
   const items = rows.length > 0 ? await itemsOf(db, rows.map(({ order }) => order.id)) : [];
@@ -206,7 +229,12 @@ export async function liveOrders({ db, user, now, simSpeed }: Pick<Context, "db"
   const loaded = await withItems(db, rows.filter(({ order }) => known.includes(order.id) || isActive(order, { now, simSpeed })));
   return {
     ids: loaded.map(({ order }) => order.id),
-    at: (moment: Date) => ({ orders: loaded.map((one) => describe(one, { now: moment, simSpeed })) }),
+    at: (moment: Date) => ({
+      orders: loaded.map((one) => {
+        const route = routeOf(one, { now: moment, simSpeed });
+        return { ...describe(one, { now: moment, simSpeed }), ...(route && { route }) };
+      }),
+    }),
     /** Undefined when all of them are delivered or cancelled. */
     next: (moment: Date) => {
       const ahead = loaded.flatMap(({ order }) => timelineOf(order, { now: moment, simSpeed })).filter(({ reached }) => !reached);

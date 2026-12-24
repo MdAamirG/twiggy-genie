@@ -84,7 +84,7 @@ group_members    planned: group_id, user_id, joined_at
 
 order_previews   confirmation_id 'cf_…' (PK), user_id, cart_hash, ack_reasons text[] (empty: no
                  acknowledgement needed), expires_at          (used once an order has its id, D43)
-orders           id 'ord_…', user_id, restaurant_id, total, address_text,
+orders           id 'ord_…', user_id, restaurant_id, total, address_text, lat null, lng null,
                  prep_minutes, travel_minutes, placed_at, cancelled_at null,
                  confirmation_id (unique: one confirmation, one order)
                  planned: group_id null
@@ -136,7 +136,7 @@ them are documented at `/api/docs`, from the specification at `/api/openapi.json
 | `POST /api/restaurants/search` | none: the home page's search, up to 20 restaurants (D74) |
 | `GET /api/usual` | none: the user's usual order (D81) |
 | `GET /api/orders` | none: the user's orders, active ones first (D84) |
-| `GET /api/events` | none: a live stream of the active orders (D78) |
+| `GET /api/events` | none: a live stream of the active orders (D78), each with its route for the map (D80) |
 
 **Genie over REST** (D64): `POST /api/chat` with `{chat_id?, message, confirmation_id?, retry?}` answers with the AI SDK's UI message stream. `confirmation_id`
 says which preview the order button belongs to, and `retry` goes on with a turn that stopped. Without a

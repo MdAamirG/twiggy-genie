@@ -58,7 +58,8 @@ live link.
 - [ ] Map pin in the address form
 - [x] "Your usual from …" on the home page (issue 45, D81)
 - [x] Genie knows the usual, and a new chat offers it (issue 46, G2)
-- [ ] Dish photos; rider map
+- [x] The order page shows the rider on a map (issue 51, D80, D110)
+- [ ] Dish photos
 
 ### Day 5 · Fri 25 Dec: evals + bonuses
 - [ ] Eval runner, all 40 + multi-turn, results in README, failures logged and fixed (M6)

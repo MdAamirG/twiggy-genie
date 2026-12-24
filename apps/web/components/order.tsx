@@ -5,17 +5,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CartLines } from "@/components/cart-panel";
 import { Dialog } from "@/components/dialog";
 import { Member } from "@/components/session";
+import { RiderMap } from "@/components/rider-map";
 import { Timeline } from "@/components/timeline";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { type ApiError, callApi } from "@/lib/api";
 import { useLiveOrders } from "@/lib/live-orders";
-import { canCancel, clockTime, day, isActive, type Order, STATUS_NAMES } from "@/lib/order";
+import { canCancel, clockTime, day, isActive, type Order, type Route, STATUS_NAMES } from "@/lib/order";
 
 export const OrderPage = ({ id }: { id: string }) => <Member>{() => <OrderOf id={id} />}</Member>;
 
 function OrderOf({ id }: { id: string }) {
   const [order, setOrder] = useState<Order>();
+  const [route, setRoute] = useState<Route>();
   const [problem, setProblem] = useState<ApiError>();
   const [asking, setAsking] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -44,7 +46,10 @@ function OrderOf({ id }: { id: string }) {
   useLiveOrders({
     show: (orders) => {
       const now = orders.find(({ order_id }) => order_id === id);
-      if (now) show(now);
+      if (now) {
+        show(now);
+        setRoute(now.route);
+      }
       else void load(); // it ended while we weren't connected, and another one is active
     },
     lost: () => void load(),
@@ -136,6 +141,11 @@ function OrderOf({ id }: { id: string }) {
           </p>
         </section>
       </div>
+      {route && isActive(order) && (
+        <div className="mt-10">
+          <RiderMap route={route} hasLeft={status === "OUT_FOR_DELIVERY"} />
+        </div>
+      )}
       <Dialog
         title="Cancel this order?"
         open={asking}

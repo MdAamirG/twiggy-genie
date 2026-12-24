@@ -96,3 +96,49 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+/* The spots on a map: a dot with its word above. */
+.map-spot::before {
+  content: "";
+  position: absolute;
+  inset: -0.5rem;
+  border: 3px solid var(--card);
+  border-radius: 50%;
+  background: var(--primary);
+}
+.map-spot span {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 50%;
+  translate: -50%;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--card);
+  color: var(--foreground);
+  font: 700 0.875rem/1.4 var(--font-mukta);
+}
+.map-home span {
+  top: 0.75rem;
+  bottom: auto;
+}
+/* Beside the dot, or it would cover the restaurant's word at the start and "Home" at the end. */
+.map-rider span {
+  top: 50%;
+  bottom: auto;
+  left: 0.875rem;
+  translate: 0 -50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.map-rider::before {
+  background: var(--highlight);
+}
+.map-route {
+  stroke: var(--primary);
+  stroke-dasharray: 2 8;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .map-rider {
+    transition: transform 1s linear;
+  }
+}

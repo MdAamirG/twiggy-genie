@@ -64,6 +64,13 @@
       "when": 1798015658796,
       "tag": "0008_chats",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798105646203,
+      "tag": "0009_order_pin",
+      "breakpoints": true
     }
   ]
 }

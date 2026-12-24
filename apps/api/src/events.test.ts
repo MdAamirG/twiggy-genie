@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
+import { eq, orders, restaurants, users } from "@twiggy/db";
 import { startApi } from "./testing.ts";
 
 const api = await startApi();
@@ -12,7 +13,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-type Order = { order_id: string; status: string; total: number; other_active_orders?: unknown; timeline: { status: string; reached: boolean }[] };
+type Route = { from: object; to: object; approximate: boolean; leaves_at: string; arrives_at: string; now: string };
+type Order = { route?: Route; order_id: string; status: string; total: number; other_active_orders?: unknown; timeline: { status: string; reached: boolean }[] };
 
 /** A user with an open stream. `next` waits for an event, and `silent` says that there is none. */
 async function watcher() {
@@ -63,8 +65,40 @@ test("starts with the full state of every active order, the same as track_order'
   const { other_active_orders: _, ...tracked } = await user.succeed<Order>("track_order", { order_id: second });
   const orders = (await next())!;
   expect(orders.map(({ order_id }) => order_id)).toEqual([second, first]);
-  expect(orders[0]).toEqual(tracked);
+  const { route, ...rest } = orders[0]!;
+  expect(rest).toEqual(tracked);
+  expect(tracked).not.toHaveProperty("route"); // the MCP tools stay as they are (D80)
   await close();
+});
+
+test("the route goes from the restaurant to the order's own pin, until the order is delivered (D80)", async () => {
+  const user = await watcher();
+  const id = await user.order();
+  const { next, close } = await user.watch();
+  const { route, timeline } = (await next())![0]!;
+  const [R001] = await api.db.select().from(restaurants).where(eq(restaurants.id, "R001"));
+  const centre = { lat: 12.9716, lng: 77.5946 };
+  expect(route).toMatchObject({ from: { lat: R001!.lat, lng: R001!.lng }, to: centre, approximate: true, now: NOON.toISOString() });
+  const minute = (status: string) => new Date(NOON.getTime() + (timeline.find((stage) => stage.status === status) as unknown as { minute: number }).minute * 60_000).toISOString();
+  expect(route).toMatchObject({ leaves_at: minute("OUT_FOR_DELIVERY"), arrives_at: minute("DELIVERED") });
+  await close();
+
+  // Moving the profile's pin doesn't move this order's, but the next one goes there.
+  const [{ user_id }] = (await api.db.select({ user_id: orders.user_id }).from(orders).where(eq(orders.id, id))) as [{ user_id: string }];
+  await api.db.update(users).set({ lat: 12.98, lng: 77.6 }).where(eq(users.id, user_id));
+  await pass(1);
+  await user.order();
+  const again = await user.watch();
+  const [newer, older] = (await again.next())!;
+  expect(newer!.route).toMatchObject({ to: { lat: 12.98, lng: 77.6 }, approximate: false });
+  expect(older!.route).toMatchObject({ to: centre, approximate: true });
+  await again.close();
+
+  // An order from before the map has no pin.
+  await api.db.update(orders).set({ lat: null, lng: null }).where(eq(orders.user_id, user_id));
+  const last = await user.watch();
+  for (const order of (await last.next())!) expect(order).not.toHaveProperty("route");
+  await last.close();
 });
 
 test("each status comes when it happens, the last one too, and then the stream ends", async () => {

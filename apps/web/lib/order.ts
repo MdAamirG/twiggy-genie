@@ -11,7 +11,11 @@ export type Order = Pick<Cart, "lines" | "total"> & {
   expected_delivery_at?: string;
   timeline: { status: Status; minute: number; reached: boolean; at?: string }[];
   simulation_note?: string;
+  /** Only from the live stream, while the order is on its way. */
+  route?: Route;
 };
+type Spot = { lat: number; lng: number };
+export type Route = { from: Spot; to: Spot; city: string; approximate: boolean; leaves_at: string; arrives_at: string; now: string };
 
 export const STATUS_NAMES: Record<Status, string> = {
   PLACED: "Order placed",

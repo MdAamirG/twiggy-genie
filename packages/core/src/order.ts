@@ -165,6 +165,7 @@ export async function placeOrder(ctx: Context, input: unknown): Promise<z.output
         restaurant_id: restaurant.id,
         total: cart.total,
         address_text: addressOf(user),
+        ...{ lat: user.lat, lng: user.lng },
         prep_minutes: prepMinutes(lines),
         travel_minutes: travelMin(restaurant, user),
         placed_at: now,

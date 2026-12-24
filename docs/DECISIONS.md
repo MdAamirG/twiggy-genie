@@ -1069,3 +1069,12 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 ### D109 · Connecting an assistant from the profile page (details of D84) ✅ 24 Dec
 - **The steps come from one list,** `connect.ts`, and a test checks that the README has the same. The MCP address is that of the site itself.
 - **A new token is filled in** in every step while it is shown. It is only in the page's memory, so leaving the page loses it, as intended.
+
+### D110 · How the map is drawn (details of D80) ✅ 24 Dec
+- **The map is a still picture** with a moving rider: no panning or zooming, so it never catches a finger that is scrolling the page, and
+  adds nothing to the way by keyboard. The timeline and the lines under it say the same in words.
+- **The stream sends the two ends and the two times,** not positions, so the rider moves without any request. It also sends the server's time,
+  so a browser with a wrong clock shows the right place.
+- **"Approximate"** means that the order's pin is exactly the city's centre, so it needs no column of its own.
+- **Words on the map are fixed** ("Restaurant", "Home", "Rider"), because Leaflet reads them as HTML and a restaurant's name is untrusted.
+- **OpenStreetMap's credit** is a line of text under the map. Leaflet's own small one is off.

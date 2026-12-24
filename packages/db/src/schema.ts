@@ -157,6 +157,9 @@ export const orders = pgTable(
       .references(() => restaurants.id),
     total: integer().notNull(),
     address_text: text().notNull(),
+    /** Where that is, or the centre of the city. Empty on orders from before the map (D80). */
+    lat: doublePrecision(),
+    lng: doublePrecision(),
     prep_minutes: integer().notNull(),
     travel_minutes: integer().notNull(),
     placed_at: timestamp({ withTimezone: true }).notNull(),
