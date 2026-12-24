@@ -1,27 +1,20 @@
-import { setTimeout as sleep } from "node:timers/promises";
+import { google } from "@ai-sdk/google";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { APICallError, wrapLanguageModel } from "ai";
 
 type Model = ReturnType<typeof wrapLanguageModel>;
 type StreamParams = Parameters<Model["doStream"]>[0];
 type StreamPart = Awaited<ReturnType<Model["doStream"]>>["stream"] extends ReadableStream<infer Part> ? Part : never;
 
-/** Sends at most `rpm` requests a minute, evenly spaced, whichever turn they are for. For local runs, which must stay under a quota (D57). */
-export function spaced(newTurn: () => Model, rpm: number) {
-  let next = 0;
-  return () =>
-    wrapLanguageModel({
-      model: newTurn(),
-      middleware: {
-        specificationVersion: "v4",
-        wrapStream: async ({ doStream, params }) => {
-          const now = performance.now();
-          const start = Math.max(now, next);
-          next = start + 60_000 / rpm;
-          await sleep(start - now, undefined, { signal: params.abortSignal });
-          return doStream();
-        },
-      },
-    });
+/** Genie's models, tried in this order (D35, D92). A key is only read when its model is asked, so the rest of the API works without one. */
+export function modelsFrom({ LLM_MODEL, LLM_FALLBACK_MODEL = "gemini-3.1-flash-lite", OPENROUTER_MODEL, OPENROUTER_API_KEY }: NodeJS.ProcessEnv) {
+  return [
+    google(LLM_MODEL || "gemini-3.5-flash-lite"),
+    ...(LLM_FALLBACK_MODEL ? [google(LLM_FALLBACK_MODEL)] : []),
+    ...(OPENROUTER_MODEL && OPENROUTER_API_KEY
+      ? [createOpenAICompatible({ name: "openrouter", baseURL: "https://openrouter.ai/api/v1", apiKey: OPENROUTER_API_KEY, includeUsage: true })(OPENROUTER_MODEL)]
+      : []),
+  ];
 }
 
 /** What a stream may send before the model has said anything. */

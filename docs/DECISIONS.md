@@ -542,7 +542,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **By IP, not by user,** because several people may share a demo account.
 - **Trade-off:** people behind one address share the 40.
 
-### D57 · How the evals drive Genie (details of D16) ✅ 22 Dec
+### D57 · How the evals drive Genie (details of D16; the pacing is changed by D114) ✅ 22 Dec
 - **The same endpoint as the web chat,** which also accepts a bearer eval token. A scripted user says yes only after a preview was shown.
 - **Recorded per turn:** the model that answered, steps, tokens and time.
 - **Full runs use a local API** (which model it uses: D93) that spaces its Gemini requests to about 12 a minute. A run is about 350 requests and 30 minutes
@@ -1111,3 +1111,13 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **The credits page** is linked under both. It names title, author, source and licence, and says that the photos were cut and made smaller.
 - **Empty alternative text,** because the dish's name is always beside the photo.
 - **The size is read from the known four** ("Regular", "Large", "Special", "Combo"). Before, "Veg Thali (Coastal)" lost its "(Coastal)" on the menu.
+
+### D114 · How the eval runner runs (changes D57) ✅ 24 Dec
+- **In one process:** the runner starts the API on an in-memory database and calls the web chat's endpoint directly. The checks read the same database,
+  which a second process couldn't do with PGlite, and nothing of an eval run reaches Neon.
+- **It waits between turns, not between requests.** D57 spaced the requests with `LLM_RPM`, which made the model wait inside a turn. That counted as latency
+  and towards the 75 seconds a turn may take. A turn now begins once the last minute has room for it. `LLM_RPM` is gone, because nothing else used it.
+- **One model, without the fallbacks.** The numbers are then about one model, and visitors keep the other two while a run uses up the first one's minute. If the model is
+  overloaded, the runner waits a minute and presses Retry once, as a visitor would.
+- **`--full` is needed for the live link's model.** Without it `gemini-*-flash-lite` is refused, so a development run can't use up a visitor's quota (D93).
+- **Trade-off:** latency is measured on the owner's computer with a database in memory. Vercel, Render and Neon come on top of that.

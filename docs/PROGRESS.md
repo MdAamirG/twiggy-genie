@@ -63,7 +63,12 @@ live link.
 - [x] Dish photos for 40 of the 46 dishes, with a credits page (issue 50, D77, D112, D113)
 
 ### Day 5 · Fri 25 Dec: evals + bonuses
-- [ ] Eval runner, all 40 + multi-turn, results in README, failures logged and fixed (M6)
+- [ ] Eval runner, all 40 + multi-turn, results in README, failures logged and fixed (M6). Spec: issue 54
+  - [x] The runner plays one case and saves the chat (issue 55, D114)
+  - [ ] The 40 intents, checked (issue 56)
+  - [ ] The multi-turn chats (issue 57)
+  - [ ] Metrics, report, resume and the README's table (issue 58)
+  - [ ] Development run on Gemma, and fixes (issue 59)
 - [ ] Hinglish; voice in/out
 
 ### Day 6 · Sat 26 Dec: bonuses + connector

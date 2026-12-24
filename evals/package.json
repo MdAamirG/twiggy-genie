@@ -1,0 +1,9 @@
+{
+  "name": "@twiggy/evals",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@twiggy/core": "workspace:*",
+    "@twiggy/db": "workspace:*"
+  }
+}

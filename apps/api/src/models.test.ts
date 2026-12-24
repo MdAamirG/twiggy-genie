@@ -1,25 +1,14 @@
 import { APICallError, streamText } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
-import { spaced, withFallback } from "./models.ts";
+import { modelsFrom, withFallback } from "./models.ts";
 import { scriptedModel } from "./testing.ts";
 
-test("LLM_RPM spaces requests evenly, also those that arrive together", async () => {
-  const starts: number[] = [];
-  const model = new MockLanguageModelV4({
-    doStream: () => {
-      starts.push(performance.now());
-      return Promise.reject(new Error("only the start matters"));
-    },
-  });
-  const slow = spaced(() => model, 600)(); // one every 100 ms
-  const ask = () => streamText({ model: slow, prompt: "hi", maxRetries: 0, onError: () => {} }).consumeStream();
-  const from = performance.now(); // not from the first start, which may itself be late on a busy machine
-  await Promise.all([ask(), ask(), ask()]);
-
-  expect(starts).toHaveLength(3);
-  expect(starts[1]! - from).toBeGreaterThanOrEqual(99);
-  expect(starts[2]! - from).toBeGreaterThanOrEqual(199);
+test("the models come from the settings, in order, and OpenRouter only with a key", () => {
+  const ids = (env: NodeJS.ProcessEnv) => modelsFrom(env).map(({ modelId }) => modelId);
+  expect(ids({})).toEqual(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]);
+  expect(ids({ LLM_MODEL: "gemma-4-31b-it", LLM_FALLBACK_MODEL: "", OPENROUTER_MODEL: "last" })).toEqual(["gemma-4-31b-it"]);
+  expect(ids({ OPENROUTER_MODEL: "last", OPENROUTER_API_KEY: "key" })).toEqual(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "last"]);
 });
 
 describe("withFallback", () => {
