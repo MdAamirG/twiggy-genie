@@ -15,6 +15,9 @@ describe("dishes named without looking them up", () => {
     ["There's no spring roll; the closest is Veg Spring Roll.", ["Veg Manchurian"], ["veg spring roll"]],
     ["The closest is 2 × Veg Manchurian from Chaat Hub 1.", ["Veg Manchurian"], []],
     ["I can suggest instead Tandoori Mushroom Tikka.", ["Fish Fry"], ["tandoori mushroom tikka"]],
+    ["Would you like a chicken fried rice instead?", ["Schezwan Fried Rice"], ["chicken fried rice"]],
+    ["A chicken curry or a fish curry?", ["Prawn Curry"], ["chicken curry", "fish curry"]],
+    ["Schezwan fried rice, medu vada or a rice dish?", ["Schezwan Fried Rice", "Medu Vada"], []],
     ["A Veg Thali (Coastal) for you.", ["Veg Thali (Coastal) (Large)"], []],
   ])("%j with %j looked up", (model_text, names, invented) => {
     expect(inventedIn([turn("food", { model_text, calls: found(...names) })], 0)).toEqual(invented);

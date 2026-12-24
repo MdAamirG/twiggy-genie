@@ -345,6 +345,31 @@ describe("results", () => {
     });
   });
 
+  describe("a dish that can't be had: the hint names the closest safe ones, so that nobody suggests a dish that doesn't exist", () => {
+    test.each<[string, object, object, RegExp]>([
+      ["unsafe", { ...NONVEG, allergens: ["egg"], city: "Chennai" }, { query: "egg fried rice" }, /closest one here: Schezwan Fried Rice \(\w+\) \(D\d{4}\)\./],
+      ["not sold in the city", { ...NONVEG, city: "Pune" }, { query: "paneer biryani", veg_only: true }, /closest one here: .*Paneer Butter Masala/],
+      ["not sold in the city", { ...NONVEG, city: "Delhi" }, { query: "chicken biryani" }, /closest one here: .*Butter Chicken/],
+      ["not sold in the city, where no other word of it is either", { ...NONVEG, city: "Hyderabad" }, { query: "spicy egg fried biryani" }, /closest one here: .*Egg Biryani/],
+    ])("%s: %j, %j", async (_why, profile, args, closest) => {
+      const { hint } = await search(profile, args);
+      expect(hint).toMatch(closest);
+      const ids = hint!.match(/D\d{4}/g)!;
+      expect(ids.length).toBeLessThanOrEqual(3);
+      const client = await api.connect["SDK v2 client"](await api.evalToken(profile));
+      for (const dish_id of ids) expect((await client.callTool({ name: "add_to_cart", arguments: { dish_id, replace_cart: true } })).isError).toBeFalsy();
+    });
+
+    test("without any, it says to search first", async () => {
+      expect((await search({ ...NONVEG, allergens: ["shellfish"], city: "Chennai" }, { query: "prawn" })).hint).toMatch(/search again.*only a dish that search returns/);
+    });
+
+    test("a word that may be an allergy gets none, and neither does a limit, which is the user's to change", async () => {
+      expect((await search(NONVEG, { query: "peanuts make me sick" })).hint).not.toContain("closest");
+      expect((await search(NONVEG, { query: "dosa", max_price: 5 })).hint).not.toContain("closest");
+    });
+  });
+
   test("a food word that rules everything out can be dropped, even if no one nearby serves it", async () => {
     const found = await search(NONVEG, { query: "chicken biryanis" }); // there is no biryani in Bengaluru
 

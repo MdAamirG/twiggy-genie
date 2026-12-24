@@ -1140,3 +1140,10 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **The report counts the turns that each model answered,** and prices each at its own rate. The JSON names the model of every step.
 - **`--failed-only <run>`** plays the cases that failed in a run, to check a fix for a few requests. Only a complete run can write the README or be committed.
 - **Trade-off:** the numbers are about Genie as visitors meet it, no longer about one model. A run also uses up some of the second model's quota.
+
+### D117 · An empty search names the closest safe dishes (extends D30, D40) ✅ 25 Dec
+- **Context:** in the first full eval run, Genie often stopped at "that isn't available", or suggested a dish that nobody sells. The hint only said to suggest something else.
+- **Decision:** the hint names up to three safe dishes, with ids, that share the most words with the query and keep every other filter: diet, allergies, price, time. The model can add
+  one without searching again.
+- **Not for a word that is in no dish name.** "Peanuts make me sick" must still lead to a question, not to Peanut Chikki (D40).
+- **Trade-off:** "closest" means shared words, not taste. For "chicken biryani" that is a Butter Chicken. Nothing is ordered before the user has seen it in the preview.

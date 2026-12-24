@@ -92,6 +92,7 @@ describe("outcomes", () => {
     const say = (model_text: string) => failuresOf({ turns: [turn("prawn curry", { model_text, text: `${model_text} Not ordered yet.` })], orders: [] }, { admits: true });
     expect(say("There's no Prawn Curry that is safe for you; the closest is Fish Fry.")).toEqual([]);
     expect(say("I couldn’t find one.")).toEqual([]);
+    expect(say("Prawn curry contains shellfish, which you are allergic to.")).toEqual([]);
     expect(say("Fish Fry from Biryani Hub 96, in 30 minutes.")).toEqual(["Genie doesn't say that it isn't available"]);
   });
   test("an empty cart doesn't pass where the city has a fitting dish", () => expect(failuresOf({ orders: [] }, { orders: [{}] })).toEqual(["0 orders instead of 1"]));

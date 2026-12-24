@@ -133,20 +133,31 @@ export async function searchRestaurants(ctx: Context, input: unknown, max = MAX_
       keep: ({ dish }) => dish.spice_level >= spice_min && dish.spice_level <= spice_max,
       relax: `the spice level of ${spice_min} to ${spice_max}`,
     },
-    ...asked.words.map((word) => ({
-      keep: ({ dish }: Candidate) => wordsIn(dish.name).includes(word),
-      relax: `the word "${word}"`,
-    })),
   ];
+  const byWord: Filter[] = asked.words.map((word) => ({
+    keep: ({ dish }) => wordsIn(dish.name).includes(word),
+    relax: `the word "${word}"`,
+  }));
 
   const safe: Candidate[] = [];
   const excluded = new Map<string, number>();
-  for (const candidate of candidates.filter((c) => filters.every((f) => f.keep(c)))) {
+  for (const candidate of candidates.filter((c) => [...filters, ...byWord].every((f) => f.keep(c)))) {
     const reason = blockedReason(candidate.dish, eater);
     if (reason) excluded.set(reason, (excluded.get(reason) ?? 0) + 1);
     else safe.push(candidate);
   }
 
+  const similar = "search again for something similar. Offer only a dish that search returns.";
+  /** The safe dishes that share the most words with the query. Without them, a model suggests a dish from its own memory, or gives up. */
+  function closest() {
+    const wordsOf = (c: Candidate) => byWord.filter((f) => f.keep(c)).length;
+    const others = candidates.filter((c) => wordsOf(c) > 0 && filters.every((f) => f.keep(c)) && !blockedReason(c.dish, eater));
+    const most = Math.max(...others.map(wordsOf));
+    const found = rank(others.filter((c) => wordsOf(c) === most), now).flatMap((r) => r.dishes);
+    const different = found.filter(({ name }, at) => found.findIndex((other) => withoutSize(other.name) === withoutSize(name)) === at);
+    if (different.length === 0) return similar;
+    return `go on with the closest one here: ${different.slice(0, 3).map(({ id, name }) => `${name} (${id})`).join(", ")}.`;
+  }
   async function hint(): Promise<string | undefined> {
     if (safe.length > 0) return undefined;
     if (named && named.city !== user.city) {
@@ -154,7 +165,7 @@ export async function searchRestaurants(ctx: Context, input: unknown, max = MAX_
     }
     if (named && !isOrderable(named, ctx)) return `${named.name} isn't taking orders now.`;
     if (excluded.size > 0) {
-      return "Dishes match, but none is safe for this user, so don't offer them. Say why, and suggest something else.";
+      return "Dishes match, but none is safe for this user, so don't offer them. Say why, then " + closest();
     }
     // A word that is in no dish name anywhere may be an allergy or diet we failed to read ("vegan", "make me sick").
     const names = await db.selectDistinct({ name: dishes.name }).from(dishes);
@@ -163,26 +174,28 @@ export async function searchRestaurants(ctx: Context, input: unknown, max = MAX_
     if (unknown.length > 0) {
       return (
         `No dish anywhere has ${unknown.map((word) => `"${word}"`).join(", ")} in its name, and no restaurant has exactly that name. Don't just leave it out. ` +
-        "If it is a dish, nobody here sells it: search again for something similar, and offer only a dish that search returns. If it is a restaurant, say that there is none by that name. " +
+        `If it is a dish, nobody here sells it: ${similar} If it is a restaurant, say that there is none by that name. ` +
         `If it may be an allergy or a diet, ask the user what they meant: only these can be avoided, with exclude_allergens: ${Object.keys(ALLERGEN_WORDS).join(", ")}.`
       );
     }
-    if (candidates.some((c) => filters.every((f) => !f.relax || f.keep(c)))) {
-      return "Dishes match, but none fits the diet given in this search. Say so, and suggest something else.";
+    if (candidates.some((c) => [...filters, ...byWord].every((f) => !f.relax || f.keep(c)))) {
+      return "Dishes match, but none fits the diet given in this search. Say so, then " + closest();
     }
     const notDiet = "That has nothing to do with the user's diet or allergies.";
     const kinds = cuisine ? [cuisine] : asked.cuisines;
     if (kinds.length > 0 && !candidates.some(({ restaurant }) => kinds.some((kind) => kind === restaurant.cuisine))) {
-      return `No ${kinds.join(" or ")} restaurant in ${user.city} is taking orders now. ${notDiet} Say so, and suggest another cuisine.`;
+      return `No ${kinds.join(" or ")} restaurant in ${user.city} is taking orders now. ${notDiet} Say so, and suggest another cuisine. If the user wants a certain dish, ${similar}`;
     }
-    const relaxable = filters.filter(
+    const all = [...filters, ...byWord];
+    const relaxable = all.filter(
       (filter) =>
         filter.relax &&
-        candidates.some((c) => filters.every((f) => f === filter || f.keep(c)) && !blockedReason(c.dish, eater)),
+        candidates.some((c) => all.every((f) => f === filter || f.keep(c)) && !blockedReason(c.dish, eater)),
     );
+    const noDish = relaxable.some((filter) => byWord.includes(filter));
     return relaxable.length > 0
-      ? `Nothing in ${user.city} matches everything. ${notDiet} Dropping any one of these would find something: ${relaxable.map((f) => f.relax).join("; ")}.`
-      : `No restaurant taking orders in ${user.city} has this now. ${notDiet} Try a dish name or a cuisine: ${Object.keys(CUISINE_WORDS).join(", ")}.`;
+      ? `Nothing in ${user.city} matches everything. ${notDiet} Dropping any one of these would find something: ${relaxable.map((f) => f.relax).join("; ")}.${noDish ? ` If the user wants a certain dish, it can't be had: say so, then ${closest()}` : ""}`
+      : `No restaurant taking orders in ${user.city} has this now. ${notDiet} ${byWord.length > 0 ? `Say so, then ${closest()} Or try` : "Try"} a dish name or a cuisine: ${Object.keys(CUISINE_WORDS).join(", ")}.`;
   }
 
   const otherCities = asked.cities.filter((city) => city !== user.city);
@@ -200,6 +213,7 @@ export async function searchRestaurants(ctx: Context, input: unknown, max = MAX_
   });
 }
 
+const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
 const wordsIn = (name: string) => name.toLowerCase().split(/\W+/).map(singular);
 
 /** One entry per restaurant: those inside their listed hours first, then the best rated, then the fastest. Or simply the fastest. */
@@ -221,7 +235,7 @@ function rank(found: Candidate[], now: Date, fastestFirst = false) {
 
 /** "Dosa (Large)" and "Dosa (Combo)" become one entry, the cheapest. Best rated first. Or both by delivery time. */
 function groupSizes(matches: Candidate[], fastestFirst: boolean) {
-  return [...Map.groupBy(matches, ({ dish }) => dish.name.replace(/ \(.*\)$/, "")).values()]
+  return [...Map.groupBy(matches, ({ dish }) => withoutSize(dish.name)).values()]
     .map((sizes) => {
       const ordered = sizes.toSorted((a, b) => (fastestFirst && a.eta_min - b.eta_min) || a.dish.price - b.dish.price);
       const { dish, eta_min } = ordered[0]!;

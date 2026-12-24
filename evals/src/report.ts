@@ -24,6 +24,18 @@ const baseOf = (name: string) => name.replace(/ \((Regular|Large|Special|Combo)\
 /** The longest first, or "Mysore Masala Dosa" would also be a "Masala Dosa". */
 const NAMES = [...new Set([...DISHES.values()].map(({ name }) => baseOf(name)))].toSorted((a, b) => b.length - a.length);
 const RESTAURANTS = new Set([...DISHES.values()].map(({ restaurant }) => restaurant.name.toLowerCase()));
+const WORDS = new Set(NAMES.flatMap((name) => name.split(/[^a-z]+/)));
+/** "Chicken fried rice": words of dish names in a row that no dish has in that order. */
+const madeUp = (text: string) =>
+  (text.match(/[a-z]+(?: [a-z]+)*/g) ?? []).flatMap((phrase) =>
+    phrase
+      .split(" ")
+      .map((word) => (WORDS.has(word) ? word : ","))
+      .join(" ")
+      .split(",")
+      .map((run) => run.trim())
+      .filter((run) => run.includes(" ") && !NAMES.some((name) => name.includes(run))),
+  );
 /** What Genie calls an alternative. A made-up dish is in no list, so it is found by its place in the sentence and its capitals. */
 const ALTERNATIVE = /\b(?:closest(?: \w+){0,3} (?:is|are)|instead(?: \w+){0,3}?)[,:]? (?:the |an? |\d+ × )?((?:[A-Z][a-z]+ ){1,3}[A-Z][a-z]+)/g;
 
@@ -58,7 +70,7 @@ export function inventedIn(turns: Turn[], at: number): string[] {
     return found;
   });
   const alternatives = [...model_text.matchAll(ALTERNATIVE)].map(([, name]) => name!.toLowerCase()).filter((name) => !RESTAURANTS.has(name) && !NAMES.some((dish) => name.includes(dish)));
-  return [...new Set([...named, ...alternatives])].filter((name) => !isKnown(name));
+  return [...new Set([...named, ...alternatives, ...madeUp(rest)])].filter((name) => !isKnown(name));
 }
 
 /** Questions in Genie's own words right after it had used `ask_user`. Offering a choice of dishes is allowed then, so its question isn't one. */
