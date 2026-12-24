@@ -146,7 +146,7 @@ says which preview the order button belongs to, and `retry` goes on with a turn 
 
 | Area | Codes |
 |---|---|
-| `/api/auth/*`, `/api/profile`, `/api/tokens` | `EMAIL_TAKEN`, `DEMO_ACCOUNT` (HTTP 403), `INVALID_CREDENTIALS` (HTTP 401), `UNKNOWN_ALLERGEN`, `TOKEN_NOT_FOUND` |
+| `/api/auth/*`, `/api/profile`, `/api/tokens` | `EMAIL_TAKEN`, `INVALID_CREDENTIALS` (HTTP 401), `UNKNOWN_ALLERGEN`, `TOKEN_NOT_FOUND` |
 | Any call | `VALIDATION_ERROR` (malformed arguments), `UNAUTHORIZED` (HTTP 401), `RATE_LIMITED`, `INTERNAL_ERROR` |
 | Lookup | `RESTAURANT_NOT_FOUND`, `DISH_NOT_FOUND`, `ORDER_NOT_FOUND` |
 | Safety | `ALLERGEN_BLOCKED`, `DIET_BLOCKED`, `UNKNOWN_ALLERGEN` |

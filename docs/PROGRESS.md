@@ -53,7 +53,8 @@ live link.
 - [x] The order page follows its order live, over one stream per user (issue 41, D78)
 - [x] The chat shows where every order is, and tells each new status (issue 43, G3, D79, D106)
 - [x] Your orders: those on their way, the latest others, and "Order again" (issue 47, D84)
-- [ ] Profile (diet, allergens, budget, address + map pin), tokens for assistants
+- [x] Profile: name, diet, allergies, budget and address (issue 48, D84, D108)
+- [ ] Map pin in the address form; tokens for assistants
 - [x] "Your usual from …" on the home page (issue 45, D81)
 - [x] Genie knows the usual, and a new chat offers it (issue 46, G2)
 - [ ] Dish photos; rider map

@@ -27,9 +27,6 @@ export function AddressProvider({ children }: { children: ReactNode }) {
 
 function AddressForm({ profile, onSaved }: { profile: Profile; onSaved: () => void }) {
   const { setProfile } = useSession();
-  const [city, setCity] = useState(profile.city);
-  const [address, setAddress] = useState(profile.address ?? "");
-  const moving = city !== profile.city;
   return (
     <Form
       button="Save address"
@@ -39,6 +36,18 @@ function AddressForm({ profile, onSaved }: { profile: Profile; onSaved: () => vo
       }}
     >
       {isDemo(profile) && <p className="rounded-lg bg-secondary px-3 py-2">{DEMO_NOTE}</p>}
+      <AddressFields profile={profile} />
+    </Form>
+  );
+}
+
+/** Another city empties the address, which has to be given again. */
+export function AddressFields({ profile }: { profile: Profile }) {
+  const [city, setCity] = useState(profile.city);
+  const [address, setAddress] = useState(profile.address ?? "");
+  const moving = city !== profile.city;
+  return (
+    <>
       <FormField
         name="city"
         label="City"
@@ -60,6 +69,6 @@ function AddressForm({ profile, onSaved }: { profile: Profile; onSaved: () => vo
         value={address}
         onChange={({ target }) => setAddress(target.value)}
       />
-    </Form>
+    </>
   );
 }

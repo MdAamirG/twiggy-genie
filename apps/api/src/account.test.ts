@@ -138,6 +138,10 @@ describe("errors a form can show", () => {
     for (const choice of choices) expect(await json(signUp(choice))).toMatchObject(choice);
   });
 
+  test("the profile page has a box for every allergy we can check", () => {
+    expect(Object.keys(web.ALLERGENS).sort()).toEqual(Object.keys(ALLERGEN_WORDS).sort());
+  });
+
   test("the home page has a button for every cuisine", () => {
     expect(web.CUISINES.toSorted()).toEqual(Object.keys(CUISINE_WORDS).sort());
   });
@@ -522,17 +526,17 @@ describe("demo users", () => {
     expect(new Set(profiles.map((p) => p.city)).size).toBe(3);
   });
 
-  test("nobody can change their profiles, not even to what they are, until issue 48", async () => {
+  test("anyone can change their profiles, and the next start puts them back (D84)", async () => {
     await ensureDemoUsers(api.db, NOON);
-    const before = await demoRows();
+    const profiles = async () => (await demoRows()).map(({ last_active_at: _, ...row }) => row).sort((a, b) => a.email!.localeCompare(b.email!));
+    const before = await profiles();
     for (const { email, password } of DEMO_USERS) {
       const cookie = cookieOf(await logIn(email, password));
-      for (const body of [{ allergens: ["egg"] }, {}, { diet: "nonsense" }]) {
-        const error = await errorOf(api.send("PUT", "/api/profile", { cookie, body }));
-        expect(error).toMatchObject({ status: 403, code: "DEMO_ACCOUNT", message: expect.stringMatching(/shared demo account.*Sign up/) as string });
-      }
+      const res = await api.send("PUT", "/api/profile", { cookie, body: { name: "Me", allergens: ["egg"], budget: null, city: "Pune" } });
+      expect(await json(res)).toMatchObject({ name: "Me", allergens: ["egg"], budget: null, city: "Pune", address: null });
     }
-    expect(await demoRows()).toEqual(before);
+    await ensureDemoUsers(api.db, NOON);
+    expect(await profiles()).toEqual(before);
   });
 
   test("the login page offers the same ones", () => {

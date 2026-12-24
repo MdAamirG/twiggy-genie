@@ -4,6 +4,17 @@ export const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "
 
 export const DIETS = { veg: "Vegetarian", jain: "Jain", eggetarian: "Vegetarian, but I eat eggs", nonveg: "I eat everything" };
 
+export const ALLERGENS = {
+  peanut: "Peanut",
+  tree_nut: "Tree nuts",
+  dairy: "Milk and dairy",
+  gluten: "Gluten",
+  egg: "Egg",
+  soy: "Soy",
+  fish: "Fish",
+  shellfish: "Shellfish",
+};
+
 export const CUISINES = ["South Indian", "North Indian", "Chinese", "Street Food", "Healthy", "Seafood", "Biryani", "Desserts"];
 
 /** Public logins, also listed in the README. */

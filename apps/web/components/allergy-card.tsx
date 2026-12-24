@@ -19,7 +19,6 @@ export function AllergyCard({ allergens, profile, onSaved }: Props) {
   const [dismissed, setDismissed] = useState(() => allergens.every((key) => notNow().includes(key)));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
-  const shared = isDemo(profile); // so one visitor's allergy would be everyone's
   const names = allergens.map((key) => key.replaceAll("_", " ")).join(" or ");
 
   async function save() {
@@ -46,10 +45,10 @@ export function AllergyCard({ allergens, profile, onSaved }: Props) {
     <section aria-label="Save an allergy" className="max-w-lg space-y-3 rounded-xl bg-secondary p-4">
       <p>
         Leave out {names} in every order?{" "}
-        {shared ? "Genie does so in this chat. Demo account: saving is turned off." : "Your profile keeps it as an allergy."}
+        {isDemo(profile) ? "This shared demo account keeps it until it is reset." : "Your profile keeps it as an allergy."}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button disabled={saving || shared} focusableWhenDisabled={!shared} onClick={() => void save()}>
+        <Button disabled={saving} focusableWhenDisabled onClick={() => void save()}>
           Save to profile
         </Button>
         <Button

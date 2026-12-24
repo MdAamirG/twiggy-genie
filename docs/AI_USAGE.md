@@ -47,3 +47,4 @@ every line shipped is understood.
 | 24 Dec | Claude Code | Built issue 45, tests first: the usual order, and its card on the home page (D81) | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 46: Genie knows the usual. Tested with a scripted model only, to spare the live quota | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 47: the list of orders, with "Order again" | _To be filled in by me after review_ |
+| 24 Dec | Claude Code | Built issue 48: the profile page, checked in a browser case by case | _To be filled in by me after review_ |

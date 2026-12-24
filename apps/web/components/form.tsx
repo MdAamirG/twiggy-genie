@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentProps, createContext, type ReactNode, type SubmitEvent, useContext, useEffect, useRef, useState } from "react";
+import { type ComponentProps, createContext, type ReactNode, type SubmitEvent, useContext, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -42,11 +42,11 @@ export function Form({ send, button, children }: FormProps) {
     if (wrong.length > 0) return;
     setSending(true);
     try {
-      await send(Object.fromEntries(inputs.map((input) => [input.name, input.value])));
+      await send(Object.fromEntries(inputs.map((input) => [input.name, input.type === "checkbox" && !input.checked ? "" : input.value])));
     } catch (error) {
       setErrors(errorsFrom(error));
-      setSending(false);
     }
+    setSending(false);
   }
 
   return (
@@ -72,15 +72,16 @@ type FormFieldProps = { name: string; label: string; hint?: string } & (
 
 export function FormField({ name, label, hint, ...props }: FormFieldProps) {
   const error = useContext(ErrorsContext)[name];
+  const id = useId(); // two forms on a page may both have an address
   const shared = {
-    id: name,
+    id,
     name,
     "aria-invalid": Boolean(error),
-    "aria-describedby": [hint && `${name}-hint`, error && `${name}-error`].filter(Boolean).join(" ") || undefined,
+    "aria-describedby": [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined,
   };
   return (
     <Field data-invalid={Boolean(error)}>
-      <FieldLabel htmlFor={name}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       {props.options ? (
         <NativeSelect defaultValue={props.value === undefined ? "" : undefined} {...props} {...shared}>
           <NativeSelectOption value="" disabled>
@@ -95,8 +96,8 @@ export function FormField({ name, label, hint, ...props }: FormFieldProps) {
       ) : (
         <Input {...props} {...shared} />
       )}
-      {hint && <FieldDescription id={`${name}-hint`}>{hint}</FieldDescription>}
-      <FieldError id={`${name}-error`}>{error}</FieldError>
+      {hint && <FieldDescription id={`${id}-hint`}>{hint}</FieldDescription>}
+      <FieldError id={`${id}-error`}>{error}</FieldError>
     </Field>
   );
 }

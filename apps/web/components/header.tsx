@@ -1,15 +1,14 @@
 "use client";
 
-import { ChevronDown, LogOut, MapPin, MessageCircle, ReceiptText, ShoppingBag } from "lucide-react";
+import { ChevronDown, MapPin, MessageCircle, ReceiptText, ShoppingBag, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ComponentProps, useState } from "react";
+import type { ComponentProps } from "react";
 import { useAddressForm } from "@/components/address";
 import { useCart } from "@/components/cart";
 import { Lamp } from "@/components/logo";
 import { useSession } from "@/components/session";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
 
 /** On a phone, a small label under the icon. */
 const ITEM = "px-3 max-sm:h-12 max-sm:flex-col max-sm:min-w-11 max-sm:gap-0.5 max-sm:px-1.5 max-sm:text-xs";
@@ -19,19 +18,10 @@ const PAGES = [
 ];
 
 export function Header() {
-  const { profile, logOut } = useSession();
+  const { profile } = useSession();
   const openAddress = useAddressForm();
   const { cart, openCart } = useCart();
   const items = cart?.lines.reduce((sum, { quantity }) => sum + quantity, 0);
-  const [error, setError] = useState<string>();
-
-  async function leave() {
-    try {
-      await logOut();
-    } catch (thrown) {
-      setError(`You are still logged in. ${(thrown as Error).message}`);
-    }
-  }
 
   return (
     <header className="border-b bg-card sm:sticky sm:top-0 sm:z-40">
@@ -64,10 +54,7 @@ export function Header() {
                   Cart{items ? <span className="tabular-nums"> ({items})</span> : null}
                 </span>
               </Button>
-              <Button variant="ghost" className={ITEM} onClick={() => void leave()}>
-                <LogOut aria-hidden="true" className="size-5 sm:hidden" />
-                Log out
-              </Button>
+              <NavLink href="/profile" label="Profile" icon={UserRound} />
             </>
           )}
           {profile === null && (
@@ -82,11 +69,6 @@ export function Header() {
           )}
         </nav>
       </div>
-      {error && (
-        <div className="px-4 pb-2 sm:px-6">
-          <FieldError>{error}</FieldError>
-        </div>
-      )}
     </header>
   );
 }

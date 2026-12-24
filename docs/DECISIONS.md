@@ -1058,3 +1058,10 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
   cart calls, so every rule, the preview and the yes apply.
 - **For a user without one,** nothing is said unless their message asks for it, so test users get the same instructions as before.
 - **When Genie offers it,** that is a question worded by the model, so a yes to it can never place a pending preview (D86).
+
+### D108 · Editing the profile (details of D84, ends D97) ✅ 24 Dec
+- **Allergies are eight boxes and a text field.** The boxes make it certain which allergy is removed, so the page can ask first. The field takes
+  any other word, and core refuses one it can't check, next to the field. A test keeps the boxes equal to core's list.
+- **Demo profiles can be edited,** as D84 planned, and so can be saved to from the chat's allergy card. The refusal of D97 is gone.
+  **Trade-off:** until the next restart or daily cleanup, a visitor may find a demo user with another diet. The page says that it is shared.
+- **Log out moved** from the header to the profile page, because five entries don't fit on a phone.
