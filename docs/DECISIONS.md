@@ -1005,5 +1005,6 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **The browser holds one profile for all pages.** The server only looks whether there is a session cookie, so visitors see the landing page at once.
   An expired session shows the login page.
 - **Logging out loads a fresh landing page,** so nothing of the last user stays in the browser's memory.
+- **A tab that is shown again asks who is logged in.** All tabs share one login, so if another tab changed it, the page loads afresh.
 - **On a phone the header isn't fixed,** because with the address it would take a sixth of the screen. Its links have a word under the icon.
 - **No dark mode:** the "dark" classes that came with the components stay off.

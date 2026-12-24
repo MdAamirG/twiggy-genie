@@ -33,6 +33,22 @@ export function SessionProvider({ hasCookie, children }: { hasCookie: boolean; c
     if (hasCookie) void load();
   }, [hasCookie, load]);
 
+  // All tabs share one login, so another tab may have changed it. The page is loaded afresh then, or it would show one user's chat to another.
+  const email = profile?.email;
+  useEffect(() => {
+    if (profile === undefined) return;
+    async function check() {
+      if (document.visibilityState !== "visible") return;
+      const now = await callApi<Profile>("GET", "/api/profile").catch((thrown: ApiError) => (thrown.code === "UNAUTHORIZED" ? null : undefined));
+      if (now === undefined) return; // can't be reached: the next look tries again
+      if (now?.email === email) setProfile(now);
+      else location.reload();
+    }
+    const look = () => void check();
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, [profile === undefined, email]);
+
   async function logOut() {
     await callApi("POST", "/api/auth/logout");
     forgetChat();
