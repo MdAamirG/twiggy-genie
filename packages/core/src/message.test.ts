@@ -62,7 +62,7 @@ describe("asking for something milder (D54)", () => {
 });
 
 describe("the language of a message", () => {
-  test.each(["Kuch meetha mangwa do", "haan, order kar do", "mujhe dosa chahiye", "2 dosa bhej do yaar", "kitna time lagega", "teekha nahi chahiye", "कुछ मीठा"])("%j is Hinglish", (message) =>
+  test.each(["Kuch meetha mangwa do", "haan, order kar do", "mujhe dosa chahiye", "2 dosa bhej do yaar", "kitna time lagega", "teekha nahi chahiye", "do plate kar do", "isko hata do", "bas itna hi", "कुछ मीठा"])("%j is Hinglish", (message) =>
     expect(languageOf(message)).toBe("Hinglish"),
   );
 
@@ -74,6 +74,7 @@ describe("the language of a message", () => {
     "broo wtf are u doing",
     "order it to me, hi",
     "chow mein",
+    "can you do two",
     "Chole Bhature and Dal Makhani",
     "fruit salad",
     "👍",

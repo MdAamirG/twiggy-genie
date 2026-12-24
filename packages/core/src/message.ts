@@ -60,7 +60,7 @@ const HINDI = new Set(
     "hai hain nahi nahin kuch kuchh mujhe muje chahiye chaiye karo kardo karna karke haan bhai yaar meetha mithai teekha tikha " +
     "mangwa mangwao mangao manga bhej bhejo khana khane khaana aur wala wali wale kya kaise kitna kitne kitni kab kahan " +
     "ka ki ke ko se bhi mat bina dena dedo accha acha theek thik jaldi zyada thoda thodi abhi mera meri mere hum aap yeh woh " +
-    "hoga lagega raha rahi rahe sakte koi sab ek dusra dusre badlo badal"
+    "hoga lagega raha rahi rahe sakte koi sab ek dusra dusre badlo badal kar isko usko hata hatao itna itni itne"
   ).split(" "),
 );
 
