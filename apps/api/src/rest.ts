@@ -1,4 +1,4 @@
-import { browseInput, browseRestaurants, searchOutput, usualInput, usualOrder, usualOutput } from "@twiggy/core";
+import { browseInput, browseRestaurants, listOrders, listOrdersInput, listOrdersOutput, searchOutput, usualInput, usualOrder, usualOutput } from "@twiggy/core";
 import { type Tool, TOOLS } from "./tools.ts";
 
 type Route = { method: "GET" | "POST"; path: string; summary: string; status?: 201 };
@@ -30,6 +30,11 @@ const PAGE_ROUTES: (Route & Omit<Tool, "annotations">)[] = [
     ...{ method: "GET", path: "/api/usual", summary: "See the user's usual order" },
     description: "The dishes the user has ordered at least twice from their favourite restaurant, if it can be ordered now. Add them with /api/cart/items.",
     ...{ input: usualInput, output: usualOutput, run: usualOrder },
+  },
+  {
+    ...{ method: "GET", path: "/api/orders", summary: "List the user's orders" },
+    description: "Those on their way first, then the latest 20 others, the newest first in each.",
+    ...{ input: listOrdersInput, output: listOrdersOutput, run: listOrders },
   },
 ];
 

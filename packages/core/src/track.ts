@@ -1,10 +1,11 @@
-import { and, asc, type Db, desc, eq, inArray, isNull, ne, or, orderItems, orders, restaurants } from "@twiggy/db";
+import { and, asc, type Db, desc, eq, inArray, isNull, ne, or, orderItems, orders, restaurants, type SQL } from "@twiggy/db";
 import { z } from "zod";
 import type { Context } from "./context.ts";
 import { AppError, idText, parse } from "./errors.ts";
 import { expected_delivery_at, logRefusal, orderOutput, simulation_note } from "./order.ts";
 import { publicRestaurant } from "./restaurant.ts";
 import { arrivalOf, realTime, simulationNote } from "./simulation.ts";
+import type { User } from "./tokens.ts";
 import { orderChanged } from "./watch.ts";
 
 const STATUSES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"] as const;
@@ -116,6 +117,7 @@ const minutesPassed = ({ placed_at }: Order, until: Date, simSpeed: number) =>
   Math.max(0, ((until.getTime() - placed_at.getTime()) * simSpeed) / 60_000);
 
 const statusOf = (timeline: ReturnType<typeof timelineOf>) => timeline.findLast((stage) => stage.reached)!.status;
+const isActive = (order: Order, clock: Clock) => !order.cancelled_at && statusOf(timelineOf(order, clock)) !== "DELIVERED";
 
 /** Neither delivered nor cancelled (D59). */
 async function otherActiveOrders(db: Db, { id, user_id }: Order, clock: Clock) {
@@ -167,22 +169,43 @@ function describe({ order, restaurant, items }: Loaded, clock: Clock): z.output<
   });
 }
 
+/** The dishes of each order, for as many orders as wanted with one query. */
+async function withItems(db: Db, rows: Omit<Loaded, "items">[]): Promise<Loaded[]> {
+  const items = rows.length > 0 ? await itemsOf(db, rows.map(({ order }) => order.id)) : [];
+  return rows.map((row) => ({ ...row, items: items.filter(({ order_id }) => order_id === row.order.id) }));
+}
+
+const ordersOf = (db: Db, user: User, where?: SQL) =>
+  db
+    .select({ order: orders, restaurant: restaurants })
+    .from(orders)
+    .innerJoin(restaurants, eq(restaurants.id, orders.restaurant_id))
+    .where(and(eq(orders.user_id, user.id), where))
+    .orderBy(desc(orders.placed_at));
+
+/** Of the orders that are over. A page that loads more isn't worth its code here. */
+const MOST_PAST_ORDERS = 20;
+
+export const listOrdersInput = z.object({});
+export const listOrdersOutput = z.object({ orders: z.array(trackOrderOutput.omit({ other_active_orders: true })) });
+
+/** Those on their way first, then the latest of the others (D84). */
+export async function listOrders({ db, user, now, simSpeed }: Context): Promise<z.output<typeof listOrdersOutput>> {
+  const rows = await ordersOf(db, user);
+  const { active = [], past = [] } = Object.groupBy(rows, ({ order }) => (isActive(order, { now, simSpeed }) ? "active" : "past"));
+  const loaded = await withItems(db, [...active, ...past.slice(0, MOST_PAST_ORDERS)]);
+  return { orders: loaded.map((one) => describe(one, { now, simSpeed })) };
+}
+
 /**
  * The user's active orders, and those in `known` whatever became of them (D78). Reads the database once: `at` then says
  * how they are at any later moment, and `next` when that changes.
  */
 export async function liveOrders({ db, user, now, simSpeed }: Pick<Context, "db" | "user" | "now" | "simSpeed">, known: string[] = []) {
-  const rows = await db
-    .select({ order: orders, restaurant: restaurants })
-    .from(orders)
-    .innerJoin(restaurants, eq(restaurants.id, orders.restaurant_id))
-    .where(and(eq(orders.user_id, user.id), or(isNull(orders.cancelled_at), inArray(orders.id, known))))
-    .orderBy(desc(orders.placed_at));
-  const watched = rows.filter(({ order }) => known.includes(order.id) || statusOf(timelineOf(order, { now, simSpeed })) !== "DELIVERED");
-  const items = watched.length > 0 ? await itemsOf(db, watched.map(({ order }) => order.id)) : [];
-  const loaded = watched.map((row) => ({ ...row, items: items.filter(({ order_id }) => order_id === row.order.id) }));
+  const rows = await ordersOf(db, user, or(isNull(orders.cancelled_at), inArray(orders.id, known)));
+  const loaded = await withItems(db, rows.filter(({ order }) => known.includes(order.id) || isActive(order, { now, simSpeed })));
   return {
-    ids: watched.map(({ order }) => order.id),
+    ids: loaded.map(({ order }) => order.id),
     at: (moment: Date) => ({ orders: loaded.map((one) => describe(one, { now: moment, simSpeed })) }),
     /** Undefined when all of them are delivered or cancelled. */
     next: (moment: Date) => {

@@ -135,6 +135,7 @@ them are documented at `/api/docs`, from the specification at `/api/openapi.json
 | `POST /api/orders/:order_id/cancel` | `cancel_order` |
 | `POST /api/restaurants/search` | none: the home page's search, up to 20 restaurants (D74) |
 | `GET /api/usual` | none: the user's usual order (D81) |
+| `GET /api/orders` | none: the user's orders, active ones first (D84) |
 | `GET /api/events` | none: a live stream of the active orders (D78) |
 
 **Genie over REST** (D64): `POST /api/chat` with `{chat_id?, message, confirmation_id?, retry?}` answers with the AI SDK's UI message stream. `confirmation_id`

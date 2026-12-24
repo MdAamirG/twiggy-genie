@@ -91,6 +91,7 @@ test("real answers have the documented status and fields", async () => {
     ["GET", "/api/cart"],
     ["POST", "/api/orders/preview"],
     ["POST", "/api/orders"],
+    ["GET", "/api/orders"],
     ["GET", "/api/orders/latest"],
     ["GET", "/api/orders/{order_id}"],
     ["POST", "/api/orders/{order_id}/cancel"],
@@ -102,7 +103,7 @@ test("real answers have the documented status and fields", async () => {
   for (const [method, path, body] of calls) {
     ids.id = confirmed.id as string;
     ids.order_id = confirmed.order_id as string;
-    await run(method, path, path === "/api/orders" ? { confirmation_id: confirmed.confirmation_id } : body);
+    await run(method, path, method === "POST" && path === "/api/orders" ? { confirmation_id: confirmed.confirmation_id } : body);
   }
   expect(calls).toHaveLength(documented.length);
 });

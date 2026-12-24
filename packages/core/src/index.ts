@@ -15,7 +15,7 @@ export { recordInjections } from "./sanitiser.ts";
 export { browseInput, browseRestaurants, searchInput, searchOutput, searchRestaurants } from "./search.ts";
 export { usualInput, usualOrder, usualOutput } from "./usual.ts";
 export { watchOrders } from "./watch.ts";
-export { cancelOrder, cancelOrderInput, liveOrders, trackOrder, trackOrderInput, trackOrderOutput } from "./track.ts";
+export { cancelOrder, cancelOrderInput, listOrders, listOrdersInput, listOrdersOutput, liveOrders, trackOrder, trackOrderInput, trackOrderOutput } from "./track.ts";
 export {
   createToken,
   createTokenInput,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useCart } from "@/components/cart";
 import { Dialog } from "@/components/dialog";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { type Cart, refusalOf } from "@/lib/cart";
 type Line = { dish_id: string; name: string; quantity: number };
 
 /** Puts several dishes of one restaurant into the cart by the normal cart calls, so that every rule applies. Says what couldn't be added. */
-export function AddAll({ lines, label, variant }: { lines: Line[]; label: string; variant?: "default" | "outline" }) {
+export function AddAll({ lines, label, variant }: { lines: Line[]; label: ReactNode; variant?: "default" | "outline" }) {
   const { cart, setCart, refresh, openCart } = useCart();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string[]>([]);

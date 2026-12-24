@@ -200,6 +200,13 @@ await check("track_order finds it as the latest order, with a timeline and the t
   );
 });
 
+await check("the order list has it", async () => {
+  const res = await send("/api/orders", { headers: { authorization: `Bearer ${token}` } });
+  assert.equal(res.status, 200, res.ok ? "" : await res.text());
+  const { orders } = (await res.json()) as { orders: Tracked[] };
+  assert.deepEqual(orders.map(({ order_id }) => order_id), [orderId]);
+});
+
 const watching = await check("the live stream begins with the active order", async () => {
   const res = await send("/api/events", { headers: { authorization: `Bearer ${token}` } });
   assert.equal(res.status, 200, res.ok ? "" : await res.text());
