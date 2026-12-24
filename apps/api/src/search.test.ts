@@ -357,7 +357,7 @@ describe("results", () => {
     expect(found.restaurants.length).toBeGreaterThan(0);
     expect(found.warnings).toEqual([
       `Can't filter out "onion".`,
-      "Search only covers the user's city, Bengaluru, not Mumbai.",
+      "Search only covers Bengaluru, not Mumbai.",
     ]);
   });
 

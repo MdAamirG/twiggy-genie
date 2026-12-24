@@ -79,6 +79,36 @@ test("search takes no body at all, or every filter the tool has", async () => {
   expect(restaurants.flatMap((r) => r.dishes).every((dish) => !dish.allergens.includes("dairy"))).toBe(true);
 });
 
+describe("the home page's search", () => {
+  type Found = { restaurants: { id: string }[]; excluded_summary: { count: number }; warnings: string[] };
+
+  test("lists every restaurant of the city that can deliver, while search_restaurants still stops at 10", async () => {
+    const user = shopper({ bearer: await api.evalToken() });
+    const all = await user.ok<Found>("POST", "/api/restaurants/search");
+    expect(all.restaurants).toHaveLength(18); // of Bengaluru's 20, two aren't taking orders
+    const tool = await user.ok<Found>("POST", "/api/search", { limit: 20 });
+    expect(tool.restaurants).toEqual(all.restaurants.slice(0, 10));
+
+    const client = await api.connect["SDK v2 client"](await api.evalToken());
+    const { inputSchema } = (await client.listTools()).tools.find(({ name }) => name === "search_restaurants")!;
+    const { limit, ...filters } = inputSchema.properties as Record<string, { description?: string }>;
+    expect(limit).toMatchObject({ type: "integer", description: "Restaurants to return: 5 by default, 10 at most" });
+    expect(Object.keys(filters)).toEqual(
+      ["query", "cuisine", "veg_only", "max_price", "min_rating", "max_eta_min", "spice_min", "spice_max", "fastest_first", "exclude_allergens"],
+    );
+  });
+
+  test("reads a sentence and combines it with the filters, as the tool does", async () => {
+    const user = shopper({ bearer: await api.evalToken({ diet: "veg", allergens: ["peanut"], city: "Bengaluru" }) });
+    const asked = { query: "something spicy without onion", cuisine: "South Indian", max_price: 300, min_rating: 4 };
+    const found = await user.ok<Found>("POST", "/api/restaurants/search", asked);
+    expect(found.restaurants.length).toBeGreaterThan(0);
+    expect(found).toEqual(await user.ok("POST", "/api/search", { ...asked, limit: 10 }));
+    expect(found.warnings).toEqual([`Can't filter out "onion".`]);
+    expect(await user.fail("POST", "/api/restaurants/search", { query: "allergic to kiwi" })).toMatchObject({ status: 400, code: "UNKNOWN_ALLERGEN" });
+  });
+});
+
 describe("the same answers as the MCP tools", () => {
   const peanut = { diet: "veg", allergens: ["peanut"] };
 

@@ -8,24 +8,26 @@ export type Profile = {
   budget: number | null;
 };
 
+type ErrorDetails = { fields?: Record<string, string[]>; accepted?: string[] };
+
 export class ApiError extends Error {
   readonly code: string | undefined;
-  readonly fields: Record<string, string[]> | undefined;
+  readonly details: ErrorDetails;
 
-  constructor(message: string, code?: string, fields?: Record<string, string[]>) {
+  constructor(message: string, code?: string, details: ErrorDetails = {}) {
     super(message);
     this.code = code;
-    this.fields = fields;
+    this.details = details;
   }
 }
 
-type ErrorBody = { error?: { code: string; message: string; details?: { fields?: Record<string, string[]> } } };
+type ErrorBody = { error?: { code: string; message: string; details?: ErrorDetails } };
 
 /** Why a call failed. Nothing to read means that the API couldn't be reached. */
 export async function errorFrom(res: Response | undefined) {
   const { error } = ((await res?.json().catch(() => undefined)) ?? {}) as ErrorBody;
   if (!error) return new ApiError("Couldn't reach Twiggy. Please try again in a moment.");
-  return new ApiError(error.message, error.code, error.details?.fields);
+  return new ApiError(error.message, error.code, error.details);
 }
 
 /** Calls our API with the login cookie. Any failure is an ApiError whose message can be shown. */

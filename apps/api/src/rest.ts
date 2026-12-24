@@ -1,12 +1,13 @@
-import type { TOOLS } from "./tools.ts";
+import { browseInput, browseRestaurants, searchOutput } from "@twiggy/core";
+import { type Tool, TOOLS } from "./tools.ts";
 
-type Route = { method: "GET" | "POST"; path: string; tool: keyof typeof TOOLS; summary: string; status?: 201 };
+type Route = { method: "GET" | "POST"; path: string; summary: string; status?: 201 };
 
 /**
  * The shopping tools over REST (D46). A route's input is its path parameters or, without any, its JSON body. Search is a POST
  * so that it takes the same JSON as the tool, and allergies stay out of URLs, which end up in logs.
  */
-export const REST_ROUTES: Route[] = [
+const TOOL_ROUTES: (Route & { tool: keyof typeof TOOLS })[] = [
   { method: "POST", path: "/api/search", tool: "search_restaurants", summary: "Search for dishes and restaurants" },
   { method: "GET", path: "/api/restaurants/:restaurant_id/menu", tool: "get_menu", summary: "Read a menu" },
   { method: "GET", path: "/api/cart", tool: "view_cart", summary: "See the cart" },
@@ -17,3 +18,14 @@ export const REST_ROUTES: Route[] = [
   { method: "GET", path: "/api/orders/:order_id", tool: "track_order", summary: "Track an order" },
   { method: "POST", path: "/api/orders/:order_id/cancel", tool: "cancel_order", summary: "Cancel an order" },
 ];
+
+/** What only our own pages need, so that the tools stay as they are. The rules are core's, here too. */
+const PAGE_ROUTES: (Route & Omit<Tool, "annotations">)[] = [
+  {
+    ...{ method: "POST", path: "/api/restaurants/search", summary: "Search for the home page" },
+    description: "The same search as /api/search, but with up to 20 restaurants, which is all of a city.",
+    ...{ input: browseInput, output: searchOutput, run: browseRestaurants },
+  },
+];
+
+export const REST_ROUTES = [...TOOL_ROUTES.map(({ tool, ...route }) => ({ ...route, ...(TOOLS[tool] as Tool) })), ...PAGE_ROUTES];

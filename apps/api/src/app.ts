@@ -26,7 +26,6 @@ import { chat } from "./chat.ts";
 import { handleMcp } from "./mcp.ts";
 import { DOCS_PAGE, openApi } from "./openapi.ts";
 import { REST_ROUTES } from "./rest.ts";
-import { type Tool, TOOLS } from "./tools.ts";
 
 const STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 409 | 429 | 500> = {
   VALIDATION_ERROR: 400,
@@ -210,8 +209,7 @@ export function createApp({ now, model, genieDailyLimit, ...settings }: Options)
     return (!c.req.header("authorization") && (await sessionUser(c))) || (await bearerUser(c));
   };
 
-  for (const { method, path, tool, status = 200 } of REST_ROUTES) {
-    const { run }: Tool = TOOLS[tool];
+  for (const { method, path, run, status = 200 } of REST_ROUTES) {
     app.on(method, path, async (c) => {
       const user = await shopper(c);
       const params: Record<string, string> = c.req.param();

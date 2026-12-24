@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { cleanUp, DEMO_USERS, ensureDemoUsers } from "@twiggy/core";
 import { asc, authTokens, dishes, eq, orderItems, orders, restaurants, users } from "@twiggy/db";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import { CUISINE_WORDS } from "../../../packages/core/src/query.ts";
 import * as web from "../../web/lib/options.ts";
 import { SAMPLE_MENU } from "../../web/lib/sample-menu.ts";
 import { startApi } from "./testing.ts";
@@ -135,6 +136,10 @@ describe("errors a form can show", () => {
   test("every city and diet the web form offers is accepted as it is", async () => {
     const choices = [...web.CITIES.map((city) => ({ city })), ...Object.keys(web.DIETS).map((diet) => ({ diet }))];
     for (const choice of choices) expect(await json(signUp(choice))).toMatchObject(choice);
+  });
+
+  test("the home page has a button for every cuisine", () => {
+    expect(web.CUISINES.toSorted()).toEqual(Object.keys(CUISINE_WORDS).sort());
   });
 
   test("text that is too long says how long it may be", async () => {

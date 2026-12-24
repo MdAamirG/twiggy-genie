@@ -84,6 +84,7 @@ test("real answers have the documented status and fields", async () => {
     ["GET", "/api/tokens"],
     ["DELETE", "/api/tokens/{id}"],
     ["POST", "/api/search"],
+    ["POST", "/api/restaurants/search"],
     ["GET", "/api/restaurants/{restaurant_id}/menu"],
     ["POST", "/api/cart/items", { dish_id: "D0001" }],
     ["GET", "/api/cart"],

@@ -111,6 +111,15 @@ await check("search finds the two dishes that fit the dataset's first example or
   assert.deepEqual(restaurants.flatMap((r) => r.dishes.map((d) => d.id)).sort(), ["D2114", "D2707"]);
 });
 
+await check("the home page's search returns more restaurants than the tool's 10", async () => {
+  const res = await sendJson("POST", "/api/restaurants/search", { veg_only: true }, { authorization: `Bearer ${token}` });
+  const text = await res.text();
+  assert.equal(res.status, 200, text);
+  const { restaurants } = JSON.parse(text) as { restaurants: { city: string; dishes: { veg_type: string; allergens: string[] }[] }[] };
+  assert.ok(restaurants.length > 10 && restaurants.length <= 20, String(restaurants.length));
+  assert.ok(restaurants.every(({ city, dishes }) => city === "Bengaluru" && dishes.every((d) => d.veg_type === "veg" && !d.allergens.includes("peanut"))));
+});
+
 await check("add_to_cart puts two of D0001 in the cart, and view_cart shows them", async () => {
   const added = await client.callTool({ name: "add_to_cart", arguments: { dish_id: "D0001", quantity: 2 } });
   assert.ok(!added.isError, JSON.stringify(added.content));

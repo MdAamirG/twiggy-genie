@@ -16,7 +16,7 @@ const FIELD_OF: Record<string, string> = { UNKNOWN_ALLERGEN: "allergens", EMAIL_
 
 function errorsFrom(thrown: unknown): Errors {
   if (!(thrown instanceof ApiError)) throw thrown;
-  const fields = Object.entries(thrown.fields ?? {}).map(([name, messages]) => [name, messages.join(". ")] as const);
+  const fields = Object.entries(thrown.details.fields ?? {}).map(([name, messages]) => [name, messages.join(". ")] as const);
   return fields.length > 0 ? Object.fromEntries(fields) : { [FIELD_OF[thrown.code ?? ""] ?? ""]: thrown.message };
 }
 

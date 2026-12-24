@@ -45,7 +45,8 @@ live link.
 - [x] Design settled (D70 to D86)
 - [x] Colours, logo, a header on every page and a landing page with the demo users (issue 35, D76, D100), redesigned in teal and apricot (D102, D103)
 - [x] The address in the header opens one form for city and address (issue 38, D73)
-- [ ] Home (location, search, cuisine chips, filters, restaurant cards with ETA), menu page, cart, checkout
+- [x] Home: search in plain words, cuisines, filters and restaurants with safe dishes and times (issue 36, D74)
+- [ ] Menu page, cart, checkout
 - [ ] Orders page with live timeline; SSE tracking pushed into chat (G3)
 - [ ] Profile (diet, allergens, budget, address + map pin), tokens for assistants
 - [ ] "Your usual from …?" (G2)

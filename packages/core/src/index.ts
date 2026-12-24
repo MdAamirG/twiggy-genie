@@ -12,7 +12,7 @@ export { placeOrder, placeOrderInput, placeOrderOutput, previewOrder, previewOrd
 export { createEvalUser, evalInput, evalOutput, profileInput, profileOf, profileOutput, updateProfile } from "./profile.ts";
 export { createLimiter } from "./limiter.ts";
 export { recordInjections } from "./sanitiser.ts";
-export { searchInput, searchOutput, searchRestaurants } from "./search.ts";
+export { browseInput, browseRestaurants, searchInput, searchOutput, searchRestaurants } from "./search.ts";
 export { cancelOrder, cancelOrderInput, trackOrder, trackOrderInput, trackOrderOutput } from "./track.ts";
 export {
   createToken,

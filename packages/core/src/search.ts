@@ -11,6 +11,8 @@ import { publicRestaurant, restaurantOutput } from "./restaurant.ts";
 import { keysFor, singular } from "./words.ts";
 
 const MAX_RESTAURANTS = 10;
+/** For the home page (D74). A city has 20. */
+const MAX_ON_HOME_PAGE = 20;
 const DISHES_EACH = 3;
 
 export const searchInput = z.object({
@@ -70,8 +72,14 @@ type Candidate = {
 /** `relax` names the filter in a hint. Filters without one are about diet, which we never suggest dropping. */
 type Filter = { keep: (candidate: Candidate) => boolean; relax?: string };
 
+export const browseInput = searchInput.omit({ limit: true });
+
+/** The same search for the home page, with more results. */
+export const browseRestaurants = (ctx: Context, input: unknown) =>
+  searchRestaurants(ctx, { ...parse(browseInput, input), limit: MAX_ON_HOME_PAGE }, MAX_ON_HOME_PAGE);
+
 /** Safe dishes from orderable restaurants in the user's city. How a query is read: D30. */
-export async function searchRestaurants(ctx: Context, input: unknown): Promise<z.output<typeof searchOutput>> {
+export async function searchRestaurants(ctx: Context, input: unknown, max = MAX_RESTAURANTS): Promise<z.output<typeof searchOutput>> {
   const { db, user, now } = ctx;
   const args = parse(searchInput, input);
   const cuisine = args.cuisine === undefined ? undefined : keysFor(CUISINE_WORDS, args.cuisine)[0];
@@ -179,14 +187,14 @@ export async function searchRestaurants(ctx: Context, input: unknown): Promise<z
 
   const otherCities = asked.cities.filter((city) => city !== user.city);
   return searchOutput.parse({
-    restaurants: rank(safe, now, args.fastest_first || asked.fastest_first).slice(0, Math.min(args.limit ?? 5, MAX_RESTAURANTS)),
+    restaurants: rank(safe, now, args.fastest_first || asked.fastest_first).slice(0, Math.min(args.limit ?? 5, max)),
     excluded_summary: {
       count: [...excluded.values()].reduce((sum, count) => sum + count, 0),
       reasons: [...excluded].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count),
     },
     warnings: [
       ...asked.warnings,
-      ...otherCities.map((city) => `Search only covers the user's city, ${user.city}, not ${city}.`),
+      ...otherCities.map((city) => `Search only covers ${user.city}, not ${city}.`),
     ],
     hint: await hint(),
   });

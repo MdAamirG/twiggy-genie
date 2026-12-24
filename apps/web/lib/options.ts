@@ -4,6 +4,8 @@ export const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "
 
 export const DIETS = { veg: "Vegetarian", jain: "Jain", eggetarian: "Vegetarian, but I eat eggs", nonveg: "I eat everything" };
 
+export const CUISINES = ["South Indian", "North Indian", "Chinese", "Street Food", "Healthy", "Seafood", "Biryani", "Desserts"];
+
 /** Public logins, also listed in the README. */
 export const DEMO_USERS = [
   { email: "veg@example.com", password: "twiggy-veg-demo", name: "Vegetarian", about: "No peanuts, ₹500 budget, Bengaluru" },

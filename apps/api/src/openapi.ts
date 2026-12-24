@@ -14,7 +14,6 @@ import {
   signUpInput,
 } from "@twiggy/core";
 import { REST_ROUTES } from "./rest.ts";
-import { type Tool, TOOLS } from "./tools.ts";
 
 type Documented = {
   method: string;
@@ -71,10 +70,7 @@ const ACCOUNT_ROUTES: Documented[] = [
   },
 ];
 
-const shopping = REST_ROUTES.map(({ tool, ...route }): Documented => {
-  const { description, input, output }: Tool = TOOLS[tool];
-  return { ...route, tag: "Shopping", security: [SESSION, BEARER], description, input, output };
-});
+const shopping = REST_ROUTES.map((route): Documented => ({ ...route, tag: "Shopping", security: [SESSION, BEARER] }));
 
 const GENIE_ROUTE: Documented = {
   ...{ method: "POST", path: "/api/chat", tag: "Genie", security: [SESSION, BEARER], input: chatInput, streams: true },
