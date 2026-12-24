@@ -20,7 +20,10 @@ Cursor or Twiggy's own chat, **Genie**, and get it right, safely, every time.
 - **Twiggy Commerce API**: restaurants, menus, carts, orders and an order-status simulator, seeded from the official
   dataset (120 restaurants, 3,000 dishes, 6 cities).
 - **Twiggy MCP server**: remote Streamable HTTP at `/mcp`, per-user bearer auth, 8 typed tools.
-- **Genie**: Twiggy's own web agent on the same MCP tools: streaming chat, visible tool calls, live cart, Hinglish.
+- **Genie**: Twiggy's own web agent on the same MCP tools: streaming chat, visible tool calls, live cart, Hinglish. It places an
+  order only after your yes, and tracks, changes and cancels it in the same chat.
+- **The shop**: the same rules without a chat. Search and menus that say which dishes aren't for you and why, a cart, checkout, orders
+  that you follow live on a map, "Order again", your usual, and a profile that also connects your own assistant.
 
 ## Quick start (local)
 
@@ -33,12 +36,8 @@ pnpm dev                          # web on http://localhost:3000, api on http://
 ```
 
 Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`. With the API running, `pnpm smoke [base-url]` checks its public
-contract the way a grader would; it defaults to the local server. So far the API has accounts, test tokens and all
-eight MCP tools, from search to tracking and cancelling an order. On the live link an order is delivered in about 15
-minutes, because the simulation runs 3× faster than real time. The same tools are available
-over REST, documented at [`/api/docs`](https://twiggy-genie-web-beta.vercel.app/api/docs). In the web app, you can pick a demo user or log in, and ask
-Genie for food, in English or Hinglish. It searches, fills the cart, previews the order, and places it only after your yes. You can
-change, track and cancel an order in the same chat.
+contract the way a grader would; it defaults to the local server. On the live link an order is delivered in about 15
+minutes, because the simulation runs 3× faster than real time.
 
 On a deployed address, `pnpm smoke` also places and cancels one order through Genie, which takes 3 requests of the free Gemini quota.
 `pnpm smoke [base-url] --no-genie` leaves that out.
@@ -119,15 +118,15 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-genie-web-beta.vercel.a
 | jain@example.com | `twiggy-jain-demo` | Jain, ₹600 budget, Mumbai |
 | nonveg@example.com | `twiggy-nonveg-demo` | Non-veg, ₹1,000 budget, Delhi |
 
-These accounts are public and shared, so don't put anything personal in them. Their profiles can't be changed for now, and
-their carts are emptied daily and after an hour without a change. Each has three past orders, which always stay. Orders that visitors
+These accounts are public and shared, so don't put anything personal in them. You can change their profiles, which
+are put back daily and at every restart. Their carts are emptied daily and after an hour without a change. Each has three past orders, which always stay. Orders that visitors
 place on them are cleared daily, once they are 24 hours old.
 
 ## Feature status
 
 | ID | Feature | Status |
 |---|---|---|
-| M1 | Auth and profile | 🟡 in the app: log in, sign up; the profile page is next |
+| M1 | Auth and profile | ✅ |
 | M2 | Commerce API (filters, ETA, lifecycle, closed rules) | ✅ |
 | M3 | MCP server (8 tools, schemas, auth, confirmation flow) | ✅ |
 | M4 | Genie agent (multi-turn, one clarifying question, preview + "yes") | ✅ |
@@ -136,6 +135,7 @@ place on them are cleared daily, once they are 24 hours old.
 | G1 | Streaming replies + readable tool-call trace | ✅ |
 | G2 | Preference memory ("your usual from …?") | ✅ |
 | G3 | Live order tracking pushed to chat (SSE) | ✅ |
+| + | A full shop beside the chat, with the rider on a map | ✅ |
 | B | Voice in/out | ⬜ |
 | B | Hinglish | ✅ |
 | B | Group orders via shared link | ⬜ |

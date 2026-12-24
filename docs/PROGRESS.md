@@ -59,7 +59,8 @@ live link.
 - [x] "Your usual from …" on the home page (issue 45, D81)
 - [x] Genie knows the usual, and a new chat offers it (issue 46, G2)
 - [x] The order page shows the rider on a map (issue 51, D80, D110)
-- [ ] Dish photos
+- [x] The live check of the shop (issue 53)
+- [ ] Dish photos (issue 50): the suggestions wait for approval (D77, D112)
 
 ### Day 5 · Fri 25 Dec: evals + bonuses
 - [ ] Eval runner, all 40 + multi-turn, results in README, failures logged and fixed (M6)
@@ -113,3 +114,11 @@ live link.
 - Issue 33, the live check: all the orders worked, some after a "busy" turn. It found a swap that left both dishes in the cart, so code now does
   the whole swap (D96). Demo profiles can't be changed until issue 48 (D97), and
   demo carts are emptied daily and after an hour without a change (D98). `pnpm smoke` now also places and cancels an order through Genie on a deployed address.
+
+### 24 Dec
+- Milestone 3, issues 35 to 49, 51 and 52: the whole shop, live orders on a page, in the chat and on a map, the usual, the profile and tokens.
+- The site was redesigned as a printed menu, in teal and apricot (D102, D103).
+- Issue 53, the live check, on the web address with a demo user, at phone size and with the keyboard: an order above the budget,
+  which asked first; a dish with peanut, refused; a cancellation; "Order again"; and the usual. An order placed through an MCP client
+  appeared in the web app, and went from placed to delivered on its page and in the chat, which also told of the cancelled one.
+- Dish photos: candidates for 41 of the 46 dishes, none downloaded yet (D112).

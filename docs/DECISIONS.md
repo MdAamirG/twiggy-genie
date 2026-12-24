@@ -1085,3 +1085,10 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
   under the map says how far the pin is from the centre, for people who can't see it.
 - **A new address still clears the pin** (D73), and the page says so. Moving the pin in the same save keeps the new one.
 - **How far is too far** stays core's rule. The page shows its message.
+
+### D112 · Which dish photos are suggested (details of D77) ✅ 24 Dec
+- **Decision:** all candidates come from Wikimedia Commons, because each file there states its author and licence. A photo counts only if its
+  title or description names the dish, and for a vegetarian dish nothing in it may be egg or meat.
+- **Five dishes keep the plain card:** Rava Upma, Paneer Tikka Salad, Millet Khichdi, Grilled Chicken Bowl and Prawn Curry. What was
+  found showed another dish, such as upma made of bread.
+- **Until the owner approves,** no photo is downloaded or shown, and every dish has the plain card.
