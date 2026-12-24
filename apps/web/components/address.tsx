@@ -3,6 +3,7 @@
 import { type ChangeEvent, createContext, type ReactNode, useContext, useState } from "react";
 import { Dialog } from "@/components/dialog";
 import { Form, FormField } from "@/components/form";
+import { PinField, pinOf } from "@/components/pin";
 import { useSession } from "@/components/session";
 import { callApi, type Profile } from "@/lib/api";
 import { CITIES, DEMO_NOTE, isDemo } from "@/lib/options";
@@ -42,7 +43,7 @@ function AddressForm({ profile, onSaved }: { profile: Profile; onSaved: () => vo
 }
 
 /** Another city empties the address, which has to be given again. */
-export function AddressFields({ profile }: { profile: Profile }) {
+export function AddressFields({ profile, withPin }: { profile: Profile; withPin?: boolean }) {
   const [city, setCity] = useState(profile.city);
   const [address, setAddress] = useState(profile.address ?? "");
   const moving = city !== profile.city;
@@ -69,6 +70,7 @@ export function AddressFields({ profile }: { profile: Profile }) {
         value={address}
         onChange={({ target }) => setAddress(target.value)}
       />
+      {withPin && <PinField key={city} city={city} saved={moving ? "" : pinOf(profile)} />}
     </>
   );
 }

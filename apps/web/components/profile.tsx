@@ -5,6 +5,7 @@ import { Assistants } from "@/components/assistants";
 import { AddressFields } from "@/components/address";
 import { Dialog } from "@/components/dialog";
 import { Form, FormField } from "@/components/form";
+import { pinOf } from "@/components/pin";
 import { Member, useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { FieldError, FieldGroup } from "@/components/ui/field";
@@ -48,6 +49,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
     const words = values.allergens!.split(",").map((word) => word.trim()).filter(Boolean);
     const removed = profile.allergens.filter((key) => !ticked.includes(key));
     const budget = values.budget ? Number(values.budget) : null;
+    const [lat, lng] = values.pin ? values.pin.split(",").map(Number) : [null, null]; // nothing clears it
     const moved = values.city !== profile.city;
     const changes = {
       ...(values.name !== (profile.name ?? "") && { name: values.name }),
@@ -55,6 +57,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
       ...(budget !== profile.budget && { budget }),
       ...(moved && { city: values.city }),
       ...((moved || values.address !== profile.address) && { address: values.address }),
+      ...(values.pin !== (moved ? "" : pinOf(profile)) && { lat, lng }),
     };
     const added = [...ticked.filter((key) => !profile.allergens.includes(key)), ...words];
     const newAllergies = added.length > 0 || removed.length > 0;
@@ -78,7 +81,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
           <AllergyFields key={profile.allergens.join()} allergens={profile.allergens} />
         </Part>
         <Part title="Where we deliver">
-          <AddressFields key={`${profile.city} ${profile.address}`} profile={profile} />
+          <AddressFields key={`${profile.city} ${profile.address} ${pinOf(profile)}`} profile={profile} withPin />
         </Part>
         <Part title="About you">
           <FormField name="name" label="Name" autoComplete="name" maxLength={100} defaultValue={profile.name ?? ""} required />

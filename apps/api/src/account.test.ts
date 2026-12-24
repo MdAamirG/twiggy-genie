@@ -147,6 +147,10 @@ describe("errors a form can show", () => {
     }
   });
 
+  test("the profile page's map knows the same city centres", async () => {
+    for (const [city, centre] of Object.entries(web.CITY_CENTRES)) expect(await json(signUp({ city }))).toMatchObject(centre);
+  });
+
   test("the profile page has a box for every allergy we can check", () => {
     expect(Object.keys(web.ALLERGENS).sort()).toEqual(Object.keys(ALLERGEN_WORDS).sort());
   });

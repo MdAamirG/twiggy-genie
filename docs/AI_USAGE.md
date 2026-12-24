@@ -50,3 +50,4 @@ every line shipped is understood.
 | 24 Dec | Claude Code | Built issue 48: the profile page, checked in a browser case by case | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 49: tokens for assistants, checked with MCP Inspector | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 51: the rider map, checked in a browser from restaurant to home | _To be filled in by me after review_ |
+| 24 Dec | Claude Code | Built issue 52: the pin picker, checked by tap and keyboard | _To be filled in by me after review_ |

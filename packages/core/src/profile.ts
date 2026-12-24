@@ -75,7 +75,7 @@ function pinFor(
   const centre = CITY_CENTRES[city];
   if (typeof lat === "number" && typeof lng === "number") {
     if (distanceKm(centre, { lat, lng }) <= CITY_RADIUS_KM) return { lat, lng };
-    throw new AppError("VALIDATION_ERROR", `The map pin is more than ${CITY_RADIUS_KM} km from ${city}. Check that lat and lng aren't swapped.`);
+    throw new AppError("VALIDATION_ERROR", `The map pin is more than ${CITY_RADIUS_KM} km from ${city}. Place it closer, or check that lat and lng aren't swapped.`);
   }
   if (typeof lat === "number" || typeof lng === "number") {
     throw new AppError("VALIDATION_ERROR", "A map pin needs both lat and lng.");

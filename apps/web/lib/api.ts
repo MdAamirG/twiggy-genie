@@ -3,6 +3,9 @@ export type Profile = {
   email: string | null;
   city: string;
   address: string | null;
+  /** Their pin, or the centre of their city. */
+  lat: number;
+  lng: number;
   diet: string;
   allergens: string[];
   budget: number | null;

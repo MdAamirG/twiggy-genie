@@ -1078,3 +1078,10 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **"Approximate"** means that the order's pin is exactly the city's centre, so it needs no column of its own.
 - **Words on the map are fixed** ("Restaurant", "Home", "Rider"), because Leaflet reads them as HTML and a restaurant's name is untrusted.
 - **OpenStreetMap's credit** is a line of text under the map. Leaflet's own small one is off.
+
+### D111 · Placing the pin ✅ 24 Dec
+- **Where:** in the profile's form, under the address, and saved with it. The header's address form stays short, without a map.
+- **By tapping, or with the arrow keys** once the map has the focus. A key moves the pin by a few pixels, so zooming in makes it finer. A line
+  under the map says how far the pin is from the centre, for people who can't see it.
+- **A new address still clears the pin** (D73), and the page says so. Moving the pin in the same save keeps the new one.
+- **How far is too far** stays core's rule. The page shows its message.

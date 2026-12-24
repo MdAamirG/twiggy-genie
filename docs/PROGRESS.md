@@ -55,7 +55,7 @@ live link.
 - [x] Your orders: those on their way, the latest others, and "Order again" (issue 47, D84)
 - [x] Profile: name, diet, allergies, budget and address (issue 48, D84, D108)
 - [x] Tokens for assistants on the profile page, with the steps to connect one (issue 49, D109)
-- [ ] Map pin in the address form
+- [x] Your exact spot: a pin on a map in the profile (issue 52, D111)
 - [x] "Your usual from …" on the home page (issue 45, D81)
 - [x] Genie knows the usual, and a new chat offers it (issue 46, G2)
 - [x] The order page shows the rider on a map (issue 51, D80, D110)

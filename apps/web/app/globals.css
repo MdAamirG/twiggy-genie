@@ -142,3 +142,14 @@
     transition: transform 1s linear;
   }
 }
+
+/* As large as our own buttons, and with the same focus ring. */
+.leaflet-container .leaflet-bar a {
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--foreground);
+  line-height: 2.75rem;
+}
+.leaflet-container .leaflet-bar a:focus-visible {
+  outline: 3px solid var(--ring);
+}
