@@ -66,7 +66,7 @@ live link.
 - [ ] Eval runner, all 40 + multi-turn, results in README, failures logged and fixed (M6). Spec: issue 54
   - [x] The runner plays one case and saves the chat (issue 55, D114)
   - [x] The 40 intents, checked (issue 56, D115)
-  - [ ] The multi-turn chats (issue 57)
+  - [x] 13 multi-turn chats (issue 57)
   - [ ] Metrics, report, resume and the README's table (issue 58)
   - [ ] Development run on Gemma, and fixes (issue 59)
 - [ ] Hinglish; voice in/out

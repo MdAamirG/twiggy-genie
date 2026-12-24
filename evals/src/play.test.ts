@@ -145,8 +145,9 @@ test("the next turn waits until the last minute has room for it", async () => {
 });
 
 test("cases are picked by number, and every intent has a template", () => {
-  expect(casesOf()).toHaveLength(40);
+  expect(casesOf()).toHaveLength(53);
+  expect(casesOf("1-40,m2").at(-1)!.template).toBe("Less spicy");
   expect(casesOf("2-4,40").map(({ id }) => id)).toEqual(["2", "3", "4", "40"]);
   expect(() => casesOf("41")).toThrow("No such case: 41");
-  expect(new Set(casesOf().map(({ template }) => template)).size).toBe(13);
+  expect(new Set(casesOf("1-40").map(({ template }) => template)).size).toBe(13);
 });

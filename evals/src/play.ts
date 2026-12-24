@@ -10,7 +10,7 @@ export type Case = {
   /** Results are grouped by it. */
   template: string;
   profile: { diet: string; allergens: string[]; city: string; budget?: number };
-  /** The user's messages, in order. "yes" is said only to a preview, and once more if Genie asks again because of a high total. */
+  /** The user's messages, in order. "yes" or "haan" is said only to a preview, and once more if Genie asks again because of a high total. */
   says: string[];
   /** The most this user pays. They don't say yes to more. */
   limit?: number;
@@ -63,6 +63,9 @@ type Chunk = {
   messageMetadata?: { chat_id?: string; turn?: Spent };
 };
 
+/** The user's agreement, in the language of the chat. Anything else is a message like any other. */
+export const agrees = (message: string | undefined) => message === "yes" || message === "haan";
+
 /** What the user does next, or undefined when the chat is over. Takes from `says` what it uses. */
 export function nextMessage({ limit = Infinity, answer, replace }: Pick<Case, "limit" | "answer" | "replace">, says: string[], question?: Question): string | undefined {
   switch (question?.kind) {
@@ -78,10 +81,10 @@ export function nextMessage({ limit = Infinity, answer, replace }: Pick<Case, "l
       return "No, thanks";
     case "consent":
       if (question.acknowledged) return question.total > limit ? undefined : "yes";
-      if (says[0] === "yes" && question.total > limit) return undefined;
+      if (agrees(says[0]) && question.total > limit) return undefined;
       return says.shift();
   }
-  return says[0] === "yes" ? undefined : says.shift();
+  return agrees(says[0]) ? undefined : says.shift();
 }
 
 export async function play({ app, db }: Api, pace: Pace, script: Case): Promise<Played> {
@@ -160,7 +163,7 @@ export async function play({ app, db }: Api, pace: Pace, script: Case): Promise<
     const turn: Turn = { said: message, text: "", model_text: "", calls: [], ms: 0, cart: [] };
     turns.push(turn);
     // Code places the order, so there is no model to wait for, and the preview would run out meanwhile.
-    if (!(question?.kind === "consent" && message === "yes")) await pace.wait();
+    if (!(question?.kind === "consent" && agrees(message))) await pace.wait();
     if (!(await read(turn, { message }))) {
       turn.retried = true;
       await pace.rest();
