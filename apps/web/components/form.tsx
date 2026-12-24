@@ -82,7 +82,7 @@ export function FormField({ name, label, hint, ...props }: FormFieldProps) {
     <Field data-invalid={Boolean(error)}>
       <FieldLabel htmlFor={name}>{label}</FieldLabel>
       {props.options ? (
-        <NativeSelect defaultValue="" {...props} {...shared}>
+        <NativeSelect defaultValue={props.value === undefined ? "" : undefined} {...props} {...shared}>
           <NativeSelectOption value="" disabled>
             Choose one
           </NativeSelectOption>

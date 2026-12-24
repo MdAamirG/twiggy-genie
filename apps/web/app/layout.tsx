@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Baloo_2, Mukta } from "next/font/google";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
+import { AddressProvider } from "@/components/address";
 import { Header } from "@/components/header";
 import { SessionProvider } from "@/components/session";
 import "./globals.css";
@@ -27,10 +28,12 @@ export default async function Layout({ children }: { children: ReactNode }) {
           Skip to content
         </a>
         <SessionProvider hasCookie={hasCookie}>
-          <Header />
-          <div id="content" tabIndex={-1} className="flex flex-1 flex-col outline-none">
-            {children}
-          </div>
+          <AddressProvider>
+            <Header />
+            <div id="content" tabIndex={-1} className="flex flex-1 flex-col outline-none">
+              {children}
+            </div>
+          </AddressProvider>
         </SessionProvider>
       </body>
     </html>

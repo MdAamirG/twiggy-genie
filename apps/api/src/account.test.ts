@@ -347,6 +347,17 @@ describe("the profile", () => {
     expect(await user.profile()).toMatchObject({ city: "Delhi", lat: 28.6, lng: 77.2 });
   });
 
+  test("a new address in the same city moves the pin to the centre, unless a new one is given", async () => {
+    const pin = { lat: 12.9, lng: 77.5 };
+    const user = await member({ address: "1 Old Street", ...pin });
+    await user.save({ city: "Bengaluru", address: "1 Old Street" });
+    expect(await user.profile()).toMatchObject(pin); // the same address keeps it
+    await user.save({ address: "2 New Street" });
+    expect(await user.profile()).toMatchObject({ address: "2 New Street", lat: 12.9716, lng: 77.5946 });
+    await user.save({ address: "3 New Street", ...pin });
+    expect(await user.profile()).toMatchObject({ address: "3 New Street", ...pin });
+  });
+
   test("moving to another city clears the old address, unless a new one is given", async () => {
     const user = await member({ address: "1 Hill Road, Bengaluru" });
     await user.save({ city: "Bangalore" });

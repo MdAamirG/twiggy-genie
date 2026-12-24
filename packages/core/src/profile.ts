@@ -45,19 +45,21 @@ export const profileOf = (user: User) =>
 
 /**
  * The columns for what was given, reading common words but never guessing at an unknown one (D26). Fields left out stay
- * undefined. `current` is the city the user is in now, if any.
+ * undefined. `current` is where the user is now, if they have a profile.
  */
-export function profileColumns(given: z.output<typeof profileInput>, current?: string) {
+export function profileColumns(given: z.output<typeof profileInput>, current?: Pick<User, "city" | "address_text">) {
   const diet = given.diet === undefined ? undefined : toDiet(given.diet);
   if (given.diet !== undefined && !diet) throw unknownValue("diet", given.diet, DIET_WORDS);
   const city = given.city === undefined ? undefined : toCity(given.city);
   if (given.city !== undefined && !city) throw unknownValue("city", given.city, CITY_WORDS);
-  const moved = city !== undefined && city !== current;
+  const moved = city !== undefined && city !== current?.city;
+  // The old pin is at the old address, so times and the map would stay there (D73).
+  const readdressed = given.address !== undefined && given.address !== current?.address_text;
   return {
     name: given.name,
     diet,
     city,
-    ...pinFor(given, city ?? (current as City), moved),
+    ...pinFor(given, city ?? (current?.city as City), moved || readdressed),
     // The old address is in the old city, so preview_order must ask for a new one.
     address_text: given.address === undefined && moved && current ? null : given.address,
     allergens: given.allergens && toExclusions(given.allergens),
@@ -65,7 +67,7 @@ export function profileColumns(given: z.output<typeof profileInput>, current?: s
   };
 }
 
-/** The user's pin, or the centre of their city. A pin in the old city is dropped when they move. */
+/** The user's pin, or the centre of their city. Moving, to a city or an address, drops the old pin. */
 function pinFor(
   { lat, lng }: { lat?: number | null; lng?: number | null },
   city: City,
@@ -89,7 +91,7 @@ export async function updateProfile(db: Db, user: User, input: unknown) {
   if (isDemo(user)) {
     throw new AppError("DEMO_ACCOUNT", "This is a shared demo account, so its profile can't be changed. Sign up for an account of your own to have one that you can.");
   }
-  const columns = profileColumns(parse(profileInput, input), user.city);
+  const columns = profileColumns(parse(profileInput, input), user);
   if (Object.values(columns).every((value) => value === undefined)) return profileOf(user);
   const [saved] = await db.update(users).set(columns).where(eq(users.id, user.id)).returning();
   return profileOf(saved!);

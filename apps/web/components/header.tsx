@@ -1,9 +1,10 @@
 "use client";
 
-import { LogOut, MapPin, MessageCircle } from "lucide-react";
+import { ChevronDown, LogOut, MapPin, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ComponentProps, useState } from "react";
+import { useAddressForm } from "@/components/address";
 import { Lamp } from "@/components/logo";
 import { useSession } from "@/components/session";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -15,6 +16,7 @@ const PAGES = [{ href: "/chat", label: "Genie", icon: MessageCircle }];
 
 export function Header() {
   const { profile, logOut } = useSession();
+  const openAddress = useAddressForm();
   const [error, setError] = useState<string>();
 
   async function leave() {
@@ -33,12 +35,16 @@ export function Header() {
           Twiggy
         </Link>
         {profile && (
-          <p className="order-last flex min-w-0 basis-full items-center gap-1.5 pb-1 text-sm text-muted-foreground sm:order-none sm:flex-1 sm:basis-0 sm:pb-0">
-            <MapPin aria-hidden="true" className="size-4 shrink-0" />
-            <span className="truncate">
-              Delivering to <span className="font-medium text-foreground">{profile.address ?? profile.city}</span>
-            </span>
-          </p>
+          <div className="order-last flex min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-0">
+            <Button variant="ghost" className="-mx-2 min-w-0 shrink justify-start px-2 text-muted-foreground sm:mx-0" onClick={openAddress}>
+              <MapPin aria-hidden="true" className="size-4" />
+              <span className="truncate">
+                {profile.address ? "Delivering to " : "Add your address in "}
+                <span className="font-semibold text-foreground">{profile.address ?? profile.city}</span>
+              </span>
+              <ChevronDown aria-hidden="true" className="size-4" />
+            </Button>
+          </div>
         )}
         <nav aria-label="Main" className="ml-auto flex items-center gap-1">
           {profile && (

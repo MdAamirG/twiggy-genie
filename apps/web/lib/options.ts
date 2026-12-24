@@ -10,3 +10,6 @@ export const DEMO_USERS = [
   { email: "jain@example.com", password: "twiggy-jain-demo", name: "Jain", about: "₹600 budget, Mumbai" },
   { email: "nonveg@example.com", password: "twiggy-nonveg-demo", name: "Non-vegetarian", about: "₹1,000 budget, Delhi" },
 ];
+
+export const isDemo = ({ email }: { email: string | null }) => DEMO_USERS.some((user) => user.email === email);
+export const DEMO_NOTE = "Shared demo account: don’t enter real details. Orders are cleared daily.";

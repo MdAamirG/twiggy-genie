@@ -390,7 +390,7 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
 - **`PUT /api/profile` changes only the fields it is given.** Filling in defaults, as the eval endpoint does, would erase an allergy
   when someone only edits their address. `null` clears the address, pin or budget. Unknown fields are errors in sign-up and here,
   so a misspelled `allergens` can't be ignored.
-- **The map pin** needs both numbers, within 50 km of the city's centre, which catches swapped ones. Without a pin it is the centre.
+- **The map pin** needs both numbers, within 50 km of the city's centre, which catches swapped ones. Without a pin it is the centre, also after a new address (D73).
 - **Moving to another city drops the old pin and address,** unless new ones are given. Otherwise the order would go to the old city.
 - **Login takes only `application/json`,** so another site's form can't log a visitor in to an account of its own.
 - **An unknown allergy is `UNKNOWN_ALLERGEN`** everywhere, `/api/eval/token` included (it was `VALIDATION_ERROR`). Still a 400.
