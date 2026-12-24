@@ -5,6 +5,7 @@ import { DefaultChatTransport, getToolName, isTextUIPart, isToolUIPart, type UIM
 import { ArrowRight, ChevronRight } from "lucide-react";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 import { AllergyCard } from "@/components/allergy-card";
+import { useCart } from "@/components/cart";
 import { CartPanel } from "@/components/cart-panel";
 import { PreviewCard } from "@/components/preview-card";
 import { useSession } from "@/components/session";
@@ -13,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ApiError, callApi, CHAT_KEY, errorFrom, forgetChat, type Profile } from "@/lib/api";
-import { type Cart, type Preview, rupees } from "@/lib/cart";
+import { countOf, type Preview, rupees } from "@/lib/cart";
 
 /** What Genie asked, with a button for each answer. A tap sends the button's message, as if it had been typed. */
 type Question = {
@@ -166,12 +167,9 @@ export function Conversation({ profile }: { profile: Profile }) {
     setFetching(false);
   }
 
-  const [cart, setCart] = useState<Cart>();
+  const { cart, refresh } = useCart();
   const changes = cartChanges(messages);
-  useEffect(() => {
-    // If this fails, the cart shown stays the last one known, and the next change tries again.
-    void callApi<Cart>("GET", "/api/cart").then(setCart, () => {});
-  }, [changes]);
+  useEffect(() => void refresh(), [changes, refresh]);
 
   useEffect(() => {
     if (messages.length > 0) end.current?.scrollIntoView({ block: "end" });
@@ -193,8 +191,7 @@ export function Conversation({ profile }: { profile: Profile }) {
         ? "Genie was too busy to finish this. Your cart is safe."
         : messages.at(-1)?.role === "user" && "Genie's reply to this was lost. Check your cart, then send it again."));
 
-  const count = cart?.lines.reduce((sum, { quantity }) => sum + quantity, 0) ?? 0;
-  const summary = cart && (count > 0 ? `Cart: ${count} ${count === 1 ? "item" : "items"}, ${rupees(cart.total)}` : "Cart: empty");
+  const summary = cart && (cart.lines.length > 0 ? `Cart: ${countOf(cart)}, ${rupees(cart.total)}` : "Cart: empty");
   return (
     <div className="grid flex-1 gap-x-14 lg:grid-cols-[minmax(0,1fr)_19rem]">
       <div className="flex min-w-0 flex-col gap-6">

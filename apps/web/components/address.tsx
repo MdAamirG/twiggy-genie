@@ -1,10 +1,9 @@
 "use client";
 
-import { X } from "lucide-react";
-import { type ChangeEvent, createContext, type ReactNode, useContext, useRef, useState } from "react";
+import { type ChangeEvent, createContext, type ReactNode, useContext, useState } from "react";
+import { Dialog } from "@/components/dialog";
 import { Form, FormField } from "@/components/form";
 import { useSession } from "@/components/session";
-import { Button } from "@/components/ui/button";
 import { callApi, type Profile } from "@/lib/api";
 import { CITIES, DEMO_NOTE, isDemo } from "@/lib/options";
 
@@ -15,32 +14,13 @@ export const useAddressForm = () => useContext(AddressContext);
 /** One form for city and address on every page, because an address is only right in its city (D73). */
 export function AddressProvider({ children }: { children: ReactNode }) {
   const { profile } = useSession();
-  const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   return (
-    <AddressContext
-      value={() => {
-        setOpen(true);
-        dialog.current?.showModal();
-      }}
-    >
+    <AddressContext value={() => setOpen(true)}>
       {children}
-      <dialog
-        ref={dialog}
-        aria-labelledby="address-title"
-        onClose={() => setOpen(false)}
-        className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-xl bg-card p-5 text-foreground backdrop:bg-foreground/50 sm:p-7"
-      >
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <h2 id="address-title" className="text-3xl leading-tight font-extrabold">
-            Where should we deliver?
-          </h2>
-          <Button variant="ghost" className="-mt-1 -mr-2 px-3" aria-label="Close" onClick={() => dialog.current?.close()}>
-            <X aria-hidden="true" className="size-5" />
-          </Button>
-        </div>
-        {open && profile && <AddressForm profile={profile} onSaved={() => dialog.current?.close()} />}
-      </dialog>
+      <Dialog title="Where should we deliver?" open={open} onClose={() => setOpen(false)}>
+        {profile && <AddressForm profile={profile} onSaved={() => setOpen(false)} />}
+      </Dialog>
     </AddressContext>
   );
 }

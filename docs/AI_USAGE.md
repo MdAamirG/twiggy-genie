@@ -38,3 +38,4 @@ every line shipped is understood.
 | 24 Dec | Claude Code | Redesigned the landing, login, sign-up and chat pages with three design skills, after I asked for more taste and other colours (D102, D103) | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 38, tests first: city and address in one form, and a new address clears the old map pin (D73) | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 36, API tests first: the home page, on its own route through the same core search (D74) | _To be filled in by me after review_ |
+| 24 Dec | Claude Code | Built issue 37: the menu page, with the cart shared by all pages (D75, D104) | _To be filled in by me after review_ |

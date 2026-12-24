@@ -8,7 +8,12 @@ export type Profile = {
   budget: number | null;
 };
 
-type ErrorDetails = { fields?: Record<string, string[]>; accepted?: string[] };
+type ErrorDetails = {
+  fields?: Record<string, string[]>;
+  accepted?: string[];
+  /** With DIFFERENT_RESTAURANT: what the cart holds now. */
+  cart?: { restaurant: string; dishes: string };
+};
 
 export class ApiError extends Error {
   readonly code: string | undefined;

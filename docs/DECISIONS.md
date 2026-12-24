@@ -1031,3 +1031,9 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **The accent is named by its role** (`--highlight`), so another palette means changing `globals.css` and `icon.svg` only.
 - **The critique also found** focus rings below the 3:1 contrast minimum on every page, which Lighthouse doesn't report. They are solid now.
 - **In the chat,** Genie's steps are quiet lines that still open, and the answer and the order preview are the largest things.
+
+### D104 · Allergies said in chat survive a change of restaurant in the shop (details of D29) ✅ 24 Dec
+- **Context:** emptying a cart ends the allergies said in chat that it holds. In the shop, adding from another restaurant empties it with one press.
+- **Decision:** the shop sends the old cart's allergies again with the first dish of the new one, so they stay. Core's rule is unchanged.
+- **Why:** nobody pressing "Start a new cart" means to say that an allergy is over.
+- **The page rereads the menu** when those allergies change, so a dish that was fine is struck out without a reload.
