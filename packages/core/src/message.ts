@@ -98,6 +98,9 @@ const FROM_RESTAURANT = /\bfrom \w+ \w+ \d+\b/gi;
 export const wantsSweets = (message: string) =>
   read(message.replace(FROM_RESTAURANT, " "))?.cuisines.includes("Desserts") ?? false;
 
+/** Whether the user talks about what they always order (D81). */
+export const asksForUsual = (message: string) => /\b(usual|the same as (always|last time)|hamesha|har baar|roz ?wala|pichl[ei] baar)\b/.test(plain(message));
+
 type ActiveOrder = { order_id: string; restaurant: string };
 /** The question Genie asked last, if it was which order to cancel: each button's message, and the order it stands for. */
 type Answers = { message: string; order_id?: string }[];

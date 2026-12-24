@@ -133,7 +133,7 @@ place on them are cleared daily, once they are 24 hours old.
 | M5 | Guardrails in code (allergens, diet, ₹2,000, injections) | ✅ |
 | M6 | Evals (40 intents + multi-turn, metrics in README) | ⬜ |
 | G1 | Streaming replies + readable tool-call trace | ✅ |
-| G2 | Preference memory ("your usual from …?") | ⬜ |
+| G2 | Preference memory ("your usual from …?") | ✅ |
 | G3 | Live order tracking pushed to chat (SSE) | ✅ |
 | B | Voice in/out | ⬜ |
 | B | Hinglish | ✅ |

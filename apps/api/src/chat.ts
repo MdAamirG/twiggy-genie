@@ -1,5 +1,5 @@
 import { createMCPClient } from "@ai-sdk/mcp";
-import { ALLERGEN_WORDS, allergiesIn, AppError, asksForMilder, asksToChangeRestaurant, type Cart, chatAllergies, type ChatMessage, isYes, type Language, languageOf, leavesChoice, openChat, saveMessage, type Turns, type User, wantsSweets } from "@twiggy/core";
+import { ALLERGEN_WORDS, allergiesIn, AppError, asksForMilder, asksForUsual, asksToChangeRestaurant, type Cart, chatAllergies, type ChatMessage, isYes, type Language, languageOf, leavesChoice, openChat, saveMessage, type Turns, type User, usualOrder, wantsSweets } from "@twiggy/core";
 import {
   consumeStream,
   convertToModelMessages,
@@ -146,8 +146,11 @@ async function answer(
         const focus = lines.find(({ dish_id }) => dish_id === lastChanged) ?? (lines.length === 1 ? lines[0] : undefined);
         const { known, unknown } = genie.allergies();
         const filter = claimFilter(() => genie.allergies().unknown);
+        // After the chat's allergies are on the cart, so that it holds no dish they rule out.
+        const { usual } = await usualOrder({ ...settings, user, now: now(), source: "genie" });
         const facts = [
           ...stateOf(user, genie),
+          ...aboutUsual(usual, asksForUsual(message)),
           ...(await aboutChanges(genie, focus, history.length > 0 && asksForMilder(message) && !added)),
           ...(history.length === 0 && !added && genie.cart.lines.length > 0
             ? ["- This cart is left from before this chat. Say what was already in it. If the user wants something else instead, call add_to_cart all the same: the app asks about the cart."]
@@ -167,7 +170,7 @@ async function answer(
           ...(wantsSweets(message) || agreed?.kind === "sweets" ? [await aboutSweets(user, genie)] : []),
           ...(retry ? ["- You were interrupted while answering this message. Go on from there: the calls you see are done, and the cart above has what they added, so don't repeat them."] : []),
           ...(agreed?.kind === "replace" && !added
-            ? [`- The user has just agreed to empty the cart for ${agreed.quantity} × ${agreed.dish_id}. Add it now, then reply.`]
+            ? [`- The user has just agreed to empty the cart for ${agreed.quantity} × ${agreed.dish_id}. Add it now, then reply.${usual?.lines.some(({ dish_id }) => dish_id === agreed.dish_id) ? " If they had asked for their usual, add the rest of it too." : ""}`]
             : []),
           ...(last?.kind === "open" ? ["- You asked a question last time, so don't ask another one like it, in any words. If this answer names a dish, add the best match. If it is a craving or a category, call offer_dishes. If they no longer want anything, add nothing."] : []),
           ...(last?.kind === "consent" ? ["- The app has shown a preview of this cart and has asked whether to place the order. They haven't said yes."] : []),
@@ -414,6 +417,16 @@ function stateOf(user: User, { cart, active }: { cart: Cart; active: { all: obje
       : "- Cart: empty.",
     ...(active.all.length > 0 ? active.listed.map((order) => `- Order ${order.order_id}: ${describeOrder(order)}${arrivalOf(order)}.`) : ["- Orders on their way: none."]),
     ...(active.all.length > active.listed.length ? [`- And ${active.all.length - active.listed.length} older order(s) on their way, which track_order lists.`] : []),
+  ];
+}
+
+/** Nothing about it for someone who has none and doesn't ask, as in every test with a new user. */
+function aboutUsual(usual: Awaited<ReturnType<typeof usualOrder>>["usual"], asked: boolean) {
+  if (!usual) return asked ? ["- The user's usual: none that can be ordered now. Say so, never make one up, and ask what they would like instead."] : [];
+  const lines = usual.lines.map(({ quantity, name, dish_id }) => `${quantity} × ${name} (${dish_id})`).join(", ");
+  return [
+    `- The user's usual, from ${usual.restaurant.name} (${usual.restaurant.id}): ${lines}, ${rupees(usual.total)}. If they ask for it, or say yes when you offered it, add exactly these with ` +
+      "add_to_cart, all in one step, without searching. If they say nothing about what they want, offer it in your question with ask_user. Otherwise don't mention it.",
   ];
 }
 

@@ -54,7 +54,7 @@ live link.
 - [x] The chat shows where every order is, and tells each new status (issue 43, G3, D79, D106)
 - [ ] Profile (diet, allergens, budget, address + map pin), tokens for assistants
 - [x] "Your usual from …" on the home page (issue 45, D81)
-- [ ] Genie knows the usual (G2)
+- [x] Genie knows the usual, and a new chat offers it (issue 46, G2)
 - [ ] Dish photos; rider map
 
 ### Day 5 · Fri 25 Dec: evals + bonuses

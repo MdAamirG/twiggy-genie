@@ -53,6 +53,53 @@ const toolsOf = (request: (typeof genie.requests)[number] | undefined) => (reque
 const instructionsOf = (request: (typeof genie.requests)[number] | undefined) =>
   request!.prompt.flatMap((message) => (message.role === "system" ? [message.content] : [])).join("\n");
 
+describe("the usual (D81)", () => {
+  /** Orders a dosa twice, without Genie. */
+  async function regular(profile?: object) {
+    const user = await newUser(profile);
+    for (let n = 0; n < 2; n++) {
+      await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0001" } });
+      const { confirmation_id } = (await (await api.send("POST", "/api/orders/preview", user)).json()) as { confirmation_id: string };
+      expect((await api.send("POST", "/api/orders", { ...user, body: { confirmation_id } })).status).toBe(201);
+    }
+    return user;
+  }
+
+  test.each(["order my usual", "wahi jo hamesha mangwata hoon"])("%j: Genie knows it, and it takes the same preview and yes as any order", async (message) => {
+    const user = await regular();
+    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0001" }]] }, { text: "Your usual." });
+    const { question, chat_id } = await say(user, message);
+    expect(instructionsOf(genie.requests[0])).toContain("The user's usual, from Chaat Hub 1 (R001): 1 × Mysore Masala Dosa (D0001), ₹343.");
+    expect(question).toMatchObject({ kind: "consent", total: 343 });
+    expect((await say(user, "yes", chat_id)).outputs).toMatchObject([{ status: "PLACED" }]);
+  });
+
+  test("an allergy said in the chat counts for it", async () => {
+    const user = await regular();
+    await api.send("POST", "/api/cart/items", { ...user, body: { dish_id: "D0005" } });
+    const lines = async (message: string) => {
+      genie.requests.length = 0;
+      genie.script.push({ text: "Hm." });
+      await say(user, message);
+      return instructionsOf(genie.requests[0]);
+    };
+    expect(await lines("my usual please")).toContain("1 × Mysore Masala Dosa (D0001)");
+    await api.db.update(dishes).set({ allergens: ["dairy"] }).where(eq(dishes.id, "D0001"));
+    expect(await lines("I'm allergic to dairy. My usual please")).toContain("The user's usual: none that can be ordered now.");
+    await api.db.update(dishes).set({ allergens: [] }).where(eq(dishes.id, "D0001"));
+  });
+
+  test("without one, Genie is told so if asked, and other users' instructions stay as they were", async () => {
+    const user = await newUser();
+    genie.script.push({ text: "You don't have one yet." }, { text: "Hello." });
+    await say(user, "order my usual");
+    await say(user, "hello");
+    expect(instructionsOf(genie.requests[0])).toContain("The user's usual: none that can be ordered now.");
+    expect(instructionsOf(genie.requests[1])).not.toContain("usual:");
+    expect(instructionsOf(genie.requests[1])).not.toContain("The user's usual");
+  });
+});
+
 describe("one turn", () => {
   test("Genie searches, fills the cart and previews, each step in the stream, and the reply comes piece by piece", async () => {
     const user = await newUser();
@@ -1005,6 +1052,16 @@ describe("G-CONSENT: code places the order, only after a yes to the question ask
       await say(user, "yes", chat_id);
       expect(await ordersOf(user)).toEqual([]);
     }
+  });
+
+  test("a yes to an offered usual never places a pending preview (D81, D86)", async () => {
+    const { user, chat_id } = await previewed({ profile: { budget: 1000 } });
+    genie.script.push({ calls: [["ask_user", { reason: "nothing_to_order", question: "Your usual from Chaat Hub 1?" }]] });
+    expect((await say(user, "order some food", chat_id)).question?.kind).toBe("open");
+    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0005" }]] }, { text: "Added." });
+    const { question } = await say(user, "yes", chat_id);
+    expect(await ordersOf(user)).toEqual([]);
+    expect(question).toMatchObject({ kind: "consent", total: 629 }); // the new cart is asked about first
   });
 
   test("nor after a turn that failed, in a new chat, or without a preview", async () => {

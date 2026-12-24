@@ -10,6 +10,7 @@ import { CartPanel } from "@/components/cart-panel";
 import { OrderStatus, useActiveOrders } from "@/components/order-status";
 import { PreviewCard } from "@/components/preview-card";
 import { useSession } from "@/components/session";
+import { useUsual } from "@/components/usual";
 import { ToolCard } from "@/components/tool-card";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
@@ -182,6 +183,7 @@ export function Conversation({ profile }: { profile: Profile }) {
   }
 
   const { cart, refresh } = useCart();
+  const usual = useUsual(profile);
   const changes = cartChanges(messages);
   useEffect(() => void refresh(), [changes, refresh]);
 
@@ -260,14 +262,17 @@ export function Conversation({ profile }: { profile: Profile }) {
           {messages.length === 0 && !fetching && (
             <div>
               <p className="border-b-4 border-primary pb-2 text-lg">Say it in English or Hinglish. For example:</p>
-              {EXAMPLES.map((example) => (
+              {[
+                ...(usual ? [{ label: `Your usual from ${usual.restaurant.name}?`, message: `My usual from ${usual.restaurant.name}, please` }] : []),
+                ...EXAMPLES.map((example) => ({ label: example, message: example })),
+              ].map(({ label, message }) => (
                 <Button
-                  key={example}
+                  key={label}
                   variant="ghost"
                   className="h-auto w-full justify-between rounded-none border-b-border px-0 py-3 text-left font-display text-2xl leading-tight font-bold whitespace-normal text-primary sm:text-3xl"
-                  onClick={() => send(example)}
+                  onClick={() => send(message)}
                 >
-                  {example}
+                  {label}
                   <ArrowRight aria-hidden="true" className="size-6" />
                 </Button>
               ))}

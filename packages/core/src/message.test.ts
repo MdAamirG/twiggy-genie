@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { allergiesIn, asksForMilder, asksToChangeRestaurant, budgetFor, chatAllergies, limitIn, ordersToCancel, isYes, languageOf, leavesChoice, wantsSweets } from "./message.ts";
+import { allergiesIn, asksForMilder, asksForUsual, asksToChangeRestaurant, budgetFor, chatAllergies, limitIn, ordersToCancel, isYes, languageOf, leavesChoice, wantsSweets } from "./message.ts";
 
 describe("what counts as a yes (D49)", () => {
   test.each(["yes", "Yes!", " YES. ", "yep", "yeah", "yes please", "Yes, please", "yes, place it", "haan", "ha ji", "Haan, kar do", "theek hai", "kar do", "ok do it", "go ahead", "place it", "order it", "confirm", "👍", "👍🏽"])(
@@ -86,6 +86,11 @@ test("leaving the choice to Genie", () => {
   const doesnt = ["something sweet", "anything sweet", "I want something sweet", "you decided wrong", "order sweet instead", "where supposed to ask me first what I want whats this", "kuch meetha", "anything but dosa", ""];
   for (const message of does) expect(leavesChoice(message), message).toBe(true);
   for (const message of doesnt) expect(leavesChoice(message), message).toBe(false);
+});
+
+test("the usual, in English or Hinglish (D81)", () => {
+  for (const message of ["order my usual", "My usual from Chaat Hub 1, please", "The usual!", "wahi jo hamesha mangwata hoon", "roz wala order kar do"]) expect(asksForUsual(message), message).toBe(true);
+  for (const message of ["one masala dosa", "something unusual", "yes", "kuch bhi", ""]) expect(asksForUsual(message), message).toBe(false);
 });
 
 test("something sweet, in English or Hinglish", () => {

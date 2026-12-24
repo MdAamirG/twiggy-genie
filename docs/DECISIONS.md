@@ -1052,3 +1052,9 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
   opened only if an order is on its way, so an idle chat keeps nothing awake (D37).
 - **Trade-off:** an order placed by another assistant, while the chat is open and nothing else is on its way, shows up when the user
   returns to the page.
+
+### D107 · What Genie is told about the usual ✅ 24 Dec
+- **Decision:** code writes the usual into the turn's summary, with the exact dish ids and quantities (D54). Genie adds it by the normal
+  cart calls, so every rule, the preview and the yes apply.
+- **For a user without one,** nothing is said unless their message asks for it, so test users get the same instructions as before.
+- **When Genie offers it,** that is a question worded by the model, so a yes to it can never place a pending preview (D86).
