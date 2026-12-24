@@ -131,6 +131,7 @@ export async function play({ app, db }: Api, pace: Pace, script: Case): Promise<
         if (chunk.data!.kind === "choice" || chunk.data!.kind === "open") texts.at(-1)!.by_code = false;
       }
       if (chunk.type === "data-retry") stopped = true;
+      if (chunk.type === "error" && !stopped) throw new Error("The reply ended in an error of the API's own. The log has it.");
       const spent = chunk.messageMetadata?.turn;
       if (spent) {
         const { models, steps, input_tokens, output_tokens } = spent;

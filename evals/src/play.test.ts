@@ -91,6 +91,11 @@ describe("when no model answers", () => {
   });
 });
 
+test("an error of the API's own isn't taken for an empty reply", async () => {
+  const broken = { ...api, app: { request: (path: string, init: RequestInit) => (path === "/api/chat" ? new Response('data: {"type":"error","errorText":"x"}\n\n') : api.app.request(path, init)) } };
+  await expect(play(broken as unknown as typeof api, pace, order)).rejects.toThrow("an error of the API's own");
+});
+
 test("words that the page has cleared don't count as said", async () => {
   script.push({ text: "Half a sen", breaks: true }, { text: "Hello." });
   const { turns } = await play(api, pace, { ...order, says: ["hi"] });
