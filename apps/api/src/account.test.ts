@@ -4,6 +4,7 @@ import { ALLERGEN_WORDS, cleanUp, DEMO_USERS, ensureDemoUsers } from "@twiggy/co
 import { asc, authTokens, dishes, eq, orderItems, orders, restaurants, users } from "@twiggy/db";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { CUISINE_WORDS } from "../../../packages/core/src/query.ts";
+import { connectSteps } from "../../web/lib/connect.ts";
 import * as web from "../../web/lib/options.ts";
 import { SAMPLE_MENU } from "../../web/lib/sample-menu.ts";
 import { startApi } from "./testing.ts";
@@ -136,6 +137,14 @@ describe("errors a form can show", () => {
   test("every city and diet the web form offers is accepted as it is", async () => {
     const choices = [...web.CITIES.map((city) => ({ city })), ...Object.keys(web.DIETS).map((diet) => ({ diet }))];
     for (const choice of choices) expect(await json(signUp(choice))).toMatchObject(choice);
+  });
+
+  test("the profile page connects an assistant as the README does", () => {
+    const readme = readFileSync(join(import.meta.dirname, "../../../README.md"), "utf8");
+    for (const { client, text } of connectSteps("https://twiggy-genie-web-beta.vercel.app/mcp", "<token>")) {
+      expect(readme).toContain(`**${client}:**`);
+      expect(readme).toContain(text);
+    }
   });
 
   test("the profile page has a box for every allergy we can check", () => {

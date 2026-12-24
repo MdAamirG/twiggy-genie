@@ -1065,3 +1065,7 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Demo profiles can be edited,** as D84 planned, and so can be saved to from the chat's allergy card. The refusal of D97 is gone.
   **Trade-off:** until the next restart or daily cleanup, a visitor may find a demo user with another diet. The page says that it is shared.
 - **Log out moved** from the header to the profile page, because five entries don't fit on a phone.
+
+### D109 · Connecting an assistant from the profile page (details of D84) ✅ 24 Dec
+- **The steps come from one list,** `connect.ts`, and a test checks that the README has the same. The MCP address is that of the site itself.
+- **A new token is filled in** in every step while it is shown. It is only in the page's memory, so leaving the page loses it, as intended.

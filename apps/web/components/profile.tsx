@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
+import { Assistants } from "@/components/assistants";
 import { AddressFields } from "@/components/address";
 import { Dialog } from "@/components/dialog";
 import { Form, FormField } from "@/components/form";
@@ -19,6 +20,7 @@ export const ProfilePage = () => (
           <p className="mt-4 w-fit rounded-lg bg-highlight/45 px-3 py-2">{DEMO_NOTE} This profile is reset at every restart, and at least once a day.</p>
         )}
         <ProfileForm profile={profile} />
+        <Assistants />
         <LogOut email={profile.email} />
       </main>
     )}

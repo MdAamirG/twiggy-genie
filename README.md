@@ -68,7 +68,8 @@ Limits, per minute: 300 test tokens, 10 logins and 10 sign-ups per IP address, a
 10 messages a minute and 40 a day from each address. Over a limit the API
 answers 429 with the code `RATE_LIMITED`, and `Retry-After` says how many seconds to wait.
 
-For a token of your own account, or of a [test login](#test-logins), log in and create one. It doesn't expire, and it can only shop:
+For a token of your own account, or of a [test login](#test-logins), log in and create one on the profile page of the web app, or here.
+It doesn't expire, and it can only shop:
 
 ```bash
 curl -c cookies.txt -X POST $API/api/auth/login -H 'content-type: application/json' \

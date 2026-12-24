@@ -39,7 +39,7 @@ export async function errorFrom(res: Response | undefined) {
 }
 
 /** Calls our API with the login cookie. Any failure is an ApiError whose message can be shown. */
-export async function callApi<T = undefined>(method: "GET" | "POST" | "PUT", path: string, body?: object): Promise<T> {
+export async function callApi<T = undefined>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: object): Promise<T> {
   const res = await fetch(path, {
     method,
     headers: { "content-type": "application/json" },
