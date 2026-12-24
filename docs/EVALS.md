@@ -31,6 +31,8 @@ A full run belongs before 1:30 PM India time, when the live link's quota is rene
   - **Dishes named without looking them up in that turn.** Known are also what the user named, the chat's orders and the menu of the cart's restaurant, because the
     app tells Genie about those. A made-up name such as "Veg Spring Roll" is in no list, so the name after "the closest is" or "instead" is checked as well.
   - **Questions asked again after `ask_user`:** a "?" in the model's own words in the turn after it. Offering a choice of dishes is allowed.
+- **Every case can be passed.** `evals/src/cases.test.ts` plays all 55 with a scripted ideal Genie, through the real API and the same checks, so a mistake in a case shows
+  up before a run spends quota on it.
 - **No answer:** if the model is overloaded, the runner waits a minute and presses Retry. A case that still gets no answer isn't a success, and is counted apart. After
   three such cases in a row the run stops, and `--resume` goes on with it.
 

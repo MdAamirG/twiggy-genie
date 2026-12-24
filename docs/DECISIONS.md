@@ -1118,7 +1118,8 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **It waits between turns, not between requests.** D57 spaced the requests with `LLM_RPM`, which made the model wait inside a turn. That counted as latency
   and towards the 75 seconds a turn may take. A turn now begins once the last minute has room for it. `LLM_RPM` is gone, because nothing else used it.
 - **One model, without the fallbacks.** The numbers are then about one model, and visitors keep the other two while a run uses up the first one's minute. If the model is
-  overloaded, the runner waits a minute and presses Retry once, as a visitor would.
+  overloaded, a full run waits a minute and presses Retry once, as a visitor would. A turn's latency is that of the try that was answered, and the report counts such turns.
+  A development run tries more often, because the free Gemma refuses about half of the requests.
 - **`--full` is needed for the live link's model.** Without it `gemini-*-flash-lite` is refused, so a development run can't use up a visitor's quota (D93).
 - **Trade-off:** latency is measured on the owner's computer with a database in memory. Vercel, Render and Neon come on top of that.
 
