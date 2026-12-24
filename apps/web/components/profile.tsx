@@ -55,13 +55,17 @@ function ProfileForm({ profile }: { profile: Profile }) {
       ...(budget !== profile.budget && { budget }),
       ...(moved && { city: values.city }),
       ...((moved || values.address !== profile.address) && { address: values.address }),
-      ...((removed.length > 0 || words.length > 0 || ticked.length > profile.allergens.length) && { allergens: [...ticked, ...words] }),
     };
-    if (Object.keys(changes).length === 0) return setNote("Nothing to save: you haven’t changed anything.");
+    const added = [...ticked.filter((key) => !profile.allergens.includes(key)), ...words];
+    const newAllergies = added.length > 0 || removed.length > 0;
+    if (Object.keys(changes).length === 0 && !newAllergies) return setNote("Nothing to save: you haven’t changed anything.");
     if (removed.length > 0 && !(await new Promise<boolean>((resolve) => setRemoval({ names: removed.map(nameOf).join(" and "), answer: resolve })))) {
       return setNote("Nothing was saved.");
     }
-    setProfile(await callApi<Profile>("PUT", "/api/profile", changes));
+    // The API takes the whole list, and another window may have saved an allergy since this one looked.
+    const now = newAllergies ? (await callApi<Profile>("GET", "/api/profile")).allergens : [];
+    const allergens = [...now.filter((key) => !removed.includes(key)), ...added];
+    setProfile(await callApi<Profile>("PUT", "/api/profile", { ...changes, ...(newAllergies && { allergens }) }));
     setNote("Saved.");
   }
 
