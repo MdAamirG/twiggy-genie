@@ -12,7 +12,10 @@ pnpm evals --full               # all cases on the live link's model. Uses its q
 pnpm evals --full --resume evals/runs/<file>.json   # goes on with a run that stopped, and repeats cases without an answer
 ```
 
-A full run belongs before 1:30 PM India time, when the live link's quota is renewed. Development runs are saved as `.tmp.json`, which git ignores.
+A full run belongs shortly before 1:30 PM India time, when the live link's quota is renewed. Development runs are saved as `.tmp.json`, which git ignores.
+
+**Before a full run:** it needs about 200 model requests, 350 at most, of the 500 a day that it shares with the live link, and takes 30 to 40 minutes. Both are estimates from the
+first development cases (2 to 3 requests for each message). `caffeinate -i pnpm evals --full` keeps a Mac awake meanwhile. Afterwards, commit the README and the run's JSON.
 
 ## Method
 
@@ -71,3 +74,5 @@ The walkthrough asks for "one eval failure and what you changed". Every failure 
 | 23 Dec | Live check for issue 33: "ek paneer butter masala bhej do" | "Genie is busy right now" after 2 s | No model answered. The first was out of quota for the day; what happened to the others is only in the server's log | Nothing: the cart was safe and Retry was offered, as designed | The same message worked a few minutes later, up to the placed order |
 | 23 Dec | Live check of issue 29: "one mysore masala dosa from Chaat Hub 1" | "Genie is busy right now" after 34 s, with the dish already in the cart | The second model stopped answering after two steps, and nothing else answered in time | Nothing: Retry goes on from there, and code makes no preview after a failure, since the cart may be half full (D92) | The next message in that chat was answered |
 | 23 Dec | Live check for issue 33: "where is my food?" | The order was found, but no reply came in 65 s | The first two models gave nothing, and the free OpenRouter model made the call but not the reply | Nothing: Retry was offered | Repeated: status and arrival time in 2.4 s |
+| 24 Dec | Development runs on Gemma 4 31b, two at a time: 1, 8, 11 | No answer | 84 of 105 errors were the free limit of 16,000 input tokens a minute, which two runs share | One run at a time, and 30 s of rest before a retry | 8 and 11 passed when played alone |
+| 24 Dec | Development runs on Gemma 4 31b, one at a time: 1, m3 | No answer after eight retries. In m3 the first dish was previewed correctly, then the switch of restaurant got no answer | Google's "high demand" error, or nothing within 25 to 45 s. Not Genie's code | Nothing in Genie. These count as "no answer", never as passed | Open: the full run on the live model plays them |

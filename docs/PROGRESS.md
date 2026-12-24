@@ -68,7 +68,8 @@ live link.
   - [x] The 40 intents, checked (issue 56, D115)
   - [x] 15 multi-turn chats (issue 57)
   - [x] Metrics, report, resume and the README's table (issue 58)
-  - [ ] Development run on Gemma, and fixes (issue 59)
+  - [x] Development run on Gemma, and fixes (issue 59). Gemma was overloaded and answered only a few cases, see EVALS.md
+  - [ ] Full run on the live model, started by the owner
 - [ ] Hinglish; voice in/out
 
 ### Day 6 · Sat 26 Dec: bonuses + connector
