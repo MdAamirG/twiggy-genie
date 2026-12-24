@@ -19,19 +19,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const { profile } = useSession();
   const [cart, setState] = useState<Cart>();
   const user = profile?.email;
-  /** How often the cart was set, so that an older answer can't replace a newer one. */
-  const version = useRef(0);
-  const setCart = useCallback((next: Cart) => {
-    version.current++;
+  /** Numbers the calls, so that the answer of an older one can't replace that of a newer one. */
+  const calls = useRef({ begun: 0, shown: 0 });
+  const show = useCallback((next: Cart, call: number) => {
+    if (call < calls.current.shown) return;
+    calls.current.shown = call;
     setState(next);
   }, []);
+  const setCart = useCallback((next: Cart) => show(next, ++calls.current.begun), [show]);
 
   /** If this fails, the cart shown stays the last one known. */
   const refresh = useCallback(async () => {
-    const before = version.current;
+    const call = ++calls.current.begun;
     const next = await callApi<Cart>("GET", "/api/cart").catch(() => undefined);
-    if (next && version.current === before) setCart(next);
-  }, [setCart]);
+    if (next) show(next, call);
+  }, [show]);
   useEffect(() => {
     if (!user) return;
     void refresh();

@@ -2,7 +2,7 @@
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CartBar, useCart } from "@/components/cart";
 import { Dialog } from "@/components/dialog";
 import { Minutes, Rating, type Restaurant, RestaurantFacts } from "@/components/restaurant-facts";
@@ -48,9 +48,15 @@ function MenuOf({ id, profile }: { id: string; profile: Profile }) {
   /** A dish from here, while the cart holds another restaurant's food. */
   const [replacing, setReplacing] = useState<{ dish: Dish; old: { restaurant: string; dishes: string } }>();
 
-  const load = useCallback(() => {
+  const calls = useRef(0);
+  const load = useCallback(async () => {
+    const call = ++calls.current;
+    const latest = () => call === calls.current; // an older answer may not know of a new allergy
     setProblem(undefined);
-    return callApi<Menu>("GET", `/api/restaurants/${encodeURIComponent(id)}/menu`).then(setMenu, setProblem);
+    await callApi<Menu>("GET", `/api/restaurants/${encodeURIComponent(id)}/menu`).then(
+      (next) => latest() && setMenu(next),
+      (thrown: ApiError) => latest() && setProblem(thrown),
+    );
   }, [id]);
   // What is safe also depends on the allergies said in chat, which are on the cart.
   const { city, address, diet, allergens } = profile;
