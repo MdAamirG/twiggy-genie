@@ -23,6 +23,7 @@ import type { LanguageModel } from "ai";
 import { type Context as Call, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { chat } from "./chat.ts";
+import { orderEvents } from "./events.ts";
 import { handleMcp } from "./mcp.ts";
 import { DOCS_PAGE, openApi } from "./openapi.ts";
 import { REST_ROUTES } from "./rest.ts";
@@ -217,6 +218,12 @@ export function createApp({ now, model, genieDailyLimit, ...settings }: Options)
       return c.json(await run({ ...settings, user, now: now(), source: "rest" }, input), status);
     });
   }
+
+  app.get("/api/events", async (c) => {
+    const user = await shopper(c);
+    limit(`events ${user.id}`, 300);
+    return orderEvents({ ...settings, user, source: "rest" }, now);
+  });
 
   const turns: Turns = new Map();
   app.post("/api/chat", async (c) => {

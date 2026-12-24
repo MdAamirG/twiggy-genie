@@ -50,7 +50,8 @@ live link.
 - [x] The cart in a drawer on every page, with quantities (issue 39)
 - [ ] Checkout
 - [x] An order's own page, with its timeline and cancelling (issue 40)
-- [ ] Orders page with live timeline; SSE tracking pushed into chat (G3)
+- [x] The order page follows its order live, over one stream per user (issue 41, D78)
+- [ ] SSE tracking pushed into chat (G3)
 - [ ] Profile (diet, allergens, budget, address + map pin), tokens for assistants
 - [ ] "Your usual from …?" (G2)
 - [ ] Dish photos; rider map

@@ -1,10 +1,11 @@
-import { and, asc, type Db, desc, eq, isNull, ne, orderItems, orders, restaurants } from "@twiggy/db";
+import { and, asc, type Db, desc, eq, inArray, isNull, ne, or, orderItems, orders, restaurants } from "@twiggy/db";
 import { z } from "zod";
 import type { Context } from "./context.ts";
 import { AppError, idText, parse } from "./errors.ts";
 import { expected_delivery_at, logRefusal, orderOutput, simulation_note } from "./order.ts";
 import { publicRestaurant } from "./restaurant.ts";
 import { arrivalOf, realTime, simulationNote } from "./simulation.ts";
+import { orderChanged } from "./watch.ts";
 
 const STATUSES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"] as const;
 
@@ -55,7 +56,7 @@ export async function trackOrder(ctx: Context, input: unknown): Promise<z.output
 /** Needs no confirmation (D31). Cancelling again returns the same cancelled order. */
 export async function cancelOrder(ctx: Context, input: unknown): Promise<z.output<typeof trackOrderOutput>> {
   const { order_id } = parse(cancelOrderInput, input);
-  return logRefusal(ctx, "cancel_order", () =>
+  const cancelled = await logRefusal(ctx, "cancel_order", () =>
     ctx.db.transaction(async (tx) => {
       // Locked, so that two calls at once can't both set the time it was cancelled.
       const [order] = await tx
@@ -75,6 +76,8 @@ export async function cancelOrder(ctx: Context, input: unknown): Promise<z.outpu
       return describeOrder(tx, { ...order, cancelled_at: ctx.now }, ctx);
     }),
   );
+  orderChanged(ctx.user.id);
+  return cancelled;
 }
 
 /** Leaves out the id: the message goes to the audit log, and the id can be any text of any size. */
@@ -133,15 +136,25 @@ async function otherActiveOrders(db: Db, { id, user_id }: Order, clock: Clock) {
 
 async function describeOrder(db: Db, order: Order, clock: Clock): Promise<z.output<typeof trackOrderOutput>> {
   const [restaurant] = await db.select().from(restaurants).where(eq(restaurants.id, order.restaurant_id));
-  const items = await db.select().from(orderItems).where(eq(orderItems.order_id, order.id)).orderBy(asc(orderItems.dish_id));
+  const items = await itemsOf(db, [order.id]);
   const others = await otherActiveOrders(db, order, clock);
+  return { ...describe({ order, restaurant: restaurant!, items }, clock), ...(others.length > 0 && { other_active_orders: others }) };
+}
+
+type Loaded = { order: Order; restaurant: typeof restaurants.$inferSelect; items: (typeof orderItems.$inferSelect)[] };
+
+const itemsOf = (db: Db, ids: string[]) =>
+  db.select().from(orderItems).where(inArray(orderItems.order_id, ids)).orderBy(asc(orderItems.dish_id));
+
+/** The order as it is at that moment. Needs no database, so that a page can be kept up to date without one. */
+function describe({ order, restaurant, items }: Loaded, clock: Clock): z.output<typeof trackOrderOutput> {
   const timeline = timelineOf(order, clock);
   const minutesLeft = Math.ceil(order.prep_minutes + order.travel_minutes - minutesPassed(order, clock.now, clock.simSpeed));
   return trackOrderOutput.parse({
     order_id: order.id,
     status: statusOf(timeline),
     placed_at: order.placed_at.toISOString(),
-    restaurant: publicRestaurant(restaurant!),
+    restaurant: publicRestaurant(restaurant),
     lines: items.map((item) => ({ ...item, line_total: item.price * item.quantity })),
     total: order.total,
     address: order.address_text,
@@ -151,6 +164,30 @@ async function describeOrder(db: Db, order: Order, clock: Clock): Promise<z.outp
     }),
     timeline: timeline.map(({ at, ...stage }) => ({ ...stage, ...(stage.reached && { at: at.toISOString() }) })),
     ...simulationNote(clock.simSpeed),
-    ...(others.length > 0 && { other_active_orders: others }),
   });
+}
+
+/**
+ * The user's active orders, and those in `known` whatever became of them (D78). Reads the database once: `at` then says
+ * how they are at any later moment, and `next` when that changes.
+ */
+export async function liveOrders({ db, user, now, simSpeed }: Pick<Context, "db" | "user" | "now" | "simSpeed">, known: string[] = []) {
+  const rows = await db
+    .select({ order: orders, restaurant: restaurants })
+    .from(orders)
+    .innerJoin(restaurants, eq(restaurants.id, orders.restaurant_id))
+    .where(and(eq(orders.user_id, user.id), or(isNull(orders.cancelled_at), inArray(orders.id, known))))
+    .orderBy(desc(orders.placed_at));
+  const watched = rows.filter(({ order }) => known.includes(order.id) || statusOf(timelineOf(order, { now, simSpeed })) !== "DELIVERED");
+  const items = watched.length > 0 ? await itemsOf(db, watched.map(({ order }) => order.id)) : [];
+  const loaded = watched.map((row) => ({ ...row, items: items.filter(({ order_id }) => order_id === row.order.id) }));
+  return {
+    ids: watched.map(({ order }) => order.id),
+    at: (moment: Date) => ({ orders: loaded.map((one) => describe(one, { now: moment, simSpeed })) }),
+    /** Undefined when all of them are delivered or cancelled. */
+    next: (moment: Date) => {
+      const ahead = loaded.flatMap(({ order }) => timelineOf(order, { now: moment, simSpeed })).filter(({ reached }) => !reached);
+      return ahead.length > 0 ? new Date(Math.min(...ahead.map(({ at }) => at.getTime()))) : undefined;
+    },
+  };
 }

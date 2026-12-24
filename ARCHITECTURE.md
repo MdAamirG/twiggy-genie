@@ -1,6 +1,6 @@
 # Architecture
 
-As built on 23 Dec 2026, after Milestone 2. Not built yet: SSE, weather, OAuth, group orders and the eval runner.
+As built on 23 Dec 2026, after Milestone 2. Not built yet: weather, OAuth, group orders and the eval runner.
 
 ## 1. System diagram
 
@@ -21,7 +21,7 @@ flowchart LR
     REST[REST /api/*]
     MCP[/mcp · MCP TS SDK<br/>Streamable HTTP/]
     AG[Genie agent<br/>AI SDK + MCP client]
-    SSE[SSE /api/events, planned]
+    SSE[SSE /api/events]
     CORE[packages/core<br/>rules · guardrails · ETA · simulator]
   end
 
@@ -52,7 +52,7 @@ changes the cart is `swap_dish`, which core does with the checks of `add_to_cart
 |---|---|
 | `packages/db` | Drizzle schema, migrations, seed from `data/*.json` |
 | `packages/core` | All business rules: search, ETA, opening hours, cart, preview/confirm, orders, simulator, guardrails, sanitiser, audit log. Zod schemas shared by REST and MCP |
-| `apps/api` | Hono app: auth, REST, `/mcp`, `/api/eval/token`, Genie chat endpoint (streams). Planned: SSE, OAuth endpoints |
+| `apps/api` | Hono app: auth, REST, `/mcp`, `/api/eval/token`, Genie chat endpoint (streams), live orders (`/api/events`, D78). Planned: OAuth endpoints |
 | `apps/web` | Next.js product UI + Genie chat; proxies `/api/*` and `/mcp` to the API so the web URL also serves them |
 | `evals` | Planned: eval runner and reports |
 
@@ -133,6 +133,8 @@ them are documented at `/api/docs`, from the specification at `/api/openapi.json
 | `POST /api/orders/preview`, `POST /api/orders` | `preview_order`, `place_order` |
 | `GET /api/orders/latest`, `GET /api/orders/:order_id` | `track_order` |
 | `POST /api/orders/:order_id/cancel` | `cancel_order` |
+| `POST /api/restaurants/search` | none: the home page's search, up to 20 restaurants (D74) |
+| `GET /api/events` | none: a live stream of the active orders (D78) |
 
 **Genie over REST** (D64): `POST /api/chat` with `{chat_id?, message, confirmation_id?, retry?}` answers with the AI SDK's UI message stream. `confirmation_id`
 says which preview the order button belongs to, and `retry` goes on with a turn that stopped. Without a
@@ -202,7 +204,7 @@ Status is a pure function of time since `placed_at` (scaled by `SIM_SPEED`):
 PLACED → ACCEPTED (+1 min) → PREPARING (+2) → OUT_FOR_DELIVERY (+2 + prep) → DELIVERED (+prep + travel, which is the ETA).
 These are delivery minutes, like every ETA. At `SIM_SPEED=3`, as in production, 3 pass in a real one, so a typical order is
 delivered in about 15 real minutes (D44).
-Planned: an SSE endpoint pushes each transition to the chat and the order page.
+`GET /api/events` pushes each transition to the pages (D78). Timers in the API work out when the next one comes, without the database.
 
 ### 5.5 Opening hours
 

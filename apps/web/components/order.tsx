@@ -9,6 +9,7 @@ import { Timeline } from "@/components/timeline";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { type ApiError, callApi } from "@/lib/api";
+import { useLiveOrders } from "@/lib/live-orders";
 import { canCancel, clockTime, day, type Order, STATUS_NAMES } from "@/lib/order";
 
 export const OrderPage = ({ id }: { id: string }) => <Member>{() => <OrderOf id={id} />}</Member>;
@@ -31,6 +32,10 @@ function OrderOf({ id }: { id: string }) {
     document.addEventListener("visibilitychange", look);
     return () => document.removeEventListener("visibilitychange", look);
   }, [load]);
+  useLiveOrders((orders) => {
+    const now = orders.find(({ order_id }) => order_id === id);
+    if (now) setOrder(now);
+  }, id);
 
   async function cancel() {
     if (cancelling) return;

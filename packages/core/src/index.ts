@@ -13,7 +13,8 @@ export { createEvalUser, evalInput, evalOutput, profileInput, profileOf, profile
 export { createLimiter } from "./limiter.ts";
 export { recordInjections } from "./sanitiser.ts";
 export { browseInput, browseRestaurants, searchInput, searchOutput, searchRestaurants } from "./search.ts";
-export { cancelOrder, cancelOrderInput, trackOrder, trackOrderInput, trackOrderOutput } from "./track.ts";
+export { watchOrders } from "./watch.ts";
+export { cancelOrder, cancelOrderInput, liveOrders, trackOrder, trackOrderInput, trackOrderOutput } from "./track.ts";
 export {
   createToken,
   createTokenInput,

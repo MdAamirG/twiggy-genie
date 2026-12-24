@@ -93,6 +93,7 @@ test("real answers have the documented status and fields", async () => {
     ["GET", "/api/orders/latest"],
     ["GET", "/api/orders/{order_id}"],
     ["POST", "/api/orders/{order_id}/cancel"],
+    ["GET", "/api/events"],
     ["POST", "/api/chat", { message: "hi" }],
     ["GET", "/api/chat/{chat_id}"],
     ["POST", "/api/auth/logout"],

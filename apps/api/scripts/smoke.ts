@@ -200,12 +200,35 @@ await check("track_order finds it as the latest order, with a timeline and the t
   );
 });
 
+const watching = await check("the live stream begins with the active order", async () => {
+  const res = await send("/api/events", { headers: { authorization: `Bearer ${token}` } });
+  assert.equal(res.status, 200, res.ok ? "" : await res.text());
+  assert.equal(res.headers.get("content-type"), "text/event-stream");
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let received = "";
+  /** Reads on until the stream has said this. */
+  const until = async (text: string) => {
+    while (!received.includes(text)) {
+      const { value, done } = await reader.read();
+      assert.ok(!done, `The stream ended without ${text}: ${received}`);
+      received += value;
+    }
+  };
+  await until(orderId);
+  return { until, ended: async () => (await reader.read()).done };
+});
+
 await check("cancel_order cancels it, and cancelling again returns the same order", async () => {
   const cancel = () => client.callTool({ name: "cancel_order", arguments: { order_id: orderId } });
   const first = await cancel();
   assert.ok(!first.isError, JSON.stringify(first.content));
   assert.equal((first.structuredContent as Tracked).status, "CANCELLED");
   assert.deepEqual((await cancel()).structuredContent, first.structuredContent);
+});
+
+await check("the stream hears of it, and then ends", async () => {
+  await watching.until('"status":"CANCELLED"');
+  assert.ok(await watching.ended());
 });
 
 await client.close();

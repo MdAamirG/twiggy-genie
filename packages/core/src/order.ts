@@ -10,6 +10,7 @@ import { travelMin } from "./eta.ts";
 import { restaurantOutput } from "./restaurant.ts";
 import { arrivalOf, simulationNote } from "./simulation.ts";
 import type { User } from "./tokens.ts";
+import { orderChanged } from "./watch.ts";
 
 /** Above this, the user must agree to the exact total. Fixed here, so that no setting can switch the check off. */
 const HIGH_TOTAL = 2000;
@@ -109,7 +110,7 @@ export async function previewOrder(ctx: Context, input: unknown): Promise<z.outp
 export async function placeOrder(ctx: Context, input: unknown): Promise<z.output<typeof placeOrderOutput>> {
   const { db, now } = ctx;
   const { confirmation_id, acknowledge_total } = parse(placeOrderInput, input);
-  return logRefusal(ctx, "place_order", () =>
+  const placed = await logRefusal(ctx, "place_order", () =>
     db.transaction(async (tx) => {
       // Calls at once wait here for each other and for add_to_cart. Everything is read after this, so that a call that
       // waited sees the order the first one placed.
@@ -191,6 +192,8 @@ export async function placeOrder(ctx: Context, input: unknown): Promise<z.output
       });
     }),
   );
+  orderChanged(ctx.user.id);
+  return placed;
 }
 
 /** Makes other calls that lock this cart wait until the transaction ends. Undefined when the user has no cart. */
