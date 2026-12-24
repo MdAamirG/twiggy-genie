@@ -40,3 +40,4 @@ every line shipped is understood.
 | 24 Dec | Claude Code | Built issue 36, API tests first: the home page, on its own route through the same core search (D74) | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 37: the menu page, with the cart shared by all pages (D75, D104) | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 39: the cart drawer, sharing its parts with the chat | _To be filled in by me after review_ |
+| 24 Dec | Claude Code | Built issue 40: the page of an order | _To be filled in by me after review_ |

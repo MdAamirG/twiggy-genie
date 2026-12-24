@@ -49,6 +49,7 @@ live link.
 - [x] Menu page: a card per dish with every version, and why a dish isn't for you (issue 37, D75)
 - [x] The cart in a drawer on every page, with quantities (issue 39)
 - [ ] Checkout
+- [x] An order's own page, with its timeline and cancelling (issue 40)
 - [ ] Orders page with live timeline; SSE tracking pushed into chat (G3)
 - [ ] Profile (diet, allergens, budget, address + map pin), tokens for assistants
 - [ ] "Your usual from …?" (G2)
