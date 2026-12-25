@@ -1370,6 +1370,48 @@ describe("G-CONSENT: code places the order, only after a yes to the question ask
   });
 });
 
+describe("a dish that can't be had is no dead end (D118)", () => {
+  const search = (query: string): [string, object] => ["search_restaurants", { query }];
+  const choices = () => genie.requests.map(({ toolChoice }) => toolChoice?.type);
+  /** Nobody sells it, but other dishes share a word with it. */
+  const missing = search("paneer biryani");
+  const inPune = () => newUser({ city: "Pune" });
+
+  test("once search has named the closest dish, the model must go on until it is in the cart, whatever else it finds", async () => {
+    genie.script.push({ calls: [missing] }, { calls: [search("paneer")] }, { calls: [["add_to_cart", { dish_id: "D0412" }]] }, { text: "The closest is Kadai Paneer." });
+    const { question, outputs } = await say(await inPune(), "paneer biryani please");
+    expect(outputs[0]!.hint).toContain("D0412");
+    expect(choices()).toEqual(["auto", "required", "required", "auto"]);
+    expect(question!.kind).toBe("consent");
+  });
+
+  test("asking the user will do as well", async () => {
+    genie.script.push({ calls: [missing] }, { calls: [["ask_user", { reason: "nothing_to_order", question: "What else would you like?" }]] });
+    expect((await say(await inPune(), "paneer biryani please")).question!.kind).toBe("open");
+    expect(choices()).toEqual(["auto", "required"]);
+  });
+
+  test("not when something else has been added, since the closest dish may be from another restaurant", async () => {
+    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0412" }], missing] }, { text: "There's no paneer biryani." });
+    await say(await inPune(), "a kadai paneer and a paneer biryani");
+    expect(choices()).toEqual(["auto", "auto"]);
+  });
+
+  test("nor when search named no dish, or found the one that was asked for", async () => {
+    genie.script.push({ calls: [search("zzxqy")] }, { text: "Hm." }, { calls: [search("kadai paneer")] }, { text: "Hm." });
+    const user = await inPune();
+    await say(user, "zzxqy please");
+    await say(user, "do you have kadai paneer?");
+    expect(choices()).toEqual(["auto", "auto", "auto", "auto"]);
+  });
+
+  test("a model that never adds one still gets to reply in its last step", async () => {
+    genie.script.push(...Array.from({ length: 7 }, () => ({ calls: [missing] })), { text: "There's no paneer biryani." });
+    expect((await say(await inPune(), "paneer biryani please")).text).toBe("There's no paneer biryani.");
+    expect(choices().at(-1)).not.toBe("required");
+  });
+});
+
 describe("a craving gets a choice", () => {
   const search: [string, object] = ["search_restaurants", { cuisine: "Desserts" }];
   const offer = (dish_ids: string[]): [string, object] => ["offer_dishes", { question: "Which sweet would you like?", dish_ids }];

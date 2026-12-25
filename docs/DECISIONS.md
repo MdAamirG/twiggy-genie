@@ -1147,3 +1147,10 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
   one without searching again.
 - **Not for a word that is in no dish name.** "Peanuts make me sick" must still lead to a question, not to Peanut Chikki (D40).
 - **Trade-off:** "closest" means shared words, not taste. For "chicken biryani" that is a Butter Chicken. Nothing is ordered before the user has seen it in the preview.
+
+### D118 · Naming the closest dish is not the end of a turn (extends D117) ✅ 25 Dec
+- **Context:** Genie often said "The closest is Lemon Rice." and stopped, with no preview, button or question: in 7 of 10 replays of evals 3 and 40. Its instructions already said to add that dish.
+- **Options:** (a) say it more firmly in the instructions or the hint; (b) let code add the dish; (c) make the model call a tool until something is in the cart or the user has been asked.
+- **Decision:** (c), through the SDK's `toolChoice: "required"`, from the moment a search has named the closest dish. Not if something else was added in this turn, and never in the last step, where the
+  model must reply. The model still picks the dish and the words. If no safe dish shares a word with the query, the hint names safe ones from the cuisine of the unsafe matches: Fish Fry for a prawn curry.
+- **Trade-off:** someone who only asks whether a dish is there also gets the closest one in the cart. Nothing is ordered without their yes.
