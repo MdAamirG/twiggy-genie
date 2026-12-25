@@ -1405,6 +1405,17 @@ describe("a dish that can't be had is no dead end (D118)", () => {
     expect(choices()).toEqual(["auto", "auto", "auto", "auto"]);
   });
 
+  test("a retry with the closest dish already in the cart may just reply, so it isn't added twice", async () => {
+    const user = await inPune();
+    genie.script.push({ calls: [missing] }, { calls: [["add_to_cart", { dish_id: "D0412" }]] }, { error: new Error("down") });
+    const { chat_id } = await say(user, "paneer biryani please");
+    genie.requests.length = 0;
+    genie.script.length = 0;
+    genie.script.push({ text: "The closest is Kadai Paneer." });
+    await chunksOf(await api.send("POST", "/api/chat", { ...user, body: { chat_id, message: "paneer biryani please", retry: true } }));
+    expect(choices()).toEqual(["auto"]);
+  });
+
   test("a model that never adds one still gets to reply in its last step", async () => {
     genie.script.push(...Array.from({ length: 7 }, () => ({ calls: [missing] })), { text: "There's no paneer biryani." });
     expect((await say(await inPune(), "paneer biryani please")).text).toBe("There's no paneer biryani.");
