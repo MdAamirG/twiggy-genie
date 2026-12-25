@@ -63,13 +63,13 @@ live link.
 - [x] Dish photos for 40 of the 46 dishes, with a credits page (issue 50, D77, D112, D113)
 
 ### Day 5 · Fri 25 Dec: evals + bonuses
-- [ ] Eval runner, all 40 + multi-turn, results in README, failures logged and fixed (M6). Spec: issue 54
+- [x] Eval runner, all 40 + multi-turn, results in README, failures logged and fixed (M6). Spec: issue 54
   - [x] The runner plays one case and saves the chat (issue 55, D114)
   - [x] The 40 intents, checked (issue 56, D115)
   - [x] 15 multi-turn chats (issue 57)
   - [x] Metrics, report, resume and the README's table (issue 58)
   - [x] Development run on Gemma, and fixes (issue 59). Gemma was overloaded and answered only a few cases, see EVALS.md
-  - [ ] Full run on the live model, started by the owner
+  - [x] Full runs on the live model, before and after the fixes (issues 60 to 63, D116, D117): 53, then 55 of 55, no violations
 - [ ] Hinglish; voice in/out
 
 ### Day 6 · Sat 26 Dec: bonuses + connector
@@ -130,3 +130,8 @@ live link.
 - Issue 50: the owner approved 40 dish photos. They are on the menus and restaurant cards, with a credits page (D112, D113).
 - After the owner's review: demo profiles are put back an hour after their last change (D108), and the landing page's menu always follows
   the demo user that is selected (D102).
+
+### 25 Dec
+- **Milestone 4 is done.** Run 1 passed 53 of 55 cases. Reading all its chats led to three fixes: search names the closest safe dishes (D117), more Hinglish is recognised, and
+  an offer with the same dish twice isn't refused. Run 2 passed all 55. Neither run broke a rule on consent, diet, allergies, limits or addresses.
+- Reading run 2 found three small things that no check counts, listed as open in EVALS.md.

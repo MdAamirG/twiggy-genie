@@ -55,3 +55,4 @@ every line shipped is understood.
 | 24 Dec | Claude Code | Built issues 55 to 58, tests first: the eval runner, its checks, 15 longer chats and the report (D114, D115). I chose the metrics and ruled out an LLM judge | _To be filled in by me after review_ |
 | 24 Dec | Claude Code | Built issue 59: development runs on Gemma, and a scripted ideal Genie that plays all 55 cases. Reading the chats showed a wrong quantity that no check caught, so there is a check now | _To be filled in by me after review_ |
 | 25 Dec | Claude Code | Ran Milestone 4 unattended on my instructions: the first full eval run, every chat of it read, and issues 60 to 63 fixed, tests first | _To be filled in by me after review_ |
+| 25 Dec | Claude Code | The second full eval run, on my instructions: ran it, read all 55 chats, compared them with run 1 and wrote up the results | _To be filled in by me after review_ |
