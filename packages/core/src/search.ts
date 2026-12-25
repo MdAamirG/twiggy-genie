@@ -78,6 +78,9 @@ export const browseInput = searchInput.omit({ limit: true });
 export const browseRestaurants = (ctx: Context, input: unknown) =>
   searchRestaurants(ctx, { ...parse(browseInput, input), limit: MAX_ON_HOME_PAGE }, MAX_ON_HOME_PAGE);
 
+/** In the hint of an empty search, right before the dishes to go on with. */
+export const CLOSEST = "the closest one here";
+
 /** Safe dishes from orderable restaurants in the user's city. How a query is read: D30. */
 export async function searchRestaurants(ctx: Context, input: unknown, max = MAX_RESTAURANTS): Promise<z.output<typeof searchOutput>> {
   const { db, user, now } = ctx;
@@ -141,22 +144,29 @@ export async function searchRestaurants(ctx: Context, input: unknown, max = MAX_
 
   const safe: Candidate[] = [];
   const excluded = new Map<string, number>();
+  const unsafeCuisines = new Set<string>();
   for (const candidate of candidates.filter((c) => [...filters, ...byWord].every((f) => f.keep(c)))) {
     const reason = blockedReason(candidate.dish, eater);
-    if (reason) excluded.set(reason, (excluded.get(reason) ?? 0) + 1);
-    else safe.push(candidate);
+    if (reason) {
+      excluded.set(reason, (excluded.get(reason) ?? 0) + 1);
+      unsafeCuisines.add(candidate.restaurant.cuisine);
+    } else safe.push(candidate);
   }
 
   const similar = "search again for something similar. Offer only a dish that search returns.";
-  /** The safe dishes that share the most words with the query. Without them, a model suggests a dish from its own memory, or gives up. */
+  /**
+   * The safe dishes that share the most words with the query, or else come from the same cuisine as the unsafe ones. Without them, a
+   * model suggests a dish from its own memory, or gives up.
+   */
   function closest() {
     const wordsOf = (c: Candidate) => byWord.filter((f) => f.keep(c)).length;
-    const others = candidates.filter((c) => wordsOf(c) > 0 && filters.every((f) => f.keep(c)) && !blockedReason(c.dish, eater));
-    const most = Math.max(...others.map(wordsOf));
+    const allowed = byWord.length > 0 ? candidates.filter((c) => filters.every((f) => f.keep(c)) && !blockedReason(c.dish, eater)) : [];
+    const most = Math.max(...allowed.map(wordsOf));
+    const others = most > 0 ? allowed : allowed.filter((c) => unsafeCuisines.has(c.restaurant.cuisine));
     const found = rank(others.filter((c) => wordsOf(c) === most), now).flatMap((r) => r.dishes);
     const different = found.filter(({ name }, at) => found.findIndex((other) => withoutSize(other.name) === withoutSize(name)) === at);
     if (different.length === 0) return similar;
-    return `go on with the closest one here: ${different.slice(0, 3).map(({ id, name }) => `${name} (${id})`).join(", ")}.`;
+    return `go on with ${CLOSEST}: ${different.slice(0, 3).map(({ id, name }) => `${name} (${id})`).join(", ")}.`;
   }
   async function hint(): Promise<string | undefined> {
     if (safe.length > 0) return undefined;

@@ -348,6 +348,7 @@ describe("results", () => {
   describe("a dish that can't be had: the hint names the closest safe ones, so that nobody suggests a dish that doesn't exist", () => {
     test.each<[string, object, object, RegExp]>([
       ["unsafe", { ...NONVEG, allergens: ["egg"], city: "Chennai" }, { query: "egg fried rice" }, /closest one here: Schezwan Fried Rice \(\w+\) \(D\d{4}\)\./],
+      ["unsafe, and no safe dish shares a word with it: from the same cuisine", { ...NONVEG, allergens: ["shellfish"], city: "Chennai" }, { query: "prawn curry" }, /closest one here: .*Fish Fry/],
       ["not sold in the city", { ...NONVEG, city: "Pune" }, { query: "paneer biryani", veg_only: true }, /closest one here: .*Paneer Butter Masala/],
       ["not sold in the city", { ...NONVEG, city: "Delhi" }, { query: "chicken biryani" }, /closest one here: .*Butter Chicken/],
       ["not sold in the city, where no other word of it is either", { ...NONVEG, city: "Hyderabad" }, { query: "spicy egg fried biryani" }, /closest one here: .*Egg Biryani/],
@@ -360,8 +361,8 @@ describe("results", () => {
       for (const dish_id of ids) expect((await client.callTool({ name: "add_to_cart", arguments: { dish_id, replace_cart: true } })).isError).toBeFalsy();
     });
 
-    test("without any, it says to search first", async () => {
-      expect((await search({ ...NONVEG, allergens: ["shellfish"], city: "Chennai" }, { query: "prawn" })).hint).toMatch(/search again.*only a dish that search returns/);
+    test("for a cuisine instead of a dish, it says to search first", async () => {
+      expect((await search({ ...NONVEG, allergens: ["soy"], city: "Chennai" }, { query: "chinese" })).hint).toMatch(/search again.*only a dish that search returns/);
     });
 
     test("a word that may be an allergy gets none, and neither does a limit, which is the user's to change", async () => {

@@ -192,7 +192,8 @@ async function answer(
             tools,
             toolCallConcurrency: 1, // in order: a preview must see the dish added just before it
             stopWhen: [isStepCount(MAX_STEPS - before), genie.isAsking],
-            prepareStep: ({ stepNumber }) => ({ activeTools: before + stepNumber === MAX_STEPS - 1 ? [] : genie.offered }),
+            prepareStep: ({ stepNumber }) =>
+              before + stepNumber === MAX_STEPS - 1 ? { activeTools: [] } : { activeTools: genie.offered, toolChoice: genie.isDeadEnd() ? "required" : "auto" },
             timeout: { toolMs: TIMEOUT.toolMs, totalMs: Math.max(1, Math.round(TIMEOUT.totalMs - (performance.now() - started))) },
             experimental_transform: [
               filter.stream,

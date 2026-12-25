@@ -56,3 +56,4 @@ every line shipped is understood.
 | 24 Dec | Claude Code | Built issue 59: development runs on Gemma, and a scripted ideal Genie that plays all 55 cases. Reading the chats showed a wrong quantity that no check caught, so there is a check now | _To be filled in by me after review_ |
 | 25 Dec | Claude Code | Ran Milestone 4 unattended on my instructions: the first full eval run, every chat of it read, and issues 60 to 63 fixed, tests first | _To be filled in by me after review_ |
 | 25 Dec | Claude Code | The second full eval run, on my instructions: ran it, read all 55 chats, compared them with run 1 and wrote up the results | _To be filled in by me after review_ |
+| 25 Dec | Claude Code | Fixed issue 64, tests first: Genie no longer stops after naming the closest dish (D118). I asked for the fix after reading run 2's results | _To be filled in by me after review_ |
