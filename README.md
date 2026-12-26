@@ -197,6 +197,17 @@ Every chat of this run: [`evals/runs/2026-12-25T07-35-18.json`](evals/runs/2026-
 
 Details and failure analysis: [`docs/EVALS.md`](docs/EVALS.md).
 
+## AI usage
+
+AI tools wrote most of this code, and the log says so step by step: [`docs/AI_USAGE.md`](docs/AI_USAGE.md).
+
+- **Claude (chat)** reviewed the brief and the dataset, and drafted the first design documents.
+- **Claude Code** built the tickets, with the tests of every safety rule written first, reviewed each branch, ran the evals and read their chats, and wrote most of
+  the documentation. Its commits carry a `Co-Authored-By` line.
+- **The owner** set the scope and the rules (no order without a yes, `is_open` alone decides who can deliver, no LLM judge in the evals), settled the open
+  design questions, tested the site by hand, and decided what goes live. Several rows in [`docs/EVALS.md`](docs/EVALS.md) began with one of those manual tests.
+- **In the product itself,** Genie runs on Gemini 3.5 Flash-Lite. It can't place an order or lift an allergy: code does the first after a yes, and nothing in a chat does the second.
+
 ## Photo credits
 
 The dish photos are from Wikimedia Commons, each under its own licence: see [the credits page](https://twiggy-genie-web-beta.vercel.app/credits).
