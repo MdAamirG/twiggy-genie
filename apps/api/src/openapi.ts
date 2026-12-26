@@ -12,6 +12,8 @@ import {
   readChatInput,
   readChatOutput,
   signUpInput,
+  suggestionInput,
+  suggestionOutput,
 } from "@twiggy/core";
 import { REST_ROUTES } from "./rest.ts";
 
@@ -91,6 +93,12 @@ const EVENTS_ROUTE: Documented = {
     "until the answer is 204.",
 };
 
+const SUGGESTION_ROUTE: Documented = {
+  ...{ method: "GET", path: "/api/suggestion", tag: "Shopping", security: [SESSION, BEARER], input: suggestionInput, output: suggestionOutput },
+  summary: "Get an idea for now",
+  description: "Something that suits the hour and the weather in the user's city, out of what is safe for them.",
+};
+
 const CHAT_ROUTE: Documented = {
   ...{ method: "GET", path: "/api/chat/:chat_id", tag: "Genie", security: [SESSION, BEARER], input: readChatInput, output: readChatOutput },
   summary: "Read a chat with Genie",
@@ -146,7 +154,7 @@ export const openApi = (sessionCookie: string) => ({
       "Order food over REST, with the same rules and errors as the MCP tools on `/mcp`. To try it, get a token from " +
       "`POST /api/eval/token` and put it in **Authorize**, or log in. All prices are in rupees.",
   },
-  paths: pathsOf([...shopping, EVENTS_ROUTE, GENIE_ROUTE, CHAT_ROUTE, ...ACCOUNT_ROUTES]),
+  paths: pathsOf([...shopping, SUGGESTION_ROUTE, EVENTS_ROUTE, GENIE_ROUTE, CHAT_ROUTE, ...ACCOUNT_ROUTES]),
   components: {
     securitySchemes: {
       bearer: { type: "http", scheme: "bearer", description: "A test token, or one made with POST /api/tokens" },

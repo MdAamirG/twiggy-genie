@@ -86,6 +86,7 @@ test("real answers have the documented status and fields", async () => {
     ["POST", "/api/search"],
     ["POST", "/api/restaurants/search"],
     ["GET", "/api/usual"],
+    ["GET", "/api/suggestion"],
     ["GET", "/api/restaurants/{restaurant_id}/menu"],
     ["POST", "/api/cart/items", { dish_id: "D0001" }],
     ["GET", "/api/cart"],

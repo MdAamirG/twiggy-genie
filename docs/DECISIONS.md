@@ -1164,3 +1164,13 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
   anything: yeses, allergies, limits, cancelling and search. A word outside the list is spelled out letter by letter, so an allergy we can't check is still reported (G-UNKNOWN).
   For a yes only listed words count.
 - **Trade-off:** Chrome sends the audio to Google to recognise it. That starts only with the visitor's tap and the browser's own permission.
+
+### D120 · Suggestions by the hour and the weather ✅ 27 Dec
+- **Decision:** `GET /api/suggestion` gives one idea, such as "Rainy evening in Bengaluru, something hot and spicy?", as a card on the home page and a line in a new chat. Core picks it from two short
+  fixed lists, by weather and by hour in IST, and takes the first one for which the normal search finds something safe.
+- **It adds no way to order.** The card runs a normal search. The line in the chat sends Genie an ordinary message, so the cart, the preview and the yes work as always. Diet and allergies
+  can't be forgotten, because the search decides.
+- **Not in the MCP tools or in Genie's instructions.** The eight tools stay as they are, and evals don't depend on the sky.
+- **Weather:** Open-Meteo, which needs no key. Our server asks, once per city and half hour, and sends the centre of the city, never the user's address or pin. It gets 2 seconds. If it fails, only the hour
+  counts, and it isn't asked again for 5 minutes.
+- **Trade-off:** fixed lists don't learn what a user likes. "Your usual" (D81) covers that.

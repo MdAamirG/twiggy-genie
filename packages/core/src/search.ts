@@ -223,7 +223,7 @@ export async function searchRestaurants(ctx: Context, input: unknown, max = MAX_
   });
 }
 
-const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
+export const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
 const wordsIn = (name: string) => name.toLowerCase().split(/\W+/).map(singular);
 
 /** One entry per restaurant: those inside their listed hours first, then the best rated, then the fastest. Or simply the fastest. */

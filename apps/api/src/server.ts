@@ -3,6 +3,7 @@ import { cleanUp, ensureDemoUsers, recordInjections } from "@twiggy/core";
 import { openConfiguredDb, seed } from "@twiggy/db";
 import { createApp } from "./app.ts";
 import { modelsFrom, withFallback } from "./models.ts";
+import { openMeteo } from "./weather.ts";
 
 /** Refuses to start with a bad value, rather than fail on every call later. */
 function positiveSetting(name: string, fallback: number) {
@@ -43,6 +44,7 @@ const app = createApp({
   enforceOpenHours: process.env.ENFORCE_OPEN_HOURS === "true",
   genieDailyLimit,
   model: withFallback(models),
+  weather: openMeteo(() => new Date()),
 });
 
 serve({ fetch: app.fetch, port: Number(process.env.PORT ?? 8787) }, ({ port }) => {

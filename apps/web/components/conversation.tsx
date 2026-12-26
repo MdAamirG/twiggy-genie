@@ -10,6 +10,7 @@ import { CartPanel } from "@/components/cart-panel";
 import { OrderStatus, useActiveOrders } from "@/components/order-status";
 import { PreviewCard } from "@/components/preview-card";
 import { useSession } from "@/components/session";
+import { useSuggestion } from "@/components/suggestion";
 import { useUsual } from "@/components/usual";
 import { ToolCard } from "@/components/tool-card";
 import { MicButton, useReadAloud, VoiceOptions } from "@/components/voice";
@@ -191,6 +192,7 @@ export function Conversation({ profile }: { profile: Profile }) {
 
   const { cart, refresh } = useCart();
   const usual = useUsual(profile);
+  const suggestion = useSuggestion(profile);
   const changes = cartChanges(messages);
   useEffect(() => void refresh(), [changes, refresh]);
 
@@ -272,6 +274,7 @@ export function Conversation({ profile }: { profile: Profile }) {
               <p className="border-b-4 border-primary pb-2 text-lg">Say it in English or Hinglish. For example:</p>
               {[
                 ...(usual ? [{ label: `Your usual from ${usual.restaurant.name}?`, message: `My usual from ${usual.restaurant.name}, please` }] : []),
+                ...(suggestion ? [{ label: suggestion.title, message: suggestion.message }] : []),
                 ...EXAMPLES.map((example) => ({ label: example, message: example })),
               ].map(({ label, message }) => (
                 <Button

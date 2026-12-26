@@ -74,7 +74,7 @@ live link.
 
 ### Day 6 · Sat 26 Dec: bonuses + connector
 - [ ] Group orders via shared link
-- [ ] Time-of-day + weather suggestions
+- [x] Time-of-day and weather suggestions (D120)
 - [ ] Safety log page (audit), moved out of Milestone 3 (D70)
 - [ ] OAuth 2.1 so Twiggy can be added by URL in Claude / ChatGPT
 

@@ -14,10 +14,13 @@ import {
   readChat,
   revokeToken,
   signUp,
+  suggest,
   toAppError,
   type Turns,
   updateProfile,
+  type User,
   userForToken,
+  type Weather,
 } from "@twiggy/core";
 import type { LanguageModel } from "ai";
 import { type Context as Call, Hono } from "hono";
@@ -88,9 +91,11 @@ type Options = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds" | "
   /** What Genie thinks with. Tests pass a scripted one. */
   /** Genie's model, for one turn. */
   model: () => LanguageModel;
+  /** Left out in tests and evals, which then get the suggestion for the hour alone. */
+  weather?: (city: User["city"]) => Promise<Weather | undefined>;
 };
 
-export function createApp({ now, model, genieDailyLimit, ...settings }: Options) {
+export function createApp({ now, model, weather, genieDailyLimit, ...settings }: Options) {
   const { db } = settings;
   const app = new Hono();
   const limit = createLimiter(now);
@@ -218,6 +223,11 @@ export function createApp({ now, model, genieDailyLimit, ...settings }: Options)
       return c.json(await run({ ...settings, user, now: now(), source: "rest" }, input), status);
     });
   }
+
+  app.get("/api/suggestion", async (c) => {
+    const user = await shopper(c);
+    return c.json(await suggest({ ...settings, user, now: now(), source: "rest" }, await weather?.(user.city)));
+  });
 
   app.get("/api/events", async (c) => {
     const user = await shopper(c);
