@@ -36,7 +36,15 @@ const everyDay = () =>
 void everyDay();
 setInterval(() => void everyDay(), 24 * 60 * 60 * 1000);
 
+const port = Number(process.env.PORT ?? 8787);
+const hosted = process.env.RENDER_EXTERNAL_URL; // set by Render
+const origins = {
+  api: hosted ?? `http://localhost:${port}`,
+  web: hosted ? "https://twiggy-genie-web-beta.vercel.app" : process.env.PUBLIC_WEB_URL || "http://localhost:3000",
+};
+
 const app = createApp({
+  origins,
   db,
   now: () => new Date(),
   confirmTtlSeconds,
@@ -47,6 +55,6 @@ const app = createApp({
   weather: openMeteo(() => new Date()),
 });
 
-serve({ fetch: app.fetch, port: Number(process.env.PORT ?? 8787) }, ({ port }) => {
+serve({ fetch: app.fetch, port }, () => {
   console.log(`API listening on http://localhost:${port}`);
 });

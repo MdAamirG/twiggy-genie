@@ -10,6 +10,7 @@ afterAll(() => api.stop());
 
 let sky: Weather | undefined;
 const app = createApp({
+  origins: { api: "http://api.test", web: "http://web.test" },
   ...{ db: api.db, now: () => api.clock.now, enforceOpenHours: false, confirmTtlSeconds: 300, simSpeed: 1, genieDailyLimit: 40, model: () => api.genie.model },
   weather: () => Promise.resolve(sky),
 });

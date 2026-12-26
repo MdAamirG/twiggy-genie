@@ -1,4 +1,4 @@
-import { and, type Db, eq, like, lt, or, users } from "@twiggy/db";
+import { and, type Db, eq, like, lt, oauthCodes, or, users } from "@twiggy/db";
 import { deleteOldDemoOrders, emptyDemoCarts, ensureDemoUsers } from "./demo.ts";
 import type { User } from "./tokens.ts";
 
@@ -35,5 +35,6 @@ export async function cleanUp(db: Db, now: Date) {
   await ensureDemoUsers(db, now);
   await emptyDemoCarts(db);
   await deleteOldDemoOrders(db, now);
+  await db.delete(oauthCodes).where(lt(oauthCodes.expires_at, now));
   return deleteIdleUsers(db, now);
 }

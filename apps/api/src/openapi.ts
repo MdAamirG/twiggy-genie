@@ -1,5 +1,7 @@
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import {
+  approveOutput,
+  authorizeInput,
   chatInput,
   createTokenInput,
   createTokenOutput,
@@ -11,6 +13,7 @@ import {
   profileOutput,
   readChatInput,
   readChatOutput,
+  requestOutput,
   signUpInput,
   suggestionInput,
   suggestionOutput,
@@ -71,6 +74,15 @@ const ACCOUNT_ROUTES: Documented[] = [
   {
     ...{ method: "DELETE", path: "/api/tokens/:id", tag: "Assistant tokens", security: [SESSION] },
     ...{ summary: "Revoke a token, at once", status: 204 },
+  },
+  {
+    ...{ method: "POST", path: "/api/oauth/request", tag: "Assistant tokens", security: [SESSION], input: authorizeInput, output: requestOutput },
+    summary: "Read what an assistant asks for",
+    description: "For the page where the user agrees. Assistants find the rest of OAuth at /.well-known/oauth-protected-resource.",
+  },
+  {
+    ...{ method: "POST", path: "/api/oauth/approve", tag: "Assistant tokens", security: [SESSION], input: authorizeInput, output: approveOutput },
+    ...{ summary: "Let an assistant shop for you", description: "It swaps the code for a token, which you can revoke like any other." },
   },
 ];
 

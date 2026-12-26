@@ -79,10 +79,18 @@ curl -b cookies.txt -X POST $API/api/tokens -H 'content-type: application/json' 
 
 ## Connect a client
 
-Every client needs the MCP endpoint and a token, from either of the ways above.
+**Claude or ChatGPT, without a token:** in Claude, open Settings → Connectors → Add custom connector. In ChatGPT, turn on developer mode in the
+settings and create a connector. Paste this address, then log in to Twiggy and allow it. The connection appears on your profile page, where you
+can end it.
+
+```
+https://twiggy-genie-web-beta.vercel.app/mcp
+```
+
+The clients below use a token, from either of the ways above.
 
 **Claude Desktop:** Settings → Developer → Edit Config, add this, and restart the app. It needs Node on your computer.
-[`mcp-remote`](https://www.npmjs.com/package/mcp-remote) passes the token on, because Twiggy has no OAuth yet.
+[`mcp-remote`](https://www.npmjs.com/package/mcp-remote) passes the token on.
 
 ```json
 {
@@ -140,7 +148,7 @@ place on them are cleared daily, once they are 24 hours old.
 | B | Hinglish | ✅ |
 | B | Group orders via shared link | ⬜ |
 | B | Time-of-day / weather suggestions | ⬜ |
-| + | OAuth 2.1 so Twiggy can be added as a connector by URL | ⬜ |
+| + | OAuth 2.1 so Twiggy can be added as a connector by URL | ✅ |
 
 ## Eval results
 

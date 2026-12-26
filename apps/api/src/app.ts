@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import {
   AppError,
+  approveClient,
   type Context,
   createEvalUser,
   createLimiter,
@@ -12,6 +13,7 @@ import {
   logOut,
   profileOf,
   readChat,
+  readRequest,
   revokeToken,
   signUp,
   suggest,
@@ -28,6 +30,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { chat } from "./chat.ts";
 import { orderEvents } from "./events.ts";
 import { handleMcp } from "./mcp.ts";
+import { metadataUrl, oauthRoutes, type Origins } from "./oauth.ts";
 import { DOCS_PAGE, openApi } from "./openapi.ts";
 import { REST_ROUTES } from "./rest.ts";
 
@@ -91,6 +94,7 @@ const genieIsDone = (ends: Date) => {
 
 type Options = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds" | "simSpeed"> & {
   now: () => Date;
+  origins: Origins;
   /** Messages to Genie a day per visitor (D56). */
   genieDailyLimit: number;
   /** What Genie thinks with. Tests pass a scripted one. */
@@ -100,7 +104,7 @@ type Options = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds" | "
   weather?: (city: User["city"]) => Promise<Weather | undefined>;
 };
 
-export function createApp({ now, model, weather, genieDailyLimit, ...settings }: Options) {
+export function createApp({ now, origins, model, weather, genieDailyLimit, ...settings }: Options) {
   const { db } = settings;
   const app = new Hono();
   const limit = createLimiter(now);
@@ -136,7 +140,7 @@ export function createApp({ now, model, weather, genieDailyLimit, ...settings }:
     c.json({
       name: "Twiggy API",
       description: "Order food from any AI assistant. Connect an MCP client to /mcp with a bearer token.",
-      links: { health: "/health", mcp: "/mcp", docs: "/api/docs", web: "https://twiggy-genie-web-beta.vercel.app" },
+      links: { health: "/health", mcp: "/mcp", docs: "/api/docs", web: origins.web },
       test_token: {
         method: "POST",
         path: "/api/eval/token",
@@ -200,6 +204,14 @@ export function createApp({ now, model, weather, genieDailyLimit, ...settings }:
     return c.body(null, 204);
   });
 
+  app.route("/", oauthRoutes({ db, now, origins, limitIp }));
+  // Only for someone who is logged in: an assistant can't let in another one.
+  app.post("/api/oauth/request", async (c) => {
+    await loggedIn(c);
+    return c.json(await readRequest(db, await jsonBody(c)));
+  });
+  app.post("/api/oauth/approve", async (c) => c.json(await approveClient(db, now(), await loggedIn(c), await jsonBody(c))));
+
   const bearerToken = (c: Call) => /^Bearer (\S+)$/i.exec(c.req.header("authorization") ?? "")?.[1];
 
   const bearerUser = async (c: Call) => {
@@ -210,7 +222,8 @@ export function createApp({ now, model, weather, genieDailyLimit, ...settings }:
       limit(`token ${token}`, 300);
       return user;
     }
-    c.header("WWW-Authenticate", `Bearer realm="twiggy"${token ? ', error="invalid_token"' : ""}`);
+    // The last part tells an assistant how to get a token by itself (D122).
+    c.header("WWW-Authenticate", `Bearer realm="twiggy"${token ? ', error="invalid_token"' : ""}, resource_metadata="${metadataUrl(c, origins)}"`);
     throw new AppError("UNAUTHORIZED", "Send a valid token in the header: Authorization: Bearer <token>.");
   };
 

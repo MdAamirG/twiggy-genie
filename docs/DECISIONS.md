@@ -1186,3 +1186,14 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Closing:** after the order, also a cancelled one, or after 2 hours. At most 20 people.
 - **Live updates:** an open page asks again every 3 seconds. Pushing would need a second kind of stream, and polling also notices a changed profile. Trade-off: up to 3 seconds late, and more requests.
 - **Known limit:** two people who use the same demo user count as one person. "Your usual" (D81) leaves group orders out.
+
+### D122 · Connecting by URL alone (OAuth 2.1) ✅ 27 Dec
+- **Context:** Claude and ChatGPT add a server by its address. Pasting a token isn't possible there.
+- **Options:** (a) an identity provider such as Auth0 or Clerk; (b) an OAuth library with its own storage; (c) the few endpoints that the MCP spec needs. **Decision: (c),** two small tables and no new dependency.
+- **It ends with an ordinary assistant token (D24),** named after the assistant. It can only shop, and is revoked on the profile page like the others. Tokens made by hand and `/api/eval/token` work as before.
+- **Flow:** the 401 of `/mcp` names the metadata, the assistant registers itself, the user logs in and agrees on `/connect`, and the assistant swaps the code for the token. S256 only. A code lasts 5 minutes and any
+  try spends it.
+- **The name proves nothing,** because anyone can register as "Claude". So the page also says where the answer goes, and to allow it only if you just added Twiggy there. Addresses must match the registered one
+  exactly, except for the port on localhost (RFC 8252). Only https, localhost and four known apps may register, or a `javascript:` link could run on our page.
+- **Two addresses:** a client compares the metadata with the address it used, so each address describes itself. The Vercel proxy adds `?via=web`, and hosts are never read from a request.
+- **Trade-off:** no expiry and no refresh tokens, which the spec recommends but doesn't require. A stolen token works until it is revoked. A failed request is explained on our page, not sent back to the assistant.

@@ -76,6 +76,9 @@ test("real answers have the documented status and fields", async () => {
     Object.assign(confirmed, answer);
   }
 
+  const redirect_uri = "https://claude.example/callback";
+  const { client_id } = (await (await api.post("/oauth/register", { redirect_uris: [redirect_uri] })).json()) as { client_id: string };
+  const asked = { response_type: "code", client_id, redirect_uri, code_challenge: "x".repeat(43), code_challenge_method: "S256" };
   const calls: [string, string, object?][] = [
     ["POST", "/api/eval/token"],
     ["POST", "/api/auth/signup", { name: "Asha", city: "Bengaluru", address: "1 Hill Road", ...account }],
@@ -85,6 +88,8 @@ test("real answers have the documented status and fields", async () => {
     ["POST", "/api/tokens", { name: "x" }],
     ["GET", "/api/tokens"],
     ["DELETE", "/api/tokens/{id}"],
+    ["POST", "/api/oauth/request", asked],
+    ["POST", "/api/oauth/approve", asked],
     ["POST", "/api/search"],
     ["POST", "/api/restaurants/search"],
     ["GET", "/api/usual"],

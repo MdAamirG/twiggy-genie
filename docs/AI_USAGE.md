@@ -60,3 +60,4 @@ every line shipped is understood.
 | 27 Dec | Claude Code | Built voice in and out unattended on my instructions, the rules for Devanagari tests first (D119), and checked it in Chrome with a stand-in for the microphone | _To be filled in by me after review_ |
 | 27 Dec | Claude Code | Built the time-of-day and weather suggestions unattended on my instructions (D120), with tests that check every city for unsafe dishes, and looked at them in Chrome | _To be filled in by me after review_ |
 | 27 Dec | Claude Code | Built group orders unattended on my instructions, the safety and consent tests first (D121), and placed one with a second person in Chrome | _To be filled in by me after review_ |
+| 27 Dec | Claude Code | Built the OAuth connector unattended on my instructions, tests first (D122), and connected MCP Inspector by URL alone on a local copy | _To be filled in by me after review_ |

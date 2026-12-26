@@ -76,7 +76,7 @@ live link.
 - [x] Group orders via shared link (D121)
 - [x] Time-of-day and weather suggestions (D120)
 - [ ] Safety log page (audit), moved out of Milestone 3 (D70)
-- [ ] OAuth 2.1 so Twiggy can be added by URL in Claude / ChatGPT
+- [x] OAuth 2.1 so Twiggy can be added by URL in Claude / ChatGPT (D122)
 
 ### Day 7 · Sun 27 Dec: harden + submit
 - [ ] Full eval run on prod, incognito check, README/ARCHITECTURE final, secrets scan, submit

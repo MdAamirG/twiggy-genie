@@ -8,7 +8,7 @@ import { AppError, parse, typedText } from "./errors.ts";
 export type User = typeof users.$inferSelect;
 type Kind = typeof authTokens.$inferSelect.kind;
 
-const hash = (token: string) => createHash("sha256").update(token).digest("hex");
+export const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 /** Returns the token once. Only its hash is stored, so it can't be shown again. */
 export async function issueToken(

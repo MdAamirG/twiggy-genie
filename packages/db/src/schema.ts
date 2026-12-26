@@ -68,6 +68,28 @@ export const authTokens = pgTable(
   (t) => [index().on(t.user_id)],
 );
 
+/** An assistant that added Twiggy by its URL (D122). It chose its own name, so that proves nothing. */
+export const oauthClients = pgTable("oauth_clients", {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  redirect_uris: text().array().notNull(),
+  created_at: timestamp({ withTimezone: true }).notNull(),
+});
+
+/** A user's yes, until the assistant swaps it for a token. Deleted on the first try. */
+export const oauthCodes = pgTable("oauth_codes", {
+  code_hash: text().primaryKey(),
+  client_id: text()
+    .notNull()
+    .references(() => oauthClients.id, { onDelete: "cascade" }),
+  user_id: uuid()
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  redirect_uri: text().notNull(),
+  code_challenge: text().notNull(),
+  expires_at: timestamp({ withTimezone: true }).notNull(),
+});
+
 export const restaurants = pgTable("restaurants", {
   id: text().primaryKey(),
   name: text().notNull(),
