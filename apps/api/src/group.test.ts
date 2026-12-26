@@ -247,7 +247,8 @@ describe("the food", () => {
     const { host, friend, id } = await party();
     await host.add(id, DOSA);
     const { lines, total } = await friend.add(id, DOSA, 2);
-    expect(lines.map(({ dish_id, quantity, is_yours }) => ({ dish_id, quantity, is_yours }))).toEqual([
+    // Both joined at the same moment, so either may come first.
+    expect(lines.map(({ dish_id, quantity, is_yours }) => ({ dish_id, quantity, is_yours })).sort((x, y) => x.quantity - y.quantity)).toEqual([
       { dish_id: DOSA, quantity: 1, is_yours: false },
       { dish_id: DOSA, quantity: 2, is_yours: true },
     ]);

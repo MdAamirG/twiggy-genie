@@ -41,6 +41,15 @@ type Group = {
 };
 
 const LOOK_MS = 3000;
+/** Once it is ordered, only the host cancelling it is news. */
+const LOOK_AFTER_ORDER_MS = 20_000;
+
+/** How often to ask for news. Undefined once there can't be any. */
+function paceOf(group: Group | undefined) {
+  if (!group || group.status === "open") return LOOK_MS;
+  const arrival = group.order?.expected_delivery_at;
+  return arrival && Date.now() < Date.parse(arrival) ? LOOK_AFTER_ORDER_MS : undefined;
+}
 const clock = (time: string) => new Date(time).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
 /** What a preview was about. */
 const contentOf = ({ lines }: Group) => JSON.stringify(lines.map(({ member_id, dish_id, quantity, blocked_reason }) => [member_id, dish_id, quantity, blocked_reason]));
@@ -61,8 +70,9 @@ function GroupOf({ id, profile }: { id: string; profile: Profile }) {
     async (method: "GET" | "POST", to: string, body?: object) => {
       const call = ++calls.current.begun;
       const next = await callApi<Group>(method, `${path}${to}`, body);
-      if (call < calls.current.shown) return;
-      calls.current.shown = call;
+      if (method === "POST") calls.current.shown = ++calls.current.begun; // what was asked before this change is out of date
+      else if (call < calls.current.shown) return;
+      else calls.current.shown = call;
       setGroup(next);
       setProblem(undefined);
     },
@@ -71,20 +81,20 @@ function GroupOf({ id, profile }: { id: string; profile: Profile }) {
   const failed = useCallback((thrown: unknown) => ((thrown as ApiError).code === "UNAUTHORIZED" ? setProfile(null) : setProblem(thrown as ApiError)), [setProfile]);
 
   // Everyone sees what the others add. A page that nobody looks at doesn't ask.
-  const settled = group !== undefined && group.status !== "open";
+  const pace = paceOf(group);
   const missing = problem?.code === "GROUP_NOT_FOUND";
   useEffect(() => {
     if (missing) return;
     const look = () => document.visibilityState === "visible" && void ask("GET", "").catch(failed);
     look();
-    if (settled) return;
-    const timer = setInterval(look, LOOK_MS);
+    if (pace === undefined) return;
+    const timer = setInterval(look, pace);
     document.addEventListener("visibilitychange", look);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", look);
     };
-  }, [ask, failed, settled, missing]);
+  }, [ask, failed, pace, missing]);
 
   async function join() {
     setBusy(true);
@@ -315,18 +325,21 @@ function HostOrder({ path, group, profile }: { path: string; group: Group; profi
 
 function GroupMenu({ group: { restaurant, lines }, profile: { diet, allergens }, ask }: { group: Group; profile: Profile; ask: Ask }) {
   const [menu, setMenu] = useState<Menu>();
+  const [failure, setFailure] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
   const [adding, setAdding] = useState<string>();
   const [refused, setRefused] = useState<{ dish: string; why: string }>();
   useEffect(() => {
     let current = true;
+    setFailure(undefined);
     void callApi<Menu>("GET", `/api/restaurants/${restaurant.id}/menu`).then(
       (next) => current && setMenu(next),
-      () => {},
+      (thrown: ApiError) => current && setFailure(thrown.message),
     );
     return () => {
       current = false;
     };
-  }, [restaurant.id, diet, allergens.join()]);
+  }, [restaurant.id, diet, allergens.join(), attempt]);
   const yours = (dish: Dish) => lines.find((line) => line.is_yours && line.dish_id === dish.id)?.quantity ?? 0;
 
   async function add(dish: Dish) {
@@ -342,7 +355,19 @@ function GroupMenu({ group: { restaurant, lines }, profile: { diet, allergens },
       <h2 id="group-menu" className="border-b-4 border-primary pb-1 text-2xl font-bold">
         Add your dishes
       </h2>
-      {!menu && <p role="status" className="py-4">Opening the menu…</p>}
+      {!menu && !failure && (
+        <p role="status" className="py-4">
+          Opening the menu…
+        </p>
+      )}
+      {failure && (
+        <div className="space-y-3 py-4">
+          <FieldError>{failure}</FieldError>
+          <Button variant="outline" onClick={() => setAttempt(attempt + 1)}>
+            Try again
+          </Button>
+        </div>
+      )}
       <ul>
         {cardsOf(menu?.dishes ?? []).map((versions) => (
           <DishCard
