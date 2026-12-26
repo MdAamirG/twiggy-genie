@@ -54,7 +54,7 @@ curl -s $API/mcp -H "Authorization: Bearer $TOKEN" -H 'content-type: application
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
   U[Browser] --> WEB[Web app<br/>Next.js on Vercel]
   EXT[Claude, ChatGPT, Cursor,<br/>automated tests] -- "token or OAuth" --> MCP
   WEB -- "/api, /mcp" --> REST
