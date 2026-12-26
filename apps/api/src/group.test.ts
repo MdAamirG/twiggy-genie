@@ -207,12 +207,12 @@ describe("the link", () => {
   });
 
   test("never shows a friend the host's address, or anyone the diet and allergies of others", async () => {
-    const { host, friend, id } = await party({ allergens: ["shellfish"], budget: 777 }, { allergens: ["soy"] });
+    const { host, friend, id } = await party({ allergens: ["shellfish"], budget: 987654 }, { allergens: ["soy"] });
     await friend.add(id, DOSA);
     const { confirmation_id } = await host.preview(id);
     await host.place(id, { confirmation_id });
     const seen = JSON.stringify([await friend.see(id), await host.see(id)]);
-    expect(seen).not.toMatch(/Test address|shellfish|soy|777/);
+    expect(seen).not.toMatch(/Test address|shellfish|soy|987654/);
     expect((await friend.see(id)).order).toEqual({ expected_delivery_at: expect.any(String) as string });
     expect((await host.see(id)).order!.order_id).toMatch(/^ord_/);
   });
