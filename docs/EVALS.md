@@ -42,7 +42,7 @@ first development cases (2 to 3 requests for each message). `caffeinate -i pnpm 
 
 ## Results
 
-The table of the latest full run is in the [README](../README.md#eval-results), and its chats are in `evals/runs`.
+The table of the latest full run is in the [README](../README.md#evals), and its chats are in `evals/runs`.
 
 | Run | Passed | Violations | Unsearched dishes named | Requests | Latency p50 / p95 | What it is |
 |---|---|---|---|---|---|---|

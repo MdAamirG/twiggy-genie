@@ -135,3 +135,9 @@ live link.
 - **Milestone 4 is done.** Run 1 passed 53 of 55 cases. Reading all its chats led to three fixes: search names the closest safe dishes (D117), more Hinglish is recognised, and
   an offer with the same dish twice isn't refused. Run 2 passed all 55. Neither run broke a rule on consent, diet, allergies, limits or addresses.
 - Reading run 2 found three small things that no check counts, listed as open in EVALS.md.
+
+### 27 Dec
+- Issue 64: Genie goes on after it has named the closest dish (D118). `/health` names the commit that is live.
+- Voice in and out, suggestions by hour and weather, group orders, and connecting an assistant by address alone (D119 to D122), each on its own branch and reviewed.
+- The full git history was searched for keys, passwords and the values of the local `.env`: none found.
+- The README was rewritten, with captures from the live site.
