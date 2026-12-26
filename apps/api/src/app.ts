@@ -58,6 +58,11 @@ const STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 409 | 429 | 500> = {
   TOKEN_NOT_FOUND: 404,
   CHAT_NOT_FOUND: 404,
   NOT_IN_CART: 404,
+  GROUP_NOT_FOUND: 404,
+  GROUP_CLOSED: 409,
+  GROUP_FULL: 409,
+  NOT_JOINED: 403,
+  NOT_THE_HOST: 403,
   RATE_LIMITED: 429,
   INTERNAL_ERROR: 500,
 };
@@ -219,7 +224,9 @@ export function createApp({ now, model, weather, genieDailyLimit, ...settings }:
     app.on(method, path, async (c) => {
       const user = await shopper(c);
       const params: Record<string, string> = c.req.param();
-      const input = method === "GET" || Object.keys(params).length > 0 ? params : await optionalBody(c);
+      const body = method === "GET" ? {} : await optionalBody(c);
+      // What the path names can't be changed by the body. A body that isn't an object is left for core to refuse.
+      const input = Object.keys(params).length === 0 ? body : { ...(body as object | undefined), ...params };
       return c.json(await run({ ...settings, user, now: now(), source: "rest" }, input), status);
     });
   }

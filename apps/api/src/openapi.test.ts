@@ -46,6 +46,8 @@ test("a body that needs a field says so, and one that doesn't is optional", () =
   const body = (path: string) => spec.paths[path]!.post!.requestBody as Content & { required: boolean };
   expect(body("/api/orders")).toMatchObject({ required: true, content: { "application/json": { schema: { required: ["confirmation_id"] } } } });
   expect(body("/api/search").required).toBe(false);
+  expect(body("/api/groups/{group_id}/items")).toMatchObject({ required: true, content: { "application/json": { schema: { required: ["dish_id", "quantity"] } } } });
+  expect(spec.paths["/api/groups/{group_id}/join"]!.post).not.toHaveProperty("requestBody");
   expect(spec.paths["/api/orders/{order_id}/cancel"]!.post).not.toHaveProperty("requestBody");
 });
 
@@ -96,7 +98,13 @@ test("real answers have the documented status and fields", async () => {
     ["GET", "/api/orders/latest"],
     ["GET", "/api/orders/{order_id}"],
     ["POST", "/api/orders/{order_id}/cancel"],
-    ["GET", "/api/events"],
+    ["GET", "/api/events"], // before the next order, or its stream would go on
+    ["POST", "/api/groups", { restaurant_id: "R001" }],
+    ["GET", "/api/groups/{group_id}"],
+    ["POST", "/api/groups/{group_id}/join"],
+    ["POST", "/api/groups/{group_id}/items", { dish_id: "D0001", quantity: 1 }],
+    ["POST", "/api/groups/{group_id}/preview"],
+    ["POST", "/api/groups/{group_id}/order"],
     ["POST", "/api/chat", { message: "hi" }],
     ["GET", "/api/chat/{chat_id}"],
     ["POST", "/api/auth/logout"],
@@ -104,7 +112,8 @@ test("real answers have the documented status and fields", async () => {
   for (const [method, path, body] of calls) {
     ids.id = confirmed.id as string;
     ids.order_id = confirmed.order_id as string;
-    await run(method, path, method === "POST" && path === "/api/orders" ? { confirmation_id: confirmed.confirmation_id } : body);
+    ids.group_id = confirmed.group_id as string;
+    await run(method, path, ["/api/orders", "/api/groups/{group_id}/order"].includes(path) && method === "POST" ? { confirmation_id: confirmed.confirmation_id } : body);
   }
   expect(calls).toHaveLength(documented.length);
 });

@@ -69,12 +69,19 @@ export function SessionProvider({ hasCookie, children }: { hasCookie: boolean; c
   );
 }
 
-/** Only for logged-in users. Anyone else is sent to the login page. */
+/** The page a visitor wanted before they were sent to log in, such as a friend's group order. Kept in the tab, never in an address. */
+const WANTED_KEY = "after-login";
+export const wantedPage = () => sessionStorage.getItem(WANTED_KEY) ?? "/";
+
+/** Only for logged-in users. Anyone else is sent to the login page, and back once they have logged in. */
 export function Member({ children }: { children: (profile: Profile) => ReactNode }) {
   const router = useRouter();
   const { profile } = useSession();
   useEffect(() => {
-    if (profile === null) router.replace("/login");
+    if (profile) sessionStorage.removeItem(WANTED_KEY);
+    if (profile !== null) return;
+    sessionStorage.setItem(WANTED_KEY, location.pathname + location.search);
+    router.replace("/login");
   }, [profile, router]);
   return profile ? children(profile) : <p role="status">One moment…</p>;
 }

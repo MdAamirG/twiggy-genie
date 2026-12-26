@@ -9,7 +9,7 @@ import { isOrderable } from "./hours.ts";
 import { publicRestaurant, restaurantOutput } from "./restaurant.ts";
 import type { User } from "./tokens.ts";
 
-const MAX_QUANTITY = 20;
+export const MAX_QUANTITY = 20;
 
 export const exclude_allergens = z
   .array(z.string())
@@ -216,14 +216,12 @@ const newQuantity = ({ mode, quantity, dish_id }: Args, lines: Line[]) =>
 const closedReason = (restaurant: Line["restaurant"], ctx: Context) =>
   isOrderable(restaurant, ctx) ? undefined : `${restaurant.name} isn't taking orders now.`;
 
-/** Why the call can't be done, or undefined. Changes nothing itself. */
-function refusal(ctx: Context, args: Args, item: Item | undefined, lines: Line[], eater: Eater) {
-  if (!item) return new AppError("DISH_NOT_FOUND", `There is no dish with id ${args.dish_id}.`);
-  if (isRemoval(args)) return undefined;
-  if (args.quantity < 1) {
+/** Why this person can't have that many of a dish, in any cart. Undefined if they can. */
+export function dishRefusal(ctx: Context, { dish_id, quantity }: Pick<Args, "dish_id" | "quantity">, item: Item | undefined, eater: Eater) {
+  if (!item) return new AppError("DISH_NOT_FOUND", `There is no dish with id ${dish_id}.`);
+  if (quantity < 1) {
     return new AppError("INVALID_QUANTITY", 'Quantity must be 1 or more. To remove a dish, use mode "set" with quantity 0.');
   }
-
   const { dish, restaurant } = item;
   // Safety comes before the restaurant, so that nobody offers to switch to a dish the user can't have.
   const reason = blockedReason(dish, eater);
@@ -232,8 +230,16 @@ function refusal(ctx: Context, args: Args, item: Item | undefined, lines: Line[]
     return new AppError(hasAllergen ? "ALLERGEN_BLOCKED" : "DIET_BLOCKED", `${dish.name} isn't safe for this user. ${reason}`);
   }
   const closed = closedReason(restaurant, ctx);
-  if (closed) return new AppError("RESTAURANT_CLOSED", closed);
+  return closed ? new AppError("RESTAURANT_CLOSED", closed) : undefined;
+}
 
+/** Why the call can't be done, or undefined. Changes nothing itself. */
+function refusal(ctx: Context, args: Args, item: Item | undefined, lines: Line[], eater: Eater) {
+  if (item && isRemoval(args)) return undefined;
+  const refused = dishRefusal(ctx, args, item, eater);
+  if (refused) return refused;
+
+  const { dish, restaurant } = item!;
   const current = lines[0]?.restaurant;
   if (current && current.id !== restaurant.id && !args.replace_cart) {
     return new AppError(

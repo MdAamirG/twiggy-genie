@@ -1,5 +1,5 @@
 // Keys are snake_case so that rows match the dataset files and the API's JSON without mapping.
-import { bigint, boolean, customType, doublePrecision, index, integer, json, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, doublePrecision, index, integer, json, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 /** Text written by a stranger. It can't be used as a string or turned into JSON, so it can't be served by mistake. */
 export class Untrusted {
@@ -127,6 +127,51 @@ export const cartItems = pgTable(
   (t) => [primaryKey({ columns: [t.cart_id, t.dish_id] })],
 );
 
+/** An order that friends fill together. Its id is the secret in the link (D121). Closed once an order has its id, or it has expired. */
+export const groups = pgTable("groups", {
+  id: text().primaryKey(),
+  host_id: uuid()
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  restaurant_id: text()
+    .notNull()
+    .references(() => restaurants.id),
+  expires_at: timestamp({ withTimezone: true }).notNull(),
+  created_at: timestamp({ withTimezone: true }).notNull(),
+});
+
+/** The host is one too. */
+export const groupMembers = pgTable(
+  "group_members",
+  {
+    /** What others see, instead of the user's id. */
+    id: uuid().primaryKey().defaultRandom(),
+    group_id: text()
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    user_id: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    joined_at: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [unique().on(t.group_id, t.user_id)],
+);
+
+export const groupItems = pgTable(
+  "group_items",
+  {
+    /** Who eats it, so whose diet and allergies count. */
+    member_id: uuid()
+      .notNull()
+      .references(() => groupMembers.id, { onDelete: "cascade" }),
+    dish_id: text()
+      .notNull()
+      .references(() => dishes.id),
+    quantity: integer().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.member_id, t.dish_id] })],
+);
+
 /** An order as the user was shown it. It is spent once an order with its id exists. */
 export const orderPreviews = pgTable(
   "order_previews",
@@ -135,6 +180,8 @@ export const orderPreviews = pgTable(
     user_id: uuid()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    /** The group it is for. Empty for the user's own cart. */
+    group_id: text().references(() => groups.id, { onDelete: "cascade" }),
     /** The dishes, quantities, unit prices and address the user agreed to. */
     cart_hash: text().notNull(),
     /** Why the user must agree to the exact total. Empty when they needn't. */
@@ -154,6 +201,8 @@ export const orders = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     /** One confirmation, one order. */
     confirmation_id: text().notNull().unique(),
+    /** The group it was for. Empty for the user's own cart. */
+    group_id: text().references(() => groups.id, { onDelete: "set null" }),
     restaurant_id: text()
       .notNull()
       .references(() => restaurants.id),

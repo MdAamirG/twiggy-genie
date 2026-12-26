@@ -1174,3 +1174,15 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Weather:** Open-Meteo, which needs no key. Our server asks, once per city and half hour, and sends the centre of the city, never the user's address or pin. It gets 2 seconds. If it fails, only the hour
   counts, and it isn't asked again for 5 minutes.
 - **Trade-off:** fixed lists don't learn what a user likes. "Your usual" (D81) covers that.
+
+### D121 · Group orders through a shared link ✅ 27 Dec
+- **Context:** D17 says each item is checked against the person who adds it. This is how that is built.
+- **Options:** (a) the host's cart with an "added by" on each line; (b) a basket of its own. **Decision: (b).** `/mcp`, Genie and the host's own cart stay exactly as they were, and no assistant can order for a group.
+- **One copy of the consent rules.** `preview` and `place` in `order.ts` take a basket, either the own cart or a group's. A confirmation works only for the basket it was made for, and is void after any
+  change, including who has which dish. The second yes looks at the whole total and the host's budget.
+- **Safety:** a line is judged when it is added, previewed and placed, by the diet and allergies its eater has at that moment. The host can remove what others added, but never add for them.
+- **Privacy:** the link holds 128 random bits. Before joining, it shows only the host's name and the restaurant. Members see names and dishes, never the address, the budget or anyone's allergies. If a dish no
+  longer fits someone, only that person is told why.
+- **Closing:** after the order, also a cancelled one, or after 2 hours. At most 20 people.
+- **Live updates:** an open page asks again every 3 seconds. Pushing would need a second kind of stream, and polling also notices a changed profile. Trade-off: up to 3 seconds late, and more requests.
+- **Known limit:** two people who use the same demo user count as one person. "Your usual" (D81) leaves group orders out.

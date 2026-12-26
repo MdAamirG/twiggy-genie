@@ -118,11 +118,15 @@ function operation({ method, path, tag, summary, description, input, output, str
     ...{ name, in: "path", required: true, schema: { type: "string" } },
     description: given?.properties?.[name]?.description,
   }));
-  const hasBody = given && method !== "GET" && parameters.length === 0;
+  const inPath = parameters.map(({ name }) => name);
+  const fields = Object.entries(given?.properties ?? {}).filter(([name]) => !inPath.includes(name));
+  const required = (given?.required ?? []).filter((name) => !inPath.includes(name));
+  // Unless the path says it all.
+  const hasBody = given && method !== "GET" && (inPath.length === 0 || fields.length > 0);
   return {
     ...{ tags: [tag], summary, description, security },
     ...(parameters.length > 0 && { parameters }),
-    ...(hasBody && { requestBody: { required: (given.required ?? []).length > 0, ...json(given) } }),
+    ...(hasBody && { requestBody: { required: required.length > 0, ...json(inPath.length === 0 ? given : { ...given, properties: Object.fromEntries(fields), required }) } }),
     responses: {
       [status]: {
         description: "Done",

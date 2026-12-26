@@ -1,6 +1,6 @@
 # Architecture
 
-As built on 24 Dec 2026, after Milestone 4. Not built yet: weather, OAuth and group orders.
+As built on 27 Dec 2026. Not built yet: OAuth.
 
 ## 1. System diagram
 
@@ -76,20 +76,19 @@ dishes           id 'D0001' (PK), restaurant_id, name, veg_type (veg|egg|nonveg)
                  price int, prep_minutes int, rating, image_url
 
 carts            id, user_id (unique), exclude_allergens text[] (said in chat, canonical keys), updated_at
-                 (the restaurant is its lines'; planned: group_id null)
+                 (the restaurant is its lines')
 cart_items       cart_id, dish_id, quantity, PK(cart_id, dish_id)
-                 planned, for group orders: added_by_user_id
-group_orders     planned: id, code (share link), host_user_id, cart_id, status (open|locked|ordered), expires_at
-group_members    planned: group_id, user_id, joined_at
+groups           id (random: the share link), host_id, restaurant_id, expires_at, created_at   (closed once an order has its id, D121)
+group_members    id (what others see), group_id, user_id, joined_at, unique(group_id, user_id)
+group_items      member_id (who eats it), dish_id, quantity, PK(member_id, dish_id)
 
-order_previews   confirmation_id 'cf_…' (PK), user_id, cart_hash, ack_reasons text[] (empty: no
+order_previews   confirmation_id 'cf_…' (PK), user_id, group_id null (the basket it is for), cart_hash, ack_reasons text[] (empty: no
                  acknowledgement needed), expires_at          (used once an order has its id, D43)
 orders           id 'ord_…', user_id, restaurant_id, total, address_text, lat null, lng null,
                  prep_minutes, travel_minutes, placed_at, cancelled_at null,
                  confirmation_id (unique: one confirmation, one order)
-                 planned: group_id null
+                 group_id null
 order_items      order_id, dish_id, name, quantity, price, PK(order_id, dish_id)
-                 planned, for group orders: added_by_user_id
 
 conversations    id, user_id, created_at          (chats with Genie. Allergies and the limit are read from the messages, D89 and D91)
 messages         id (also their order), conversation_id, role, parts json (AI SDK UI message parts, unchanged), created_at
