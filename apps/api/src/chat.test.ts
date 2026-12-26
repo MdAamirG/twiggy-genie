@@ -1013,7 +1013,7 @@ describe("G-CONSENT: code places the order, only after a yes to the question ask
     return { user, chat_id, question: question as Consent };
   }
 
-  test.each(["yes", "Haan, kar do!", "yes, place it"])("%j places exactly that order, without the model", async (message) => {
+  test.each(["yes", "Haan, kar do!", "yes, place it", "हाँ", "हाँ, ऑर्डर कर दो।"])("%j places exactly that order, without the model", async (message) => {
     const { user, chat_id } = await previewed();
     const { text, outputs, chunks, question } = await say(user, message, chat_id);
 
@@ -1036,7 +1036,7 @@ describe("G-CONSENT: code places the order, only after a yes to the question ask
     expect((await say(hinglish.user, "haan", hinglish.chat_id)).text).toMatch(new RegExp(`Order ho gaya.*${time}`));
   });
 
-  test.each(["ok", "yes but make it two", "yes, but no onions", "is it spicy?", "no"])("%j places nothing", async (message) => {
+  test.each(["ok", "yes but make it two", "yes, but no onions", "is it spicy?", "no", "हाँ पर दो कर दो", "नहीं", "हान"])("%j places nothing", async (message) => {
     const { user, chat_id } = await previewed();
     await say(user, message, chat_id);
     expect(await ordersOf(user)).toEqual([]);

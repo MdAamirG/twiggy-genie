@@ -57,3 +57,4 @@ every line shipped is understood.
 | 25 Dec | Claude Code | Ran Milestone 4 unattended on my instructions: the first full eval run, every chat of it read, and issues 60 to 63 fixed, tests first | _To be filled in by me after review_ |
 | 25 Dec | Claude Code | The second full eval run, on my instructions: ran it, read all 55 chats, compared them with run 1 and wrote up the results | _To be filled in by me after review_ |
 | 25 Dec | Claude Code | Fixed issue 64, tests first: Genie no longer stops after naming the closest dish (D118). I asked for the fix after reading run 2's results | _To be filled in by me after review_ |
+| 27 Dec | Claude Code | Built voice in and out unattended on my instructions, the rules for Devanagari tests first (D119), and checked it in Chrome with a stand-in for the microphone | _To be filled in by me after review_ |

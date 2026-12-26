@@ -1154,3 +1154,13 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Decision:** (c), through the SDK's `toolChoice: "required"`, from the moment a search has named the closest dish. Not if something else was added in this turn, and never in the last step, where the
   model must reply. The model still picks the dish and the words. If no safe dish shares a word with the query, the hint names safe ones from the cuisine of the unsafe matches: Fish Fry for a prawn curry.
 - **Trade-off:** someone who only asks whether a dish is there also gets the closest one in the cart. Nothing is ordered without their yes.
+
+### D119 · Voice in and out, in the browser ✅ 27 Dec
+- **Options for hearing:** (a) the browser's own speech recognition; (b) a speech model on our server. (b) works in every browser, but needs a key, a quota and an upload of the visitor's voice.
+- **Decision:** (a), with `en-IN` or `hi-IN` as the user picks, and `speechSynthesis` for replies, with an Indian voice if the device has one. Where a browser lacks one of them, such as recognition
+  in Firefox, its control isn't shown. The microphone opens only on a tap, and Genie stops talking then, or it would hear itself.
+- **What was heard is sent like typed text,** without a confirmation id, so a spoken "haan" passes the same gate as a typed one (D49, D86) and any near miss orders nothing.
+- **`hi-IN` writes Devanagari,** which none of our word lists knew: "मुझे मूंगफली से एलर्जी है" gave no allergy, and "हाँ" was no yes. Core now turns Devanagari into the spelling of its lists before it reads
+  anything: yeses, allergies, limits, cancelling and search. A word outside the list is spelled out letter by letter, so an allergy we can't check is still reported (G-UNKNOWN).
+  For a yes only listed words count.
+- **Trade-off:** Chrome sends the audio to Google to recognise it. That starts only with the visitor's tap and the browser's own permission.

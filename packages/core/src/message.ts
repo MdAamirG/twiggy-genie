@@ -1,12 +1,13 @@
 // What code reads in a user's message to Genie. Every list is fixed: a phrase it misses costs one more question, and one it
 // wrongly accepts would order food or empty a cart without the user's agreement.
+import { inLatin, knownInLatin } from "./devanagari.ts";
 import { type Allergen, toAllergens } from "./dietary.ts";
 import { namesToAvoid, parseQuery } from "./query.ts";
 import { singular } from "./words.ts";
 
-/** Lower case, without punctuation, skin tones and double spaces. "don't" becomes "dont". */
-const plain = (message: string) =>
-  message
+/** Lower case, in Latin letters, without punctuation, skin tones and double spaces. "don't" becomes "dont". */
+const plain = (message: string, latin = inLatin) =>
+  latin(message)
     .normalize("NFKC")
     .toLowerCase()
     .replace(/['’]/g, "")
@@ -16,11 +17,11 @@ const plain = (message: string) =>
 const YES = new Set([
   ...["yes", "yep", "yeah", "yes please", "yes place it", "yes do it", "yes go ahead", "yes order it", "yes confirm"],
   ...["ok do it", "go ahead", "place it", "order it", "confirm", "👍"],
-  ...["haan", "ha ji", "haan ji", "haan kar do", "haan order kar do", "theek hai", "kar do", "order kar do"],
+  ...["haan", "ha ji", "haan ji", "ji haan", "haan kar do", "haan order kar do", "theek hai", "kar do", "order kar do"],
 ]);
 
 /** Whether the whole message is a yes (D49). "ok" isn't, and neither is anything with more to say. */
-export const isYes = (message: string) => YES.has(plain(message));
+export const isYes = (message: string) => YES.has(plain(message, knownInLatin));
 
 const CHANGE_RESTAURANT = [
   /\b(change|switch)( to)?( the| my| a)?( different| another| other| new)? (restaurant|place)\b/,
@@ -108,7 +109,7 @@ type Answers = { message: string; order_id?: string }[];
 const CANCEL = /\b(cancel|cancle)\b/;
 const ALL = /\b(all|both|everything|dono|sab|sabhi|saare)\b/;
 /** A refusal or a question. "Can I cancel?" isn't an instruction yet. */
-const NOT_A_CANCEL = /\b(dont|do not|not|never|no|nahi|mat|rehne|keep|none|neither|forget|leave|did|was|were|why|is|if|how|(can|could|may|should) i)\b/;
+const NOT_A_CANCEL = /\b(dont|do not|not|never|no|nahi|mat|rehne|keep|none|neither|forget|leave|did|was|were|why|kya|kyun?|is|if|how|(can|could|may|should) i)\b/;
 
 /**
  * Which of the active orders the user's message lets Genie cancel, and how many of them (D87). A cancelled order can't be brought
@@ -193,7 +194,7 @@ export const rulesOutPaneer = (message: string) => {
 function readMessage(message: string) {
   let noPaneer = false;
   /** "I'm allergic", without saying to what, or "it makes me sick". */
-  let notAboutTaste = NOT_ABOUT_TASTE.test(message);
+  let notAboutTaste = NOT_ABOUT_TASTE.test(inLatin(message));
   const known = new Set<Allergen>();
   const unknown = new Set<string>();
   /** Whether the words name an allergen. If not, and it matters, they are something that we can't check. */
@@ -209,7 +210,7 @@ function readMessage(message: string) {
   };
 
   let asked: Allergen[] = [];
-  const sentences = message.normalize("NFKC").toLowerCase().replace(/['’]/g, "").replace(/:/g, " to ").split(/(?<=[.;!?\n])|\b(?:but|lekin|magar)\b/);
+  const sentences = inLatin(message).normalize("NFKC").toLowerCase().replace(/['’]/g, "").replace(/:/g, " to ").split(/(?<=[.;!?\n])|\b(?:but|lekin|magar)\b/);
   for (const sentence of sentences) {
     const words = sentence.replace(/[^\p{L}\p{M}\p{N},]+/gu, " ").replace(/ +/g, " ").trim();
     const tokens = NOT_ALLERGIC.reduce((text, pattern) => text.replace(pattern, ","), words).match(/[^\s,]+|,/g) ?? [];
@@ -312,7 +313,7 @@ const LEAST = 90;
 
 /** The limits in a message, in rupees: for the whole order, and for each dish. */
 function limitsIn(message: string) {
-  const text = message.normalize("NFKC").toLowerCase().replace(/['’]/g, "").replace(/(₹|\b(rs|inr)\b\.?) ?(?=\d)|\brs\.?(?=\d)/g, "₹").replace(/[:=]/g, " ").replace(/\s+/g, " ");
+  const text = inLatin(message).normalize("NFKC").toLowerCase().replace(/['’]/g, "").replace(/(₹|\b(rs|inr)\b\.?) ?(?=\d)|\brs\.?(?=\d)/g, "₹").replace(/[:=]/g, " ").replace(/\s+/g, " ");
   const limits = { total: [] as number[], each: [] as number[] };
   for (const match of text.matchAll(AMOUNT)) {
     const [whole, currency, number, thousand, rupees] = match;

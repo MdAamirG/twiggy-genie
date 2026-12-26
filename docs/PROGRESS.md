@@ -70,7 +70,7 @@ live link.
   - [x] Metrics, report, resume and the README's table (issue 58)
   - [x] Development run on Gemma, and fixes (issue 59). Gemma was overloaded and answered only a few cases, see EVALS.md
   - [x] Full runs on the live model, before and after the fixes (issues 60 to 63, D116, D117): 53, then 55 of 55, no violations
-- [ ] Hinglish; voice in/out
+- [x] Hinglish; voice in and out (D119)
 
 ### Day 6 · Sat 26 Dec: bonuses + connector
 - [ ] Group orders via shared link
