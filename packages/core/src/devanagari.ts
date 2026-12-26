@@ -6,17 +6,17 @@ const WORDS: Record<string, string> = {
   ...{ हां: "haan", हा: "ha", जी: "ji", ठीक: "theek", है: "hai", कर: "kar", दो: "do", यस: "yes", येस: "yes", ओके: "ok", कन्फर्म: "confirm", कंफर्म: "confirm", प्लीज: "please" },
   ...{ नहीं: "nahi", नही: "nahi", नो: "no", मत: "mat", ना: "na", न: "na", रहने: "rehne", छोड़ो: "leave", छोडो: "leave", लेकिन: "lekin", मगर: "magar", पर: "par", भी: "bhi" },
   // Allergies, and the grammar around them
-  ...{ एलर्जी: "allergy", ऐलर्जी: "allergy", अलर्जी: "allergy", एलर्जिक: "allergic", से: "se", का: "ka", की: "ki", के: "ke", को: "ko", और: "aur", या: "ya", बिना: "bina", फ्री: "free" },
+  ...{ से: "se", का: "ka", की: "ki", के: "ke", को: "ko", और: "aur", या: "ya", बिना: "bina", फ्री: "free" },
   ...{ मुझे: "mujhe", मुझको: "mujhe", मैं: "main", मेरा: "mera", मेरी: "meri", मेरे: "mere", हम: "hum", हमें: "humko", हमारे: "humare", हूं: "hoon", हो: "ho", में: "mein", यह: "yeh", ये: "ye", वो: "wo", वह: "woh" },
   ...{ डालना: "dalna", डालो: "dalo", डाल: "dal", देना: "dena", दे: "de", दीजिए: "do", रखना: "rakhna", खाता: "khata", खाती: "khati", खा: "kha", सकता: "sakta", सकती: "sakti", चाहिए: "chahiye", चाहिये: "chahiye", लेना: "lena", भेजना: "bhejna", भेज: "bhej", भेजो: "bhejo" },
   ...{ बीमार: "bimar", उल्टी: "ulti", पेट: "pet", दर्द: "dard", डॉक्टर: "doctor" },
   // What we can check for
-  ...{ मूंगफली: "moongphali", मुंगफली: "moongphali", पीनट: "peanut", पीनट्स: "peanuts", नट: "nut", नट्स: "nuts", काजू: "kaju", बादाम: "badam", पिस्ता: "pista", अखरोट: "akhrot" },
+  ...{ मूंगफली: "moongphali", मुंगफली: "moongphali", पीनट: "peanut", पीनट्स: "peanuts", नट: "nut", नट्स: "nuts", काजू: "kaju", बादाम: "badam", पिस्ता: "pista", अखरोट: "akhrot", मूंगफलियों: "moongphali", मूंगफलियां: "moongphali", बादामों: "badam" },
   ...{ दूध: "doodh", दही: "dahi", पनीर: "paneer", घी: "ghee", मक्खन: "makhan", मलाई: "malai", चीज: "cheese", बटर: "butter", क्रीम: "cream", मिल्क: "milk", डेयरी: "dairy", डेरी: "dairy", लैक्टोज: "lactose" },
   ...{ ग्लूटेन: "gluten", ग्लूटन: "gluten", गेहूं: "wheat", मैदा: "maida", आटा: "atta", आटे: "atta", सूजी: "sooji", रवा: "rava", सोया: "soya", सोयाबीन: "soybean", सोय: "soy", टोफू: "tofu" },
-  ...{ अंडा: "anda", अंडे: "ande", अंडों: "ande", अण्डा: "anda", अण्डे: "ande", एग: "egg", एग्स: "eggs", मछली: "machhli", मछ्ली: "machhli", फिश: "fish", टूना: "tuna" },
-  ...{ झींगा: "jhinga", झींगे: "jhinga", झिंगा: "jhinga", प्रॉन: "prawn", प्रॉन्स: "prawns", श्रिम्प: "shrimp", केकडा: "crab", केकडे: "crab", सीफूड: "seafood", शेलफिश: "shellfish" },
-  ...{ कीवी: "kiwi", किवी: "kiwi", सरसों: "mustard", तिल: "sesame" },
+  ...{ अंडा: "anda", अंडे: "ande", अंडों: "ande", अंडो: "ande", अण्डा: "anda", अण्डे: "ande", एग: "egg", एग्स: "eggs", मछली: "machhli", मछ्ली: "machhli", मछलियों: "machhli", मछलियां: "machhli", फिश: "fish", टूना: "tuna" },
+  ...{ झींगा: "jhinga", झींगे: "jhinga", झींगों: "jhinga", झिंगा: "jhinga", प्रॉन: "prawn", प्रॉन्स: "prawns", श्रिम्प: "shrimp", केकडा: "crab", केकडे: "crab", सीफूड: "seafood", शेलफिश: "shellfish" },
+  ...{ आम: "aam", कीवी: "kiwi", किवी: "kiwi", सरसों: "mustard", तिल: "sesame" },
   // Limits
   ...{ रुपये: "rupaye", रुपए: "rupaye", रूपये: "rupaye", रूपए: "rupaye", रुपया: "rupaya", रुपयों: "rupaye", अंदर: "andar", अन्दर: "andar", नीचे: "neeche", तक: "tak", कम: "kam", ज्यादा: "zyada", बजट: "budget", लिमिट: "limit", अंडर: "under", सिर्फ: "sirf", बस: "bas", पास: "paas", हर: "har", एक: "ek", प्लेट: "plate" },
   // Orders, carts and restaurants
@@ -53,11 +53,15 @@ function spell(word: string) {
 const fold = (word: string) => word.normalize("NFKC").replace(/़/g, "").replace(/ँ/g, "ं");
 const LISTED = new Map(Object.entries(WORDS).map(([word, latin]) => [fold(word), latin]));
 
+/** Recognisers and people spell it in many ways, and one that we miss would drop the allergy. */
+const ALLERGY = /^[एऐअऍ]ल[ेैॅ]?र्?ज[िी]/;
+const listed = (word: string) => LISTED.get(word) ?? (ALLERGY.test(word) ? (word.endsWith("क") ? "allergic" : "allergy") : undefined);
+
 const convert = (text: string, other: (word: string) => string) =>
   text
     .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966))
     .replace(/।/g, ".")
-    .replace(/[\p{Script=Devanagari}\u0900-\u0963]+/gu, (word) => LISTED.get(fold(word)) ?? other(word));
+    .replace(/[\p{Script=Devanagari}\u0900-\u0963]+/gu, (word) => listed(fold(word)) ?? other(word));
 
 /** The text in Latin letters, as the word lists have it. Anything that isn't Devanagari stays as it is. */
 export const inLatin = (text: string) => convert(text, (word) => spell(fold(word)));

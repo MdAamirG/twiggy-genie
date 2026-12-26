@@ -22,12 +22,20 @@ describe("allergies in Devanagari", () => {
     ["मुझे पनीर से एलर्जी है", ["dairy"]],
     ["मछली नहीं चाहिए", ["fish"]],
     ["mujhe मूंगफली se allergy hai", ["peanut"]],
+    ["मुझे मूंगफलियों से एलर्जी है", ["peanut"]],
+    ["मुझे मछलियों और बादामों से एलर्जी है", ["fish", "tree_nut"]],
   ])("%j", (message, known) => expect(allergiesIn(message)).toEqual({ known, unknown: [] }));
 
   test("one that can't be checked is reported, never ignored (G-UNKNOWN)", () => {
     expect(allergiesIn("मुझे कीवी से एलर्जी है")).toEqual({ known: [], unknown: ["kiwi"] });
     expect(allergiesIn("मुझे कटहल से एलर्जी है").unknown).toHaveLength(1);
   });
+
+  test.each(["एलर्जी", "ऐलर्जी", "अलर्जी", "एलेर्जी", "अलेर्जी", "एलर्जि", "ऍलर्जी", "एलर्जीज", "एलर्जिक"])("however %j is spelled", (allergy) =>
+    expect(allergiesIn(`मुझे दूध से ${allergy} है`).known).toEqual(["dairy"]),
+  );
+
+  test("mango isn't taken for the English word am", () => expect(allergiesIn("मुझे आम से एलर्जी है").unknown).toEqual(["aam"]));
 
   test("one that is denied isn't one, and paneer by taste isn't dairy (D90)", () => {
     expect(allergiesIn("मुझे मूंगफली से एलर्जी नहीं है")).toEqual({ known: [], unknown: [] });

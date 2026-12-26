@@ -23,6 +23,10 @@ export function MicButton({ disabled, onWords, onSay, onProblem }: Voice) {
   const [listening, setListening] = useState(false);
   const current = useRef<ReturnType<typeof listen>>(undefined);
   useEffect(() => () => current.current?.abort(), []);
+  // A tapped suggestion or a typed message went first. What is heard now would be sent into the turn it began.
+  useEffect(() => {
+    if (disabled) current.current?.abort();
+  }, [disabled]);
   if (!supported) return null;
 
   function start() {

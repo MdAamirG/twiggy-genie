@@ -32,6 +32,9 @@ const PROBLEMS: Record<string, string> = {
 
 type Heard = { heard: (words: string) => void; done: (words: string) => void; failed: (problem: string) => void };
 
+/** The microphone, while it is open. */
+let open: Recognition | undefined;
+
 /** Listens to one sentence. `heard` gets the words so far, then `done` or `failed` is called, once. */
 export function listen(lang: Spoken, { heard, done, failed }: Heard) {
   const recognition = new (recognitionOf()!)();
@@ -48,10 +51,12 @@ export function listen(lang: Spoken, { heard, done, failed }: Heard) {
   };
   recognition.onerror = ({ error }) => (problem = PROBLEMS[error] ?? "Voice isn’t working right now. You can type instead.");
   recognition.onend = () => {
+    open = undefined;
     if (problem === undefined && complete && words) done(words);
     else failed(problem ?? PROBLEMS["no-speech"]!);
   };
   recognition.start();
+  open = recognition;
   return recognition;
 }
 
@@ -67,6 +72,7 @@ const voice = () => {
 };
 
 export function speak(text: string) {
+  open?.abort(); // or it would hear this and send it
   speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(readable(text));
   const indian = voice();
