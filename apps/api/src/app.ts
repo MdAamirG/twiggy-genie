@@ -118,7 +118,8 @@ export function createApp({ now, model, genieDailyLimit, ...settings }: Options)
   });
 
   // Must not touch the database: it is polled every 5 minutes, which would stop Neon from ever sleeping (D37).
-  app.get("/health", (c) => c.json({ status: "ok" }));
+  // The commit, which Render sets and nothing does locally, tells when a release is live.
+  app.get("/health", (c) => c.json({ status: "ok", commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) }));
 
   // Paths rather than full URLs: behind Render's proxy the request's own URL starts with http.
   app.get("/", (c) =>
