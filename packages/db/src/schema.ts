@@ -73,6 +73,8 @@ export const oauthClients = pgTable("oauth_clients", {
   id: text().primaryKey(),
   name: text().notNull(),
   redirect_uris: text().array().notNull(),
+  /** Whether a user ever agreed. The others are forgotten after a day, because anyone can register. */
+  approved: boolean().notNull().default(false),
   created_at: timestamp({ withTimezone: true }).notNull(),
 });
 

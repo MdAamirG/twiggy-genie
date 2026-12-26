@@ -19,7 +19,7 @@ function isSafeRedirect(uri: string) {
 }
 
 export const registerInput = z.object({
-  redirect_uris: z.array(z.string().max(2000).refine(isSafeRedirect, "Use https, or http on localhost")).min(1).max(10),
+  redirect_uris: z.array(z.string().max(500).refine(isSafeRedirect, "Use https, or http on localhost")).min(1).max(5),
   // Hidden characters could make a name read as another.
   client_name: z.string().default("").transform((name) => name.replaceAll(/\p{C}/gu, "").trim().slice(0, 100) || "An assistant"),
 });
@@ -95,6 +95,7 @@ export async function approveClient(db: Db, now: Date, user: User, input: unknow
   const request = await checked(db, input);
   const { client_id, redirect_uri, code_challenge } = request;
   const code = randomBytes(32).toString("base64url");
+  await db.update(oauthClients).set({ approved: true }).where(eq(oauthClients.id, client_id));
   await db
     .insert(oauthCodes)
     .values({ code_hash: hash(code), client_id, user_id: user.id, redirect_uri, code_challenge, expires_at: new Date(now.getTime() + CODE_MS) });

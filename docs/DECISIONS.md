@@ -1195,5 +1195,6 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
   try spends it.
 - **The name proves nothing,** because anyone can register as "Claude". So the page also says where the answer goes, and to allow it only if you just added Twiggy there. Addresses must match the registered one
   exactly, except for the port on localhost (RFC 8252). Only https, localhost and four known apps may register, or a `javascript:` link could run on our page.
+- **Open registration can't fill the database:** 100 a day per IP address, and an assistant that no user agreed to is forgotten after a day.
 - **Two addresses:** a client compares the metadata with the address it used, so each address describes itself. The Vercel proxy adds `?via=web`, and hosts are never read from a request.
 - **Trade-off:** no expiry and no refresh tokens, which the spec recommends but doesn't require. A stolen token works until it is revoked. A failed request is explained on our page, not sent back to the assistant.

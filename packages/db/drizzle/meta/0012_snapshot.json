@@ -1,5 +1,5 @@
 {
-  "id": "e46b9691-e4c6-4955-a2fe-6013d1630de3",
+  "id": "d326f308-5329-41f8-971e-31b046bdb91f",
   "prevId": "a4ba3e0b-31d8-4534-90c7-f957ae351bdd",
   "version": "7",
   "dialect": "postgresql",
@@ -832,6 +832,13 @@
           "type": "text[]",
           "primaryKey": false,
           "notNull": true
+        },
+        "approved": {
+          "name": "approved",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",

@@ -2,6 +2,7 @@ CREATE TABLE "oauth_clients" (
 	"id" text PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
 	"redirect_uris" text[] NOT NULL,
+	"approved" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp with time zone NOT NULL
 );
 --> statement-breakpoint

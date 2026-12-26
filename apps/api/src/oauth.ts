@@ -1,5 +1,5 @@
 // The parts of OAuth that assistants call (D122). The user's part is the /connect page of the web app.
-import { AppError, exchangeCode, registerClient, toAppError } from "@twiggy/core";
+import { AppError, createLimiter, exchangeCode, registerClient, toAppError } from "@twiggy/core";
 import type { Db } from "@twiggy/db";
 import { type Context as Call, Hono } from "hono";
 import { cors } from "hono/cors";
@@ -15,8 +15,11 @@ export const metadataUrl = (c: Call, origins: Origins) => `${originOf(c, origins
 /** In the format of RFC 6749, which differs from our own. */
 const refuse = (c: Call, error: string, error_description: string) => c.json({ error, error_description }, 400);
 
-export function oauthRoutes({ db, now, origins, limitIp }: { db: Db; now: () => Date; origins: Origins; limitIp: (c: Call, action: string, max: number) => void }) {
+type LimitIp = (c: Call, action: string, max: number, options?: { count?: ReturnType<typeof createLimiter> }) => void;
+
+export function oauthRoutes({ db, now, origins, limitIp }: { db: Db; now: () => Date; origins: Origins; limitIp: LimitIp }) {
   const app = new Hono();
+  const limitDay = createLimiter(now, 24 * 60 * 60 * 1000);
   // Clients that run in a browser call these from their own sites. No cookie counts here, so any site may.
   app.use("/.well-known/*", cors());
   app.use("/oauth/*", cors());
@@ -45,7 +48,8 @@ export function oauthRoutes({ db, now, origins, limitIp }: { db: Db; now: () => 
   }
 
   app.post("/oauth/register", async (c) => {
-    limitIp(c, "oauth register", 60);
+    limitIp(c, "oauth register", 20);
+    limitIp(c, "oauth register", 100, { count: limitDay }); // each one is stored
     const body: unknown = await c.req.json().catch(() => undefined);
     try {
       const client = await registerClient(db, now(), body);

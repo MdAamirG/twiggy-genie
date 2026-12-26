@@ -5,7 +5,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { OAuthClientInformationMixed, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { cleanUp } from "@twiggy/core";
-import { oauthCodes } from "@twiggy/db";
+import { oauthClients, oauthCodes } from "@twiggy/db";
 import { startApi } from "./testing.ts";
 
 const API = "http://api.test";
@@ -204,6 +204,28 @@ describe("consent", () => {
 });
 
 describe("registration", () => {
+  test("can't fill the database: it is limited by address and size, and forgotten after a day unless a user agreed", async () => {
+    const from = (ip: string) =>
+      api.app.request("/oauth/register", {
+        method: "POST",
+        headers: { "content-type": "application/json", "cf-connecting-ip": ip },
+        body: JSON.stringify({ redirect_uris: [CALLBACK] }),
+      });
+    for (let n = 0; n < 100; n++) {
+      if (n % 20 === 0) api.clock.now = new Date(api.clock.now.getTime() + 60_000);
+      expect((await from("203.0.113.7")).status).toBe(201);
+    }
+    api.clock.now = new Date(api.clock.now.getTime() + 60_000);
+    expect((await from("203.0.113.7")).status).toBe(429);
+    expect((await from("203.0.113.8")).status).toBe(201);
+    expect((await register({ redirect_uris: [`https://a.example/${"x".repeat(500)}`] })).status).toBe(400);
+
+    const { client_id } = await approved();
+    await cleanUp(api.db, new Date(api.clock.now.getTime() + 25 * 60 * 60_000));
+    expect((await api.db.select().from(oauthClients)).map(({ id }) => id)).toContain(client_id);
+    expect((await api.db.select().from(oauthClients)).every(({ approved }) => approved)).toBe(true);
+  });
+
   test.each(["javascript:alert(1)", "data:text/html,x", "http://evil.example/", "https://claude.example/#x", "not a url", "https://user:pass@claude.example/"])(
     "refuses the address %s",
     async (uri) => expect(await register({ redirect_uris: [uri] })).toMatchObject({ status: 400, body: { error: "invalid_redirect_uri" } }),

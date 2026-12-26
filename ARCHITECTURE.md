@@ -65,7 +65,7 @@ users            id, email (unique), password_hash (argon2id), name,
                  is_eval bool, last_active_at, profile_changed_at, created_at   (email and password null for eval users)
 auth_tokens      token_hash (sha256, PK), id (shown to the user), name null, user_id, kind (session|mcp|eval),
                  expires_at null, created_at (revoking deletes the row)
-oauth_clients    id, name (chosen by the assistant), redirect_uris[], created_at   (D122)
+oauth_clients    id, name (chosen by the assistant), redirect_uris[], approved, created_at   (D122)
 oauth_codes      code_hash (PK), client_id, user_id, code_challenge, redirect_uri, expires_at   (deleted on the first try)
 
 restaurants      id 'R001' (PK, from dataset), name, city, cuisine, description_raw (sealed;
