@@ -141,24 +141,26 @@ function useExpired(expires_at: string | undefined) {
   return expired;
 }
 
-/** What Genie is doing right now. A tool takes a moment; the long waits are for the model, before its first step and between two (D136). */
-const stageOf = (message: Message | undefined) => {
-  if (message?.role !== "assistant") return "Reading your message…";
-  const last = message.parts.findLast((part) => isToolUIPart(part) || (isTextUIPart(part) && part.text !== ""));
-  if (!last) return "Reading your message…";
-  if (!isToolUIPart(last)) return "Writing the reply…";
-  return last.state === "output-available" ? "Choosing the next step…" : doing(getToolName(last));
-};
+/** What Genie is doing right now, and which step that belongs to. A tool takes a moment; the long waits are for the model, before its first step and between two (D136). */
+function stageOf(message: Message | undefined): { step: string; doing?: string; then: string } {
+  const last = message?.role === "assistant" ? message.parts.findLast((part) => isToolUIPart(part) || (isTextUIPart(part) && part.text !== "")) : undefined;
+  if (!last) return { step: "start", then: "Reading your message…" };
+  if (!isToolUIPart(last)) return { step: "reply", then: "Writing the reply…" };
+  return { step: last.toolCallId, doing: doing(getToolName(last)), then: "Choosing the next step…" };
+}
 
+/** Long enough to read what a tool does, which is often done in a tenth of a second. */
+const READ_MS = 700;
 /** Longer than a step usually takes, so say why. */
 const SLOW_MS = 7000;
-function Waiting({ stage }: { stage: string }) {
-  const [slow, setSlow] = useState(false);
+/** Give it the step as its key, so that the clock starts again. */
+function Waiting({ stage }: { stage: ReturnType<typeof stageOf> }) {
+  const [label, setLabel] = useState(stage.doing ?? stage.then);
   useEffect(() => {
-    const timer = setTimeout(() => setSlow(true), SLOW_MS);
-    return () => clearTimeout(timer);
-  }, []);
-  return <span className="shimmer-text">{slow ? "The AI model is slow right now. Still working…" : stage}</span>;
+    const timers = [setTimeout(() => setLabel(stage.then), READ_MS), setTimeout(() => setLabel("The AI model is slow right now. Still working…"), SLOW_MS)];
+    return () => timers.forEach(clearTimeout);
+  }, [stage.then]);
+  return <span className="shimmer-text">{label}</span>;
 }
 
 type AnswersProps = { question: Question; disabled: boolean; onAnswer: (message: string) => void };
@@ -516,7 +518,7 @@ export function Conversation({ profile }: { profile: Profile }) {
           {busy && (
             <p role="status" className="flex animate-rise items-center gap-3 font-medium">
               <Lamp className="h-5 animate-pulse text-link" />
-              {fetching && messages.length === 0 ? <span className="shimmer-text">Opening your chat…</span> : <Waiting key={stageOf(latest)} stage={stageOf(latest)} />}
+              {fetching && messages.length === 0 ? <span className="shimmer-text">Opening your chat…</span> : <Waiting key={stageOf(latest).step} stage={stageOf(latest)} />}
             </p>
           )}
           {problem && (
