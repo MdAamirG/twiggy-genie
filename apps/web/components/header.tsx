@@ -40,13 +40,14 @@ export function Header() {
   const { profile } = useSession();
   const openAddress = useAddressForm();
   const openSearch = useSearchBox();
+  const isHome = usePathname() === "/"; // it has the box itself
   const { cart, openCart } = useCart();
   const items = cart?.lines.reduce((sum, { quantity }) => sum + quantity, 0) ?? 0;
 
   return (
     <header className="glass sticky top-0 z-40 border-0! border-b!">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-1 px-4 sm:gap-2 sm:px-6">
-        <Link href="/" aria-label="Twiggy, home" className="mr-1 flex h-11 shrink-0 items-center gap-2 rounded-sm text-primary">
+        <Link href="/" aria-label="Twiggy, home" className="mr-1 flex h-11 shrink-0 items-center gap-2 rounded-sm text-link">
           <Lamp className="h-8" />
           <span className={cn("type-h2", profile ? "max-md:hidden" : "max-sm:text-[1.375rem]")}>Twiggy</span>
         </Link>
@@ -60,14 +61,15 @@ export function Header() {
             <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground" />
           </Button>
         )}
-        {profile && (
+        {profile && !isHome && (
           <button
             type="button"
+            aria-label="Search dishes and restaurants"
             onClick={openSearch}
-            className="mx-2 hidden h-11 max-w-80 flex-1 cursor-pointer items-center gap-2 rounded-full border bg-card/60 px-4 text-muted-foreground transition-colors hover:border-input hover:text-foreground lg:flex"
+            className="hidden size-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border bg-card/60 text-muted-foreground transition-colors hover:border-input hover:text-foreground sm:flex lg:mx-2 lg:w-auto lg:max-w-80 lg:min-w-0 lg:flex-1 lg:shrink lg:justify-start lg:px-4"
           >
-            <Search aria-hidden="true" className="size-4" />
-            Search dishes and restaurants
+            <Search aria-hidden="true" className="size-4 shrink-0" />
+            <span className="truncate max-lg:hidden">Search dishes and restaurants</span>
           </button>
         )}
         <nav aria-label="Main" className="ml-auto flex items-center gap-1">
@@ -133,7 +135,7 @@ export function TabBar() {
               <Link
                 href={href}
                 aria-current={current ? "page" : undefined}
-                className={cn("type-caption flex h-16 flex-col items-center justify-center gap-1 rounded-md font-semibold transition-colors", current ? "text-primary" : "text-muted-foreground")}
+                className={cn("type-caption flex h-16 flex-col items-center justify-center gap-1 rounded-md font-semibold transition-colors", current ? "text-link" : "text-muted-foreground")}
               >
                 <span className={cn("grid h-8 w-12 place-items-center rounded-full transition-colors", current && "bg-secondary")}>
                   <Icon aria-hidden="true" className="size-5" />

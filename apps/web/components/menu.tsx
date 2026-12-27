@@ -3,7 +3,7 @@
 import { cn } from "cn";
 import { ArrowLeft, Plus, ShieldX, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CartBar, useCart } from "@/components/cart";
 import { Stepper } from "@/components/cart-panel";
 import { Dialog } from "@/components/dialog";
@@ -13,13 +13,13 @@ import { Minutes, Rating, type Restaurant, RestaurantFacts } from "@/components/
 import { Member } from "@/components/session";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { ChoiceChip } from "@/components/ui/chip";
 import { FieldError } from "@/components/ui/field";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Ambient, Card, EmptyState, Loading, Page, Skeleton } from "@/components/ui/surface";
 import { Spice, VegMark, type VegType } from "@/components/veg-mark";
 import { ApiError, callApi, type Profile } from "@/lib/api";
 import { type Cart, refusalOf, rupees } from "@/lib/cart";
-import { baseOf, sizeOf } from "@/lib/dishes";
+import { baseOf, sizeOf, sizesOf } from "@/lib/dishes";
 import { flyToCart } from "@/lib/fly";
 
 export type Dish = {
@@ -63,6 +63,11 @@ function MenuOf({ id, profile }: { id: string; profile: Profile }) {
       (thrown: ApiError) => latest() && setProblem(thrown),
     );
   }, [id]);
+  // A link to a part of the menu, which wasn't there yet when the page opened.
+  const isOpen = menu !== undefined;
+  useEffect(() => {
+    if (isOpen && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, [isOpen]);
   // What is safe also depends on the allergies said in chat, which are on the cart.
   const { city, address, diet, allergens } = profile;
   useEffect(() => void load(), [load, city, address, diet, allergens.join(), cart?.exclusions?.join()]);
@@ -185,13 +190,13 @@ const SECTIONS = [
 ];
 const sectionOf = ({ blocked_reason, veg_type }: Dish) => (blocked_reason ? "blocked" : veg_type);
 
-/** A menu in sections, with links to them that stay in reach. */
+/** A menu in sections, with links to them. */
 export function DishList({ dishes, ...card }: DishListProps) {
   const cards = cardsOf(dishes);
   const sections = SECTIONS.map((section) => ({ ...section, cards: cards.filter(([first]) => sectionOf(first!) === section.id) })).filter(({ cards }) => cards.length > 0);
   return (
     <>
-      <nav aria-label="Menu sections" className="row-scroll glass sticky top-20 z-20 mt-6 w-fit max-w-full gap-1 rounded-full p-1">
+      <nav aria-label="Menu sections" className="row-scroll glass mt-6 w-fit max-w-full gap-1 rounded-full p-1">
         {sections.map(({ id, name, cards }) => (
           <a key={id} href={`#${id}`} className="type-small flex h-11 shrink-0 items-center gap-2 rounded-full px-4 font-semibold transition-colors hover:bg-secondary">
             {id === "blocked" ? <ShieldX aria-hidden="true" className="size-4 text-danger" /> : <VegMark type={id as VegType} />}
@@ -202,7 +207,7 @@ export function DishList({ dishes, ...card }: DishListProps) {
       </nav>
       {sections.map(({ id, name, cards }) => (
         <section key={id} aria-labelledby={id} className="mt-8">
-          <h2 id={id} tabIndex={-1} className="type-h2 scroll-mt-40">
+          <h2 id={id} tabIndex={-1} className="type-h2 scroll-mt-24">
             {name}
           </h2>
           {id === "blocked" && <p className="mt-1 text-muted-foreground">Twiggy won’t put these in your cart, whoever asks.</p>}
@@ -224,7 +229,8 @@ function DishCard({ versions, index, inCart, canOrder, adding, refused, elsewher
   const { name, veg_type, jain_friendly, allergens, blocked_reason } = dish;
   const base = baseOf(name);
   const quantity = inCart(dish);
-  const group = useId();
+  const sizes = sizesOf(versions, (version) => version.id === dish.id || inCart(version) > 0);
+  const hasSizes = sizes.length > 1 && !blocked_reason;
   const photo = useRef<HTMLLIElement>(null);
   const others = versions.filter((version) => version.id !== dish.id && inCart(version) > 0);
   function add() {
@@ -252,8 +258,12 @@ function DishCard({ versions, index, inCart, canOrder, adding, refused, elsewher
               {jain_friendly && <span>Jain</span>}
               <Spice level={dish.spice_level} />
               <Rating value={dish.rating} />
-              {!elsewhere && <Minutes value={dish.eta_min} />}
             </p>
+            {!elsewhere && (
+              <p className="type-caption">
+                <Minutes value={dish.eta_min} />
+              </p>
+            )}
           </div>
           <ul aria-label="Allergens" className="flex flex-wrap gap-1">
             {allergens.length === 0 && (
@@ -268,20 +278,22 @@ function DishCard({ versions, index, inCart, canOrder, adding, refused, elsewher
             ))}
           </ul>
           <div className="mt-auto space-y-3 pt-1">
-            {versions.length > 1 && !blocked_reason && (
-              <fieldset>
-                <legend className="sr-only">Size of {base}</legend>
-                <div className="flex flex-wrap gap-2">
-                  {versions.map((version) => (
-                    <ChoiceChip key={version.id} type="radio" name={group} value={version.id} checked={version.id === dish.id} onChange={() => setChosen(version.id)} className="type-small h-9 px-3">
-                      {sizeOf(version.name)} <span className="font-medium tabular-nums opacity-80">{rupees(version.price)}</span>
-                    </ChoiceChip>
-                  ))}
-                </div>
-              </fieldset>
+            {/* It says the price too, so that is not said again below. */}
+            {hasSizes && (
+              <NativeSelect aria-label={`Size of ${base}`} value={dish.id} onChange={({ target }) => setChosen(target.value)} className="w-full font-semibold tabular-nums">
+                {sizes.map(({ version, label }) => (
+                  <NativeSelectOption key={version.id} value={version.id}>
+                    {label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
             )}
             <div className="flex min-h-11 items-center justify-between gap-3">
-              <span className={cn("type-figure text-xl", blocked_reason && "text-muted-foreground")}>{rupees(dish.price)}</span>
+              {hasSizes ? (
+                <span className="type-small text-muted-foreground">{quantity > 0 ? "In your cart" : `${sizes.length} to choose from`}</span>
+              ) : (
+                <span className={cn("type-figure text-xl", blocked_reason && "text-muted-foreground")}>{rupees(dish.price)}</span>
+              )}
               {!blocked_reason &&
                 canOrder &&
                 (quantity > 0 ? (

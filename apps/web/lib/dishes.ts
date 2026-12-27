@@ -4,6 +4,21 @@ const SIZE = / \((Regular|Large|Special|Combo)\)$/;
 export const baseOf = (name: string) => name.replace(SIZE, "");
 export const sizeOf = (name: string) => SIZE.exec(name)?.[1] ?? "Standard";
 
+type Version = { name: string; price: number; rating: number };
+/**
+ * The versions of one dish, each with a label of its own: its size and price, and its rating where the dataset has the same size at the same
+ * price twice. Two that even share that look the same to anyone, so only one is offered: the one that `isTaken`, or else the first.
+ */
+export function sizesOf<V extends Version>(versions: V[], isTaken: (version: V) => boolean) {
+  const sizeAndPrice = ({ name, price }: V) => `${sizeOf(name)} · ₹${price.toLocaleString("en-IN")}`;
+  return [...Map.groupBy(versions, sizeAndPrice)].flatMap(([label, alike]) =>
+    [...Map.groupBy(alike, ({ rating }) => rating)].map(([rating, twins], _, all) => ({
+      version: twins.find(isTaken) ?? twins[0]!,
+      label: all.length > 1 ? `${label} · ${rating} ★` : label,
+    })),
+  );
+}
+
 type Credit = { title: string; author: string; page: string; license: string; licenseUrl: string };
 
 /** One photo per dish, all from Wikimedia Commons and approved by the owner (D77, D112). Cut to a square of 320 px. */

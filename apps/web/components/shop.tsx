@@ -1,13 +1,14 @@
 "use client";
 
+import { Popover } from "@base-ui/react/popover";
 import { cn } from "cn";
-import { ChevronDown, Search, SearchX, ShieldCheck, Star, X } from "lucide-react";
+import { ChevronDown, Lock, Search, SearchX, ShieldCheck, Star, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CartBar } from "@/components/cart";
 import { DishPhoto, PhotoCredits } from "@/components/dish-photo";
 import { SEARCH_ID } from "@/components/header";
-import type { Restaurant } from "@/components/restaurant-facts";
+import { Minutes, type Restaurant } from "@/components/restaurant-facts";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -85,7 +86,7 @@ export function Shop({ profile }: { profile: Profile }) {
   useEffect(() => {
     let current = true;
     setLoading(true);
-    void callApi<Found>("POST", "/api/restaurants/search", inputOf(asked))
+    void callApi<Found>("POST", "/api/restaurants/search", inputOf(diet === "nonveg" ? asked : { ...asked, veg_only: false }))
       .then((found) => ({ found }), (error: ApiError) => ({ error: whyNot(error) }))
       .then((next) => {
         if (!current) return; // something else was asked since
@@ -170,9 +171,13 @@ export function Shop({ profile }: { profile: Profile }) {
         </div>
 
         <div role="group" aria-label="Filters" className="row-scroll -mx-4 mt-2 gap-2 px-4 py-2 sm:-mx-6 sm:flex-wrap sm:px-6">
-          <Chip pressed={asked.veg_only} onClick={() => ask({ veg_only: !asked.veg_only })}>
-            <VegMark type="veg" /> Veg only
-          </Chip>
+          {diet === "nonveg" ? (
+            <Chip pressed={asked.veg_only} onClick={() => ask({ veg_only: !asked.veg_only })}>
+              <VegMark type="veg" /> Veg only
+            </Chip>
+          ) : (
+            <LockedVeg egg={diet === "eggetarian"} />
+          )}
           {Object.entries(FILTERS).map(([filter, { name, options }]) => {
             const on = asked[filter as Filter];
             return (
@@ -250,6 +255,27 @@ export function Shop({ profile }: { profile: Profile }) {
   );
 }
 
+/** For someone whose profile already leaves out meat, "Veg only" would seem to do nothing. So this says why, on a tap as well as under the mouse. */
+const LockedVeg = ({ egg }: { egg: boolean }) => (
+  <Popover.Root>
+    <Popover.Trigger openOnHover delay={150} className={cn(buttonVariants({ variant: "secondary" }), "rounded-full border-border")}>
+      <VegMark type="veg" /> {egg ? "Veg and egg" : "Veg"} · from your profile <Lock aria-hidden="true" className="size-4 text-muted-foreground" />
+    </Popover.Trigger>
+    <Popover.Portal>
+      <Popover.Positioner sideOffset={8} align="start" collisionPadding={16} className="z-50">
+        <Popover.Popup className="type-small glass glass-over max-w-72 animate-rise space-y-2 rounded-lg p-4 text-foreground">
+          <Popover.Description>
+            {egg ? "Dishes with meat or fish never show for you." : "Dishes with meat, fish or egg never show for you."} Your profile says so, so there is nothing to switch on here.
+          </Popover.Description>
+          <Link href="/profile" className="inline-flex min-h-6 items-center rounded-sm font-semibold text-link underline underline-offset-4">
+            Change your profile
+          </Link>
+        </Popover.Popup>
+      </Popover.Positioner>
+    </Popover.Portal>
+  </Popover.Root>
+);
+
 /** What suits the hour, and what the user always has. They come together, in a place kept for them, so that the page below doesn't move. */
 function Ideas({ profile, onShow }: { profile: Profile; onShow: (query: string) => void }) {
   const suggestion = useSuggestion(profile);
@@ -299,9 +325,6 @@ const RestaurantCard = ({ restaurant: { id, name, cuisine, price_band, rating, e
             </div>
           )}
         </div>
-        <Badge tone="photo" className="type-small absolute top-3 left-3 px-3 font-bold tabular-nums">
-          {eta_min} min
-        </Badge>
         <div className="flex flex-1 flex-col gap-3 p-4">
           <div>
             <div className="flex items-start justify-between gap-3">
@@ -310,14 +333,17 @@ const RestaurantCard = ({ restaurant: { id, name, cuisine, price_band, rating, e
                   {name}
                 </Link>
               </h3>
-              <Badge tone="success" className="tabular-nums">
-                <Star aria-hidden="true" className="fill-current" />
+              <Badge className="tabular-nums">
+                <Star aria-hidden="true" className="fill-current text-star" />
                 <span className="sr-only">Rated</span> {rating}
               </Badge>
             </div>
             <p className="text-muted-foreground">
               {cuisine} · <span aria-hidden="true">{"₹".repeat(price_band)}</span>
               <span className="sr-only">Price level {price_band} of 3</span>
+            </p>
+            <p className="type-caption mt-1">
+              <Minutes value={eta_min} />
             </p>
           </div>
           <ul className="flex-1 space-y-1">

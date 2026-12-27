@@ -3,7 +3,7 @@ import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import dishes from "../../../data/dishes.json" with { type: "json" };
-import { baseOf, PHOTOS, photoOf, sizeOf, WITHOUT_PHOTO } from "../../web/lib/dishes.ts";
+import { baseOf, PHOTOS, photoOf, sizeOf, sizesOf, WITHOUT_PHOTO } from "../../web/lib/dishes.ts";
 
 const PUBLIC = join(import.meta.dirname, "../../web/public");
 const names = [...new Set(dishes.map(({ name }) => baseOf(name)))];
@@ -34,4 +34,23 @@ test("all versions of a dish share its photo, and one without a photo has none",
   expect(sizeOf("Veg Thali (Coastal) (Large)")).toBe("Large");
   expect(sizeOf("Veg Thali (Coastal)")).toBe("Standard");
   expect(photoOf("Chocolate Brownie (Special)")).toBeUndefined();
+});
+
+test("no menu offers the same label twice, and only two that look the same in every way become one (D130)", () => {
+  const cards = [...Map.groupBy(dishes, ({ restaurant_id, name }) => `${restaurant_id} ${baseOf(name)}`).values()];
+  let offered = 0;
+  for (const versions of cards) {
+    const labels = sizesOf(versions, () => false).map(({ label }) => label);
+    expect(new Set(labels).size, `${versions[0]!.restaurant_id} ${versions[0]!.name}`).toBe(labels.length);
+    offered += labels.length;
+  }
+  expect(dishes.length - offered).toBeLessThan(30);
+});
+
+test("a size is told apart by its price, then its rating, and one that is in the cart stays", () => {
+  const plain = { id: "a", name: "Kadai Paneer", price: 300, rating: 4 };
+  const labels = (...versions: (typeof plain)[]) => sizesOf(versions, () => false).map(({ label }) => label);
+  expect(labels(plain, { ...plain, id: "b", price: 1250 }, { ...plain, id: "c", name: "Kadai Paneer (Large)" })).toEqual(["Standard · ₹300", "Standard · ₹1,250", "Large · ₹300"]);
+  expect(labels(plain, { ...plain, id: "b", rating: 4.5 })).toEqual(["Standard · ₹300 · 4 ★", "Standard · ₹300 · 4.5 ★"]);
+  expect(sizesOf([plain, { ...plain, id: "b" }], ({ id }) => id === "b").map(({ version }) => version.id)).toEqual(["b"]);
 });
