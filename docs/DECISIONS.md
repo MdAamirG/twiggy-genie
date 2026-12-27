@@ -679,7 +679,7 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Context:** anyone who calls Render directly can write the visitor's address themselves. D47 therefore also limits the connecting
   address, at 100 times one visitor's limit. For Genie that would be 4,000 messages a day, and the two Gemini models have quota for
   about 200.
-- **Decision:** for Genie the factor is 3, both for the 10 a minute and for `GENIE_DAILY_LIMIT` a day. One forger gets at most 120 messages.
+- **Decision (the factor is 25 since D127):** for Genie the factor is 3, both for the 10 a minute and for `GENIE_DAILY_LIMIT` a day. One forger gets at most 120 messages.
 - **Trade-off:** everyone whose requests reach us through the same Vercel address shares those 120. Raising `GENIE_DAILY_LIMIT` raises both.
 - **The visitor is counted first,** so someone who goes on past their own limit uses up nobody else's share. The minute is counted before
   the day, so messages that come too fast don't use up the day.
@@ -1238,3 +1238,38 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Privacy:** home is rounded to about 100 m before OSRM sees it, with no name, order or address.
 - **Nothing about the order depends on it.** Times come from the simulator, `track_order` is unchanged, and the page works without the route.
 - **Trade-off:** two more outside services, both free and without a promise to be there, which is why each has a fallback. The rider's speed is even along the way, not that of real traffic.
+
+### D127 · 25 visitors can share an address with Genie (changes D68) ✅ 27 Dec
+- **Context:** everyone who comes through Vercel can look like one address, and Genie's factor for a shared address was 3. So 120 messages a day were all that every reviewer had together, and one busy day could lock out the next.
+- **Options:** (a) no limit per address; (b) a limit per account, which costs a forger one sign-up each; (c) a higher factor. **Decision: (c),** 25: 250 messages a minute and 1,000 a day from one address. One visitor still gets 10 and 40.
+- **Trade-off:** somebody who forges `X-Forwarded-For` can now spend 1,000 messages a day instead of 120. That can use up the free quota of the models, but breaks no rule and costs no money.
+
+### D128 · One action colour, and green only for what is safe (details of D125) ✅ 27 Dec
+- **Context:** buttons were teal on light and apricot on dark, and green marked live orders and success as well as safe dishes. So green said nothing.
+- **Decision:** a button is the same teal in both themes, and only the surfaces change. Green is kept for what our checks found safe, and for the square veg mark. Ratings are neutral with an amber star.
+- **Quick start is the filled button** in the header and the hero, because it is the same action. Logging in as a demo user is outlined.
+- **Trade-off:** links on dark need a lighter teal of their own (`--link`), since the button's teal is too dark for text there.
+
+### D129 · One sentence for the delivery time, and who is here without a 401 ✅ 27 Dec
+- **Context:** cards said "36 min" and the tracker counted down from 3:40. Also, asking who is logged in answered 401 to every visitor, which the browser shows as an error.
+- **Decision:** the page always says "About 36 min (about 3 min in this demo)". `GET /api/session` gives the profile or null, always with 200, and `SIM_SPEED`, from which the page works out the second number.
+- **The estimate can be a minute off,** because cooking has a floor (D124) and a card doesn't know how long its dish cooks. A test holds it to 1.25 minutes of core's own clock, over every cooking time in the dataset. The tracker is exact.
+- **With an older API** the page asks `/api/profile` as before and leaves the demo time out.
+
+### D130 · Sizes are told apart by price, then rating ✅ 27 Dec
+- **Context:** the dataset has the same dish and size more than once in a restaurant, such as two Kadai Paneer without a size, so the picker showed "Standard" twice.
+- **Decision:** one dropdown with "Standard · ₹272", and the rating where the price is the same too. Of two that agree in everything a customer can see, one is shown. The ids stay as they are, and tools still see every row.
+- **Trade-off:** the second of two exact twins can't be ordered from the menu page, only from an assistant.
+
+### D131 · Guests are dared to break the rules ✅ 27 Dec
+- **Context:** the checks are the point of Twiggy, but a new guest only sees dishes that passed them.
+- **Decision:** guests and demo users get a card, once per account and browser, with a well-known dish they can't have from a restaurant in their city, and a link to where it is refused. Genie's suggestions have the same dish.
+- **The dishes are a list in the web app,** and only an idea for what to ask. Core refuses them, in the menu, the cart and the chat. A test checks each against the dataset and core, for every city, diet and allergy.
+
+### D132 · One line per order in the chat (changes D79) ✅ 27 Dec
+- **Decision:** what an order does next replaces its line, where it stood, instead of adding one. The line links to the order. As before, the server never sees it, so it can't change what a yes means.
+- **An old chat opens at its top,** with a button to its latest message. The page follows the chat only after the user says something.
+
+### D133 · The wall of dishes is mostly in colour ✅ 27 Dec
+- **Context:** for a vegetarian, half of the landing page's photos were grey, so the first thing one saw was food that looked bad.
+- **Decision:** eight dishes that suit all three demo users, and the ones that don't once each: three for the vegetarian and three for the Jain user, with the reason on them. The test that checks these dishes against core now counts them too.

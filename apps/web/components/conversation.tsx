@@ -27,7 +27,7 @@ import { ApiError, callApi, CHAT_KEY, errorFrom, forgetChat, type Profile } from
 import { type Preview, rupees } from "@/lib/cart";
 import { baseOf } from "@/lib/dishes";
 import { temptingFor } from "@/lib/forbidden";
-import { type News, withNews } from "@/lib/order";
+import { type News, withNews } from "@/lib/news";
 import { whyFits } from "@/lib/why";
 
 /** What Genie asked, with a button for each answer. A tap sends the button's message, as if it had been typed. */

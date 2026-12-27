@@ -36,11 +36,6 @@ export function newsOf({ status, restaurant: { name } }: Pick<Order, "status" | 
   return `${name} has your order.`;
 }
 
-export type News = { order_id: string; /** How many messages came before it. */ after: number; text: string };
-/** What an order did last takes the place of what it did before, where that stood (D132). */
-export const withNews = (lines: News[], line: News) =>
-  lines.some(({ order_id }) => order_id === line.order_id) ? lines.map((old) => (old.order_id === line.order_id ? { ...old, text: line.text } : old)) : [...lines, line];
-
 export const isActive = ({ status }: Pick<Order, "status">) => status !== "DELIVERED" && status !== "CANCELLED";
 /** Core decides (D31). This only hides the button once it is no use. */
 export const canCancel = ({ status }: Order) => isActive({ status }) && status !== "OUT_FOR_DELIVERY";

@@ -313,7 +313,7 @@ describe("sessions", () => {
       const res = await api.send("GET", "/api/session", { cookie });
       expect(res.status).toBe(200);
       expect(res.headers.get("cache-control")).toBe("no-store");
-      return res.json() as Promise<unknown>;
+      return res.json();
     };
     expect(await ask(cookie)).toMatchObject({ profile: { email }, sim_speed: 1 });
     expect(await ask()).toEqual({ profile: null, sim_speed: 1 });

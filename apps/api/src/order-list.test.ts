@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from "vitest";
-import { withNews } from "../../web/lib/order.ts";
+import { withNews } from "../../web/lib/news.ts";
 import { startApi } from "./testing.ts";
 
 const api = await startApi();

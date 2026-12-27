@@ -148,3 +148,5 @@ live link.
 - The web app was redesigned with one design system, light and dark (D125): landing, Quick start, shop, menu, Genie with photo cards and a side panel, checkout, groups, profile.
 - The rider drives on real roads on a 3D map (D126). Walked through on the preview at desktop and phone size, from the landing page to
   a delivery, with voice through a stand-in for the microphone. The faster delivery and the road route were checked locally, because a preview uses the live API.
+- A last polish from the owner's list of 23 points (D127 to D133): Genie's shared limit, one delivery time everywhere, a size picker without twins, a welcome card, a cart bar, one line per order in the chat, a map that waits for its streets, and
+  one action colour. The contrast of every small text was measured against the pixels behind it, in both themes.
