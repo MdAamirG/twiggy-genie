@@ -25,7 +25,7 @@ beforeEach(() => {
 /** Orders D0001: 10 minutes to cook, and the rider leaves after 12. */
 async function order(profile: object = {}) {
   const bearer = await api.evalToken(profile);
-  const post = (path: string, body: object = {}) => api.send("POST", path, { bearer, body }).then((res) => res.json() as Promise<Record<string, string>>);
+  const post = async (path: string, body: object = {}) => (await (await api.send("POST", path, { bearer, body })).json()) as Record<string, string>;
   await post("/api/cart/items", { dish_id: "D0001" });
   const { confirmation_id } = await post("/api/orders/preview");
   const { order_id } = await post("/api/orders", { confirmation_id });

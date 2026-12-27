@@ -6,7 +6,7 @@ import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { CUISINE_WORDS } from "../../../packages/core/src/query.ts";
 import { connectSteps } from "../../web/lib/connect.ts";
 import * as web from "../../web/lib/options.ts";
-import { SAMPLE_MENU } from "../../web/lib/sample-menu.ts";
+import { SAMPLE_ORDER, WALL } from "../../web/lib/sample-menu.ts";
 import { startApi } from "./testing.ts";
 
 const api = await startApi();
@@ -557,21 +557,25 @@ describe("demo users", () => {
     expect(logins(web.DEMO_USERS)).toEqual(logins(DEMO_USERS));
   });
 
-  test("the landing page's menu is real, and strikes out exactly what each of them can't have", async () => {
+  test("the landing page tells the truth about who can have which dish, and about Genie's example", async () => {
     await ensureDemoUsers(api.db, NOON);
+    const words = { "has peanuts": "Contains peanut.", "not vegetarian": "Doesn't fit a veg diet.", "not Jain": "Doesn't fit a jain diet." };
+    const all = await api.db.select().from(dishes);
+    type Menu = { dishes: { id: string; blocked_reason?: string }[] };
     for (const { email, password } of DEMO_USERS) {
       const cookie = cookieOf(await logIn(email, password));
-      const menu = (await json(api.send("GET", `/api/restaurants/${SAMPLE_MENU.id}/menu`, { cookie }))) as {
-        restaurant: { name: string };
-        dishes: { id: string; name: string; price: number; blocked_reason?: string }[];
-      };
-      expect(menu.restaurant.name).toBe(SAMPLE_MENU.name);
-      for (const { id, name, price, not_for } of SAMPLE_MENU.dishes) {
-        const dish = menu.dishes.find((real) => real.id === id);
-        expect(dish).toMatchObject({ name, price });
-        const words = { "has peanuts": "Contains peanut.", "not vegetarian": "Doesn't fit a veg diet.", "not Jain": "Doesn't fit a jain diet." };
+      const menuOf = async (id: string) => (await json(api.send("GET", `/api/restaurants/${id}/menu`, { cookie }))) as Menu;
+      for (const { name, not_for } of WALL) {
+        const one = all.find((dish) => dish.name.startsWith(name))!;
+        const dish = (await menuOf(one.restaurant_id)).dishes.find(({ id }) => id === one.id);
         expect(dish?.blocked_reason, `${name} for ${email}`).toBe(words[not_for?.[email] as keyof typeof words]);
       }
+      if (email !== DEMO_USERS[0]!.email) continue;
+      const { restaurant, dish, request } = SAMPLE_ORDER;
+      // The first thing that search finds is what the example shows.
+      const found = (await json(api.send("POST", "/api/search", { cookie, body: { query: request } }))) as { restaurants: { dishes: object[] }[] };
+      expect(found.restaurants[0]).toMatchObject(restaurant);
+      expect(found.restaurants[0]!.dishes[0]).toMatchObject(dish);
     }
   });
 

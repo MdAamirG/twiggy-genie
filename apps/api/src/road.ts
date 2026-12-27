@@ -9,7 +9,7 @@ const MOST_POINTS = 5000;
 const isPoint = (point: unknown): point is [number, number] => Array.isArray(point) && point.length === 2 && point.every((degrees) => typeof degrees === "number" && Number.isFinite(degrees));
 
 /** Ways by road from OSRM's public demo server (D126). */
-export function osrm({ get = fetch as typeof fetch, apart = APART_MS } = {}): Road {
+export function osrm({ get = fetch, apart = APART_MS } = {}): Road {
   let last: Promise<unknown> = Promise.resolve();
 
   async function load(from: Parameters<Road>[0], to: Parameters<Road>[1]) {
