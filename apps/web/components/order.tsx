@@ -8,7 +8,7 @@ import { CartLines } from "@/components/cart-panel";
 import { Dialog } from "@/components/dialog";
 import { Member } from "@/components/session";
 import { RiderMap } from "@/components/rider-map";
-import { StageBar, Timeline } from "@/components/timeline";
+import { Log, StageBar } from "@/components/timeline";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Ambient, Card, EmptyState, Skeleton } from "@/components/ui/surface";
@@ -169,8 +169,8 @@ function OrderOf({ id }: { id: string }) {
         {!onMap && <div className="mb-8 max-w-xl">{headline}</div>}
         <div className="grid items-start gap-6 md:grid-cols-2">
           <Card className="space-y-4 p-6">
-            <h2 className="type-h3">Progress</h2>
-            <Timeline order={order} />
+            <h2 className="type-h3">So far</h2>
+            <Log order={order} />
             {canCancel(order) && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4">
                 <Button variant="destructive" onClick={() => setAsking(true)}>

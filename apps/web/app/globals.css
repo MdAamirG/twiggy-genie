@@ -487,6 +487,10 @@ dialog[open]::backdrop {
   background: url("/rider/sheet.webp") no-repeat;
   filter: drop-shadow(0 6px 6px oklch(0.15 0.02 60 / 0.35));
 }
+.rider.waiting > div {
+  scale: 0.6;
+  transform-origin: 50% 79.4%; /* where the wheels touch the ground */
+}
 .rider.riding > div {
   animation: var(--animate-bob);
 }

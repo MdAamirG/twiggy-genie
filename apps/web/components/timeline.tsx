@@ -38,7 +38,21 @@ export function Timeline({ order }: { order: Order }) {
   );
 }
 
-/** The same stages in one line, for the card over the map. The words are in the timeline and the heading, so this is only a picture of them. */
+/** When each stage was reached. What is still to come is on the bar above the map. */
+export const Log = ({ order }: { order: Order }) => (
+  <ol className="space-y-2">
+    {stagesOf(order)
+      .filter(({ reached }) => reached)
+      .map(({ status, at }) => (
+        <li key={status} className="flex gap-4">
+          <span className="w-20 shrink-0 text-muted-foreground tabular-nums">{at && clockTime(at)}</span>
+          {STATUS_NAMES[status]}
+        </li>
+      ))}
+  </ol>
+);
+
+/** The stages in one line, for the card over the map. The words are in the log and the heading, so this is only a picture of them. */
 export function StageBar({ order }: { order: Order }) {
   const stages = stagesOf(order);
   return (

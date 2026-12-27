@@ -18,6 +18,8 @@ const ASIDE = 28;
 const FRAME_MS = 1000 / 45;
 /** For people who asked for less movement, the rider only changes place now and then. */
 const STILL_STEP_MS = 4000;
+/** How long the streets may take before the map shows without all of them. */
+const TILES_MS = 4000;
 /** How long the style may take before the flat map takes over. */
 const PATIENCE_MS = 9000;
 
@@ -30,13 +32,13 @@ const turn = (from: number, to: number, by: number) => from + ((((to - from + 54
 type Scene = { draw: (path: Point[]) => void; go: (status: MapProps["status"]) => void };
 
 /** The streets in three dimensions, with the rider on the road and a camera that follows. Calls `onFail` where that can't be drawn. */
-export function RideMap({ route, path, status, ahead, onFail, onTilesMissing }: MapProps & { onFail: () => void }) {
+export function RideMap({ route, path, status, ahead, onFail, onTilesMissing, onReady }: MapProps & { onFail: () => void }) {
   const element = useRef<HTMLDivElement>(null);
   const scene = useRef<Scene>(undefined);
   const dark = useDark();
-  const latest = useRef({ path, status, ahead, onFail, onTilesMissing });
+  const latest = useRef({ path, status, ahead, onFail, onTilesMissing, onReady });
   useEffect(() => {
-    latest.current = { path, status, ahead, onFail, onTilesMissing };
+    latest.current = { path, status, ahead, onFail, onTilesMissing, onReady };
   });
 
   const { from, to, leaves_at, arrives_at } = route;
@@ -172,8 +174,15 @@ export function RideMap({ route, path, status, ahead, onFail, onTilesMissing }: 
           phase = status === "DELIVERED" ? "arrived" : status === "OUT_FOR_DELIVERY" ? "riding" : "waiting";
           rider.setOffset(phase === "riding" ? onRoad : beside);
           figure.classList.toggle("riding", phase === "riding");
+          figure.classList.toggle("waiting", phase === "waiting");
           home.classList.toggle("arrived", phase === "arrived");
-          if (still || phase === "waiting") return overview(before === phase ? 0 : 800);
+          if (still || phase === "waiting") overview(before === phase ? 0 : 800);
+          if (phase === "waiting") {
+            // Behind the restaurant, seen from home: on the way itself they would look as if they had left.
+            const isHomeRight = map.project([to.lng, to.lat]).x > map.project([from.lng, from.lat]).x;
+            rider.setOffset([isHomeRight ? -42 : 42, onRoad[1]]);
+          }
+          if (still || phase === "waiting") return;
           if (phase === "arrived") return follow([to.lng, to.lat], 17, 1600);
           follow(along(partOf({ leaves_at, arrives_at }, latest.current.ahead)).at, 16, 2200);
         },
@@ -183,16 +192,22 @@ export function RideMap({ route, path, status, ahead, onFail, onTilesMissing }: 
 
       // A hidden tab gets no frames, so there the map costs nothing.
       let last = performance.now();
+      const drawn = last;
+      let shown = false;
       const frame = (time: number) => {
         if (signal.aborted) return;
         requestAnimationFrame(frame);
+        // Not at once: the map asks for the streets of a new view a moment after it moves there.
+        if (!shown && time - drawn > 300 && (map.areTilesLoaded() || time - drawn > TILES_MS)) {
+          shown = true;
+          latest.current.onReady();
+        }
         if (time - last < (still ? STILL_STEP_MS : FRAME_MS)) return;
         show(Math.min((time - last) / 1000, 0.25));
         last = time;
       };
       show(1);
       requestAnimationFrame(frame);
-      element.current!.dataset.ready = "true";
     }
     build().catch(fail);
     return () => {
@@ -204,5 +219,5 @@ export function RideMap({ route, path, status, ahead, onFail, onTilesMissing }: 
   useEffect(() => scene.current?.draw(path ?? []), [path]);
   useEffect(() => scene.current?.go(status), [status]);
 
-  return <div ref={element} className="absolute! inset-0 opacity-0 transition-opacity duration-500 data-ready:opacity-100" />;
+  return <div ref={element} className="absolute! inset-0" />;
 }
