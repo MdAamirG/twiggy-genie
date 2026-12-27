@@ -48,7 +48,7 @@ export function Header() {
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-1 px-4 sm:gap-2 sm:px-6">
         <Link href="/" aria-label="Twiggy, home" className="mr-1 flex h-11 shrink-0 items-center gap-2 rounded-sm text-primary">
           <Lamp className="h-8" />
-          <span className={cn("type-h2", profile && "max-md:hidden")}>Twiggy</span>
+          <span className={cn("type-h2", profile ? "max-md:hidden" : "max-sm:text-[1.375rem]")}>Twiggy</span>
         </Link>
         {profile && (
           <Button variant="ghost" className="min-w-0 shrink justify-start px-2 font-normal" onClick={openAddress}>
@@ -73,7 +73,7 @@ export function Header() {
         <nav aria-label="Main" className="ml-auto flex items-center gap-1">
           {profile && [GENIE, ORDERS].map((page) => <NavLink key={page.href} {...page} />)}
           {profile === null && (
-            <Link href="/login" className={buttonVariants({ variant: "ghost", className: "max-sm:px-3" })}>
+            <Link href="/login" className={buttonVariants({ variant: "ghost", className: "max-sm:px-2" })}>
               Log in
             </Link>
           )}
@@ -93,7 +93,7 @@ export function Header() {
             </>
           )}
           {profile === null && (
-            <Link href="/start" className={buttonVariants({ className: "max-sm:px-3" })}>
+            <Link href="/start" className={buttonVariants({ className: "max-sm:px-2.5" })}>
               Quick start
             </Link>
           )}
