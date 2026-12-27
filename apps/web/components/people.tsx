@@ -25,7 +25,7 @@ const MOST_AVATARS = 5;
 
 /** Who was in a group order, the host first. */
 export const PeopleRow = ({ people }: { people: Person[] }) => (
-  <div className="flex items-center gap-2">
+  <div className="flex items-center gap-2 py-1">
     <ul aria-label="Who ordered" className="flex -space-x-2">
       {people.slice(0, MOST_AVATARS).map(({ name, is_you }, index) => (
         <li key={index}>
