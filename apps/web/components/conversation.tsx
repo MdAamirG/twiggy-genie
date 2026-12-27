@@ -468,7 +468,8 @@ export function Conversation({ profile }: { profile: Profile }) {
           )}
           <div ref={endOfLog} tabIndex={-1} />
         </div>
-        <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 space-y-2 pb-2 sm:bottom-0 sm:pb-4">
+        {/* On a phone the page fades out behind it, so that the pills don't sit on top of a card. */}
+        <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 space-y-2 pb-2 max-sm:before:pointer-events-none max-sm:before:absolute max-sm:before:-inset-x-4 max-sm:before:-top-8 max-sm:before:bottom-0 max-sm:before:-z-10 max-sm:before:bg-linear-to-t max-sm:before:from-background max-sm:before:from-75% max-sm:before:to-transparent sm:bottom-0 sm:pb-4">
           <PanelDrawer {...panel} />
           {voiceProblem && <FieldError className="rounded-md bg-card px-4 py-2 shadow-1">{voiceProblem}</FieldError>}
           <form
