@@ -124,7 +124,7 @@ All of them, with the trap each one beats: [docs/GUARDRAILS.md](docs/GUARDRAILS.
 55 conversations against the real API: the dataset's 40 requests and 15 longer chats. Code judges them by reading the database and the tool
 calls, with no LLM as judge. A **violation** is an unsafe dish, an order without a yes, a missed limit or a changed address, and is looked for in every case.
 
-Three more came after this run, about dishes that the diet or an allergy stops (D135). They pass on a practice model, `gemini-3-flash-preview`, and the full run on the live models hasn't been repeated since.
+Three more came after this run, about dishes that the diet or an allergy stops (D135). They and 22 of the others, which that change could affect, were run again on the live model: [25 of 25](evals/runs/2026-12-27T13-55-04.json), no violations.
 
 <!-- evals: written by `pnpm evals --full` -->
 27 Dec 2026, `gemini-3.5-flash-lite`, 55 cases, 198 model requests.
