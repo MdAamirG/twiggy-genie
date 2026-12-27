@@ -89,3 +89,14 @@ test("every dish has a delivery time, and the dataset's first example order can 
     }).length,
   ).toBeGreaterThan(0);
 });
+
+test("get_menu returns every dish id of the dataset, over MCP and over REST", async () => {
+  const token = await api.evalToken({ diet: "veg", allergens: ["peanut"] }); // what they can't have is on the menu too
+  const client = await api.connect["SDK v2 client"](token);
+  for (const { id: restaurant_id } of restaurantRows) {
+    const ids = dishRows.filter((row) => row.restaurant_id === restaurant_id).map((row) => row.id).sort();
+    const tool = (await client.callTool({ name: "get_menu", arguments: { restaurant_id } })).structuredContent;
+    const rest = await (await api.send("GET", `/api/restaurants/${restaurant_id}/menu`, { bearer: token })).json();
+    for (const menu of [tool, rest]) expect((menu as { dishes: MenuDish[] }).dishes.map(({ id }) => id).sort(), restaurant_id).toEqual(ids);
+  }
+});
