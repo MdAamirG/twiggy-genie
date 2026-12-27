@@ -76,7 +76,7 @@ const WANTED_KEY = "after-login";
 export const wantedPage = () => sessionStorage.getItem(WANTED_KEY) ?? "/";
 
 /** Only for logged-in users. Anyone else is sent to the login page, and back once they have logged in. */
-export function Member({ children }: { children: (profile: Profile) => ReactNode }) {
+export function Member({ waiting, children }: { waiting?: ReactNode; children: (profile: Profile) => ReactNode }) {
   const router = useRouter();
   const { profile } = useSession();
   useEffect(() => {
@@ -88,12 +88,14 @@ export function Member({ children }: { children: (profile: Profile) => ReactNode
   return profile ? (
     children(profile)
   ) : (
-    <Page>
-      <Loading label="One moment…" className="space-y-4">
-        <Skeleton className="h-12 w-2/3" />
-        <Skeleton className="h-6 w-1/2" />
-        <Skeleton className="h-64 rounded-lg" />
-      </Loading>
-    </Page>
+    (waiting ?? (
+      <Page>
+        <Loading label="One moment…" className="space-y-4">
+          <Skeleton className="h-12 w-2/3" />
+          <Skeleton className="h-6 w-1/2" />
+          <Skeleton className="h-64 rounded-lg" />
+        </Loading>
+      </Page>
+    ))
   );
 }

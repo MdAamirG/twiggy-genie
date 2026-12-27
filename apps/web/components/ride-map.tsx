@@ -124,7 +124,7 @@ export function RideMap({ route, path, status, ahead, onFail, onTilesMissing }: 
       Object.assign(sprite.style, { width: `${RIDER.size}px`, height: `${RIDER.size}px`, backgroundSize: `${RIDER.columns * RIDER.size}px auto` });
       figure.append(sprite);
       const onRoad: [number, number] = [0, -RIDER.size * RIDER.ground];
-      const beside: [number, number] = [64, onRoad[1]]; // parked next to the restaurant's pin
+      const beside: [number, number] = [64, onRoad[1]]; // parked next to a pin
       const rider = new Marker({ element: figure, anchor: "top", offset: beside });
 
       let phase: "waiting" | "riding" | "arrived" = "waiting";
@@ -170,7 +170,7 @@ export function RideMap({ route, path, status, ahead, onFail, onTilesMissing }: 
         go: (status) => {
           const before = phase;
           phase = status === "DELIVERED" ? "arrived" : status === "OUT_FOR_DELIVERY" ? "riding" : "waiting";
-          rider.setOffset(phase === "waiting" ? beside : onRoad);
+          rider.setOffset(phase === "riding" ? onRoad : beside);
           figure.classList.toggle("riding", phase === "riding");
           home.classList.toggle("arrived", phase === "arrived");
           if (still || phase === "waiting") return overview(before === phase ? 0 : 800);

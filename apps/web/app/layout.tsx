@@ -12,9 +12,10 @@ import { THEME_COOKIE, themeOf } from "@/lib/theme";
 import { cn } from "cn";
 import "./globals.css";
 
-// Anek is by Ek Type in Mumbai, like the fonts before it. The ₹ sign is in "latin-ext". Next.js serves both from our own address.
-const anek = Anek_Latin({ subsets: ["latin", "latin-ext"], axes: ["wdth"], variable: "--font-anek", preload: true });
-const figtree = Figtree({ subsets: ["latin", "latin-ext"], variable: "--font-figtree" });
+// Anek is by Ek Type in Mumbai, like the fonts before it. Next.js serves both from our own address. Only "latin" is preloaded: the ₹ sign
+// is in "latin-ext", which follows by itself, and preloading 100 KB for it would hold up the scripts.
+const anek = Anek_Latin({ subsets: ["latin"], axes: ["wdth"], variable: "--font-anek" });
+const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree" });
 
 export const metadata: Metadata = {
   title: { default: "Twiggy Genie", template: "%s · Twiggy Genie" },

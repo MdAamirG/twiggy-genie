@@ -164,6 +164,14 @@ function Consent({ question, disabled, onAnswer }: AnswersProps) {
   );
 }
 
+export const Welcome = () => (
+  <div className="space-y-3">
+    <Lamp className="h-16 text-primary" />
+    <h2 className="type-h1">What shall we eat?</h2>
+    <p className="type-lead max-w-[44ch] text-muted-foreground">Say it in English or Hinglish. You always see the exact order before it is placed.</p>
+  </div>
+);
+
 export function Conversation({ profile }: { profile: Profile }) {
   const { setProfile } = useSession();
   const end = useRef<HTMLDivElement>(null);
@@ -407,11 +415,7 @@ export function Conversation({ profile }: { profile: Profile }) {
         >
           {messages.length === 0 && !fetching && (
             <div className="my-auto space-y-8 py-4">
-              <div className="space-y-3">
-                <Lamp className="h-16 animate-pop text-primary" />
-                <h2 className="type-h1">What shall we eat?</h2>
-                <p className="type-lead max-w-[44ch] text-muted-foreground">Say it in English or Hinglish. You always see the exact order before it is placed.</p>
-              </div>
+              <Welcome />
               <ul className="grid gap-3 sm:grid-cols-2">
                 {ideas.map(({ icon: Icon, label, message }, index) => (
                   <li key={label} style={{ "--i": index }} className="stagger">
