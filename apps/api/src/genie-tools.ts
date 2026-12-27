@@ -1,7 +1,7 @@
 // What Genie's model may do: our MCP tools, minus placing orders, plus offering a choice. The checks here are about consent. Safety
 // and prices are core's, behind /mcp.
 import type { createMCPClient } from "@ai-sdk/mcp";
-import { type Allergen, AppError, type AskUser, askUserInput, budgetFor, type Cart, chatAllergies, type Context, forgetExclusions, keepExclusions, type Language, type OfferDishes, notInCart, offerDishesInput, ordersToCancel, restaurantOf, rulesOutPaneer, saidUncheckable, type SwapDish, swapDish, swapDishInput, toAllergens, type User } from "@twiggy/core";
+import { type Allergen, AppError, type AskUser, askUserInput, budgetFor, type Cart, chatAllergies, CLOSEST, type Context, forgetExclusions, keepExclusions, type Language, type OfferDishes, notInCart, offerDishesInput, ordersToCancel, restaurantOf, rulesOutPaneer, saidUncheckable, type SwapDish, swapDish, swapDishInput, toAllergens, type User } from "@twiggy/core";
 import { dynamicTool, type ToolSet } from "ai";
 import { type ActiveOrder, askForConsent, askToCancel, askToReplace, cantCheck, type Clash, type Consent, consentButton, type Placed, type Previewed, type Question, rupees } from "./question.ts";
 
@@ -21,7 +21,7 @@ type Outputs = {
   place_order: Placed;
   track_order: ActiveOrder & { other_active_orders?: { order_id: string; restaurant: string }[] };
   get_menu: { dishes: { id: string; name: string; veg_type: string; spice_level: number; price: number; safe_for_you: boolean }[] };
-  search_restaurants: { restaurants: { name: string; dishes: FoundDish[] }[]; excluded_summary: { count: number } };
+  search_restaurants: { restaurants: { name: string; dishes: FoundDish[] }[]; excluded_summary: { count: number }; hint?: string };
 };
 
 /** Those of the server, for the one change that Genie makes in core itself (D96). */
@@ -134,7 +134,10 @@ export async function genieTools({ client, settings, user, language, now, messag
   let missing: string | undefined;
   const found = new Map<string, Option>();
   type Option = FoundDish & { restaurant: string };
-  const remember = ({ restaurants }: Outputs["search_restaurants"]) => {
+  /** Whether a search has named the closest dish to one that can't be had. */
+  let closest = false;
+  const remember = ({ restaurants, hint }: Outputs["search_restaurants"]) => {
+    closest ||= hint?.includes(CLOSEST) ?? false;
     for (const { name: restaurant, dishes } of restaurants) {
       for (const dish of dishes) found.set(dish.id, { ...dish, restaurant });
     }
@@ -311,6 +314,8 @@ export async function genieTools({ client, settings, user, language, now, messag
     run,
     consentTo,
     isAsking: () => asked !== undefined,
+    /** Whether a reply now would only name the closest dish and leave the user nothing to answer (D118). */
+    isDeadEnd: () => closest && !unseen && !preview && !asked,
     /** Whether the cart has changed and code must still show a preview of it, which saves the model a request (D92). */
     needsPreview: () => unseen,
     /** What code asks now: about the cart or a choice, or else for consent to the preview, if that is still what the cart holds. */

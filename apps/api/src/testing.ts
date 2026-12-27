@@ -70,7 +70,7 @@ export async function startApi({ enforceOpenHours = false, simSpeed = 1, genieDa
 
   const clock = { now: new Date("2026-12-22T12:00:00+05:30") };
   const genie = scriptedModel();
-  const app = createApp({ db: conn.db, now: () => clock.now, enforceOpenHours, confirmTtlSeconds: 300, simSpeed, genieDailyLimit, model: model ?? (() => genie.model) });
+  const app = createApp({ origins: { api: "http://api.test", web: "http://web.test" }, db: conn.db, now: () => clock.now, enforceOpenHours, confirmTtlSeconds: 300, simSpeed, genieDailyLimit, model: model ?? (() => genie.model) });
 
   const post = (path: string, body: unknown) =>
     app.request(path, {

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, auditLog, carts, type Db, eq, notInArray, orderItems, orderPreviews, orders, users } from "@twiggy/db";
+import { and, auditLog, carts, type Db, eq, isNull, notInArray, orderItems, orderPreviews, orders, users } from "@twiggy/db";
 import { z } from "zod";
-import { cartOutput, describeCart, endedWarning, exclude_allergens, keepExclusions, type Line, linesOf, prepMinutes, requireNoBlockedLines } from "./cart.ts";
+import { type Cart, cartOutput, describeCart, endedWarning, exclude_allergens, keepExclusions, type Line, linesOf, prepMinutes, requireNoBlockedLines } from "./cart.ts";
 import type { Context } from "./context.ts";
 import { toExclusions } from "./dietary.ts";
 import { eaterOf } from "./eater.ts";
@@ -61,28 +61,56 @@ export const placeOrderOutput = orderOutput.extend({
 
 const newId = (prefix: string) => `${prefix}_${randomBytes(16).toString("base64url")}`;
 
-/** Changes whenever the user would be agreeing to something else (D22). */
-const cartHash = (lines: Line[], user: User, exclusions: readonly string[]) =>
-  createHash("sha256")
-    .update(
-      JSON.stringify([lines.map(({ dish, quantity }) => [dish.id, quantity, dish.price]), user.address_text, user.lat, user.lng, exclusions]),
-    )
-    .digest("hex");
+/** What is ordered from: the user's own cart, or a group's (D121). Both go through the same checks below. */
+export type Basket = {
+  group_id?: string;
+  /** Makes other calls that change it wait until the transaction ends. */
+  open: (tx: Db, user: User) => Promise<{
+    /** `agreed` changes whenever the user would be agreeing to something else (D22). */
+    load: (ctx: Context) => Promise<{ lines: Line[]; cart: Cart; agreed: unknown }>;
+    /** Once it is ordered. */
+    clear: () => Promise<unknown>;
+  }>;
+};
+
+const ownCart: Basket = {
+  open: async (tx, user) => {
+    const [cartRow] = await tx.select().from(carts).where(eq(carts.user_id, user.id)).for("update");
+    return {
+      load: async (ctx) => {
+        // Without a cart row nothing is locked, so whatever another call adds meanwhile must not be ordered.
+        const lines = cartRow ? await linesOf(tx, ctx.user) : [];
+        const eater = await eaterOf(tx, ctx.user);
+        const cart = describeCart(ctx, lines, eater);
+        requireNoBlockedLines(cart);
+        return { lines, cart, agreed: [lines.map(({ dish, quantity }) => [dish.id, quantity, dish.price]), eater.exclusions] };
+      },
+      clear: async () => cartRow && tx.delete(carts).where(eq(carts.id, cartRow.id)), // takes its lines and exclusions with it
+    };
+  },
+};
+
+const hashOf = (agreed: unknown, { address_text, lat, lng }: User) =>
+  createHash("sha256").update(JSON.stringify([agreed, address_text, lat, lng])).digest("hex");
+
+/** A confirmation is for one basket only. */
+const forBasket = ({ group_id }: Basket) => (group_id === undefined ? isNull(orderPreviews.group_id) : eq(orderPreviews.group_id, group_id));
 
 export async function previewOrder(ctx: Context, input: unknown): Promise<z.output<typeof previewOrderOutput>> {
-  const { db, user, now, confirmTtlSeconds } = ctx;
   const { budget, ...args } = parse(previewOrderInput, input);
   const said = toExclusions(args.exclude_allergens);
   if (said.length > 0) await keepExclusions(ctx, said);
+  return preview(ctx, budget, ownCart);
+}
+
+export function preview(ctx: Context, budget: number | undefined, basket: Basket): Promise<z.output<typeof previewOrderOutput>> {
+  const { db, user, now, confirmTtlSeconds } = ctx;
   return logRefusal(ctx, "preview_order", () =>
     db.transaction(async (tx) => {
       // Waits for an order being placed, or this preview of the same cart would escape being voided by it.
-      const cartRow = await lockCart(tx, user);
-      const lines = cartRow ? await linesOf(tx, user) : [];
+      const { load } = await basket.open(tx, user);
+      const { lines, cart, agreed } = await load(ctx);
       if (lines.length === 0) throw new AppError("CART_EMPTY", "The cart is empty. Add a dish first.");
-      const eater = await eaterOf(tx, user);
-      const cart = describeCart(ctx, lines, eater);
-      requireNoBlockedLines(cart);
       const address = addressOf(user);
 
       const confirmation_id = newId("cf");
@@ -90,7 +118,8 @@ export async function previewOrder(ctx: Context, input: unknown): Promise<z.outp
       await tx.insert(orderPreviews).values({
         confirmation_id,
         user_id: user.id,
-        cart_hash: cartHash(lines, user, eater.exclusions),
+        group_id: basket.group_id,
+        cart_hash: hashOf(agreed, user),
         ack_reasons,
         expires_at: new Date(now.getTime() + confirmTtlSeconds * 1000),
       });
@@ -107,14 +136,16 @@ export async function previewOrder(ctx: Context, input: unknown): Promise<z.outp
 }
 
 /** Places the previewed order, once. A refusal changes nothing, so the confirmation can be used again (D22). */
-export async function placeOrder(ctx: Context, input: unknown): Promise<z.output<typeof placeOrderOutput>> {
+export const placeOrder = (ctx: Context, input: unknown) => place(ctx, input, ownCart);
+
+export async function place(ctx: Context, input: unknown, basket: Basket): Promise<z.output<typeof placeOrderOutput>> {
   const { db, now } = ctx;
   const { confirmation_id, acknowledge_total } = parse(placeOrderInput, input);
   const placed = await logRefusal(ctx, "place_order", () =>
     db.transaction(async (tx) => {
       // Calls at once wait here for each other and for add_to_cart. Everything is read after this, so that a call that
       // waited sees the order the first one placed.
-      const cartRow = await lockCart(tx, ctx.user);
+      const { load, clear } = await basket.open(tx, ctx.user);
       // The profile too: an allergy or address may have been saved while this call waited, and
       // none can be until the order is placed.
       const [saved] = await tx.select().from(users).where(eq(users.id, ctx.user.id)).for("share");
@@ -123,7 +154,7 @@ export async function placeOrder(ctx: Context, input: unknown): Promise<z.output
       const [preview] = await tx
         .select()
         .from(orderPreviews)
-        .where(and(eq(orderPreviews.confirmation_id, confirmation_id), eq(orderPreviews.user_id, user.id)));
+        .where(and(eq(orderPreviews.confirmation_id, confirmation_id), eq(orderPreviews.user_id, user.id), forBasket(basket)));
       if (!preview) {
         throw new AppError("CONFIRMATION_INVALID", "There is no such confirmation, or an order placed since has voided it. Preview the order and ask the user again.");
       }
@@ -137,12 +168,8 @@ export async function placeOrder(ctx: Context, input: unknown): Promise<z.output
         throw new AppError("CONFIRMATION_EXPIRED", "The confirmation has expired. Preview the order and ask the user again.");
       }
 
-      // Without a cart row nothing is locked, so whatever another call adds meanwhile must not be ordered.
-      const lines = cartRow ? await linesOf(tx, user) : [];
-      const eater = await eaterOf(tx, user);
-      const cart = describeCart({ ...ctx, user }, lines, eater);
-      requireNoBlockedLines(cart); // first, because it names the dish
-      if (!cartRow || cartHash(lines, user, eater.exclusions) !== preview.cart_hash) {
+      const { lines, cart, agreed } = await load({ ...ctx, user }); // first, because it names a blocked dish
+      if (hashOf(agreed, user) !== preview.cart_hash) {
         throw new AppError(
           "CART_CHANGED",
           "The cart, a price, an allergy or the delivery address changed after the preview. Preview the order and ask the user again.",
@@ -162,6 +189,7 @@ export async function placeOrder(ctx: Context, input: unknown): Promise<z.output
         id: newId("ord"),
         user_id: user.id,
         confirmation_id,
+        group_id: basket.group_id,
         restaurant_id: restaurant.id,
         total: cart.total,
         address_text: addressOf(user),
@@ -179,8 +207,8 @@ export async function placeOrder(ctx: Context, input: unknown): Promise<z.output
       const used = tx.select({ id: orders.confirmation_id }).from(orders).where(eq(orders.user_id, user.id));
       await tx
         .delete(orderPreviews)
-        .where(and(eq(orderPreviews.user_id, user.id), notInArray(orderPreviews.confirmation_id, used)));
-      await tx.delete(carts).where(eq(carts.id, cartRow.id)); // takes its lines and exclusions with it
+        .where(and(eq(orderPreviews.user_id, user.id), forBasket(basket), notInArray(orderPreviews.confirmation_id, used)));
+      await clear();
       return placeOrderOutput.parse({
         ...cart,
         order_id: order.id,
@@ -196,10 +224,6 @@ export async function placeOrder(ctx: Context, input: unknown): Promise<z.output
   orderChanged(ctx.user.id);
   return placed;
 }
-
-/** Makes other calls that lock this cart wait until the transaction ends. Undefined when the user has no cart. */
-const lockCart = async (tx: Db, user: User) =>
-  (await tx.select().from(carts).where(eq(carts.user_id, user.id)).for("update"))[0];
 
 const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 

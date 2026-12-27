@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import {
   AppError,
+  approveClient,
   type Context,
   createEvalUser,
   createLimiter,
@@ -12,12 +13,16 @@ import {
   logOut,
   profileOf,
   readChat,
+  readRequest,
   revokeToken,
   signUp,
+  suggest,
   toAppError,
   type Turns,
   updateProfile,
+  type User,
   userForToken,
+  type Weather,
 } from "@twiggy/core";
 import type { LanguageModel } from "ai";
 import { type Context as Call, Hono } from "hono";
@@ -25,6 +30,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { chat } from "./chat.ts";
 import { orderEvents } from "./events.ts";
 import { handleMcp } from "./mcp.ts";
+import { metadataUrl, oauthRoutes, type Origins } from "./oauth.ts";
 import { DOCS_PAGE, openApi } from "./openapi.ts";
 import { REST_ROUTES } from "./rest.ts";
 
@@ -55,6 +61,11 @@ const STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 409 | 429 | 500> = {
   TOKEN_NOT_FOUND: 404,
   CHAT_NOT_FOUND: 404,
   NOT_IN_CART: 404,
+  GROUP_NOT_FOUND: 404,
+  GROUP_CLOSED: 409,
+  GROUP_FULL: 409,
+  NOT_JOINED: 403,
+  NOT_THE_HOST: 403,
   RATE_LIMITED: 429,
   INTERNAL_ERROR: 500,
 };
@@ -83,14 +94,17 @@ const genieIsDone = (ends: Date) => {
 
 type Options = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds" | "simSpeed"> & {
   now: () => Date;
+  origins: Origins;
   /** Messages to Genie a day per visitor (D56). */
   genieDailyLimit: number;
   /** What Genie thinks with. Tests pass a scripted one. */
   /** Genie's model, for one turn. */
   model: () => LanguageModel;
+  /** Left out in tests and evals, which then get the suggestion for the hour alone. */
+  weather?: (city: User["city"]) => Promise<Weather | undefined>;
 };
 
-export function createApp({ now, model, genieDailyLimit, ...settings }: Options) {
+export function createApp({ now, origins, model, weather, genieDailyLimit, ...settings }: Options) {
   const { db } = settings;
   const app = new Hono();
   const limit = createLimiter(now);
@@ -118,14 +132,15 @@ export function createApp({ now, model, genieDailyLimit, ...settings }: Options)
   });
 
   // Must not touch the database: it is polled every 5 minutes, which would stop Neon from ever sleeping (D37).
-  app.get("/health", (c) => c.json({ status: "ok" }));
+  // The commit, which Render sets and nothing does locally, tells when a release is live.
+  app.get("/health", (c) => c.json({ status: "ok", commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) }));
 
   // Paths rather than full URLs: behind Render's proxy the request's own URL starts with http.
   app.get("/", (c) =>
     c.json({
       name: "Twiggy API",
       description: "Order food from any AI assistant. Connect an MCP client to /mcp with a bearer token.",
-      links: { health: "/health", mcp: "/mcp", docs: "/api/docs", web: "https://twiggy-genie-web-beta.vercel.app" },
+      links: { health: "/health", mcp: "/mcp", docs: "/api/docs", web: origins.web },
       test_token: {
         method: "POST",
         path: "/api/eval/token",
@@ -189,6 +204,14 @@ export function createApp({ now, model, genieDailyLimit, ...settings }: Options)
     return c.body(null, 204);
   });
 
+  app.route("/", oauthRoutes({ db, now, origins, limitIp }));
+  // Only for someone who is logged in: an assistant can't let in another one.
+  app.post("/api/oauth/request", async (c) => {
+    await loggedIn(c);
+    return c.json(await readRequest(db, await jsonBody(c)));
+  });
+  app.post("/api/oauth/approve", async (c) => c.json(await approveClient(db, now(), await loggedIn(c), await jsonBody(c))));
+
   const bearerToken = (c: Call) => /^Bearer (\S+)$/i.exec(c.req.header("authorization") ?? "")?.[1];
 
   const bearerUser = async (c: Call) => {
@@ -199,7 +222,8 @@ export function createApp({ now, model, genieDailyLimit, ...settings }: Options)
       limit(`token ${token}`, 300);
       return user;
     }
-    c.header("WWW-Authenticate", `Bearer realm="twiggy"${token ? ', error="invalid_token"' : ""}`);
+    // The last part tells an assistant how to get a token by itself (D122).
+    c.header("WWW-Authenticate", `Bearer realm="twiggy"${token ? ', error="invalid_token"' : ""}, resource_metadata="${metadataUrl(c, origins)}"`);
     throw new AppError("UNAUTHORIZED", "Send a valid token in the header: Authorization: Bearer <token>.");
   };
 
@@ -213,10 +237,17 @@ export function createApp({ now, model, genieDailyLimit, ...settings }: Options)
     app.on(method, path, async (c) => {
       const user = await shopper(c);
       const params: Record<string, string> = c.req.param();
-      const input = method === "GET" || Object.keys(params).length > 0 ? params : await optionalBody(c);
+      const body = method === "GET" ? {} : await optionalBody(c);
+      // What the path names can't be changed by the body. A body that isn't an object is left for core to refuse.
+      const input = Object.keys(params).length === 0 ? body : { ...(body as object | undefined), ...params };
       return c.json(await run({ ...settings, user, now: now(), source: "rest" }, input), status);
     });
   }
+
+  app.get("/api/suggestion", async (c) => {
+    const user = await shopper(c);
+    return c.json(await suggest({ ...settings, user, now: now(), source: "rest" }, await weather?.(user.city)));
+  });
 
   app.get("/api/events", async (c) => {
     const user = await shopper(c);

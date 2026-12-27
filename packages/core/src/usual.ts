@@ -20,7 +20,7 @@ export const usualOutput = z.object({
 });
 
 /**
- * The dishes that are in at least two of the user's orders from one restaurant (D81). Cancelled orders don't count. If several restaurants
+ * The dishes that are in at least two of the user's orders from one restaurant (D81). Cancelled orders and group orders don't count. If several restaurants
  * qualify, the one with the most orders wins, then the latest one. It is offered only as far as it can be ordered today.
  */
 export async function usualOrder(ctx: Context): Promise<z.output<typeof usualOutput>> {
@@ -31,7 +31,7 @@ export async function usualOrder(ctx: Context): Promise<z.output<typeof usualOut
     .innerJoin(orderItems, eq(orderItems.order_id, orders.id))
     .innerJoin(dishes, eq(dishes.id, orderItems.dish_id))
     .innerJoin(restaurants, eq(restaurants.id, orders.restaurant_id))
-    .where(and(eq(orders.user_id, user.id), isNull(orders.cancelled_at)))
+    .where(and(eq(orders.user_id, user.id), isNull(orders.cancelled_at), isNull(orders.group_id)))
     .orderBy(desc(orders.placed_at), asc(dishes.id));
 
   const favourites = [...Map.groupBy(rows, ({ restaurant }) => restaurant.id).values()] // the latest restaurant first

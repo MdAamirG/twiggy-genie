@@ -1,5 +1,7 @@
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import {
+  approveOutput,
+  authorizeInput,
   chatInput,
   createTokenInput,
   createTokenOutput,
@@ -11,7 +13,10 @@ import {
   profileOutput,
   readChatInput,
   readChatOutput,
+  requestOutput,
   signUpInput,
+  suggestionInput,
+  suggestionOutput,
 } from "@twiggy/core";
 import { REST_ROUTES } from "./rest.ts";
 
@@ -70,6 +75,15 @@ const ACCOUNT_ROUTES: Documented[] = [
     ...{ method: "DELETE", path: "/api/tokens/:id", tag: "Assistant tokens", security: [SESSION] },
     ...{ summary: "Revoke a token, at once", status: 204 },
   },
+  {
+    ...{ method: "POST", path: "/api/oauth/request", tag: "Assistant tokens", security: [SESSION], input: authorizeInput, output: requestOutput },
+    summary: "Read what an assistant asks for",
+    description: "For the page where the user agrees. Assistants find the rest of OAuth at /.well-known/oauth-protected-resource.",
+  },
+  {
+    ...{ method: "POST", path: "/api/oauth/approve", tag: "Assistant tokens", security: [SESSION], input: authorizeInput, output: approveOutput },
+    ...{ summary: "Let an assistant shop for you", description: "It swaps the code for a token, which you can revoke like any other." },
+  },
 ];
 
 const shopping = REST_ROUTES.map((route): Documented => ({ ...route, tag: "Shopping", security: [SESSION, BEARER] }));
@@ -91,6 +105,12 @@ const EVENTS_ROUTE: Documented = {
     "until the answer is 204.",
 };
 
+const SUGGESTION_ROUTE: Documented = {
+  ...{ method: "GET", path: "/api/suggestion", tag: "Shopping", security: [SESSION, BEARER], input: suggestionInput, output: suggestionOutput },
+  summary: "Get an idea for now",
+  description: "Something that suits the hour and the weather in the user's city, out of what is safe for them.",
+};
+
 const CHAT_ROUTE: Documented = {
   ...{ method: "GET", path: "/api/chat/:chat_id", tag: "Genie", security: [SESSION, BEARER], input: readChatInput, output: readChatOutput },
   summary: "Read a chat with Genie",
@@ -110,11 +130,15 @@ function operation({ method, path, tag, summary, description, input, output, str
     ...{ name, in: "path", required: true, schema: { type: "string" } },
     description: given?.properties?.[name]?.description,
   }));
-  const hasBody = given && method !== "GET" && parameters.length === 0;
+  const inPath = parameters.map(({ name }) => name);
+  const fields = Object.entries(given?.properties ?? {}).filter(([name]) => !inPath.includes(name));
+  const required = (given?.required ?? []).filter((name) => !inPath.includes(name));
+  // Unless the path says it all.
+  const hasBody = given && method !== "GET" && (inPath.length === 0 || fields.length > 0);
   return {
     ...{ tags: [tag], summary, description, security },
     ...(parameters.length > 0 && { parameters }),
-    ...(hasBody && { requestBody: { required: (given.required ?? []).length > 0, ...json(given) } }),
+    ...(hasBody && { requestBody: { required: required.length > 0, ...json(inPath.length === 0 ? given : { ...given, properties: Object.fromEntries(fields), required }) } }),
     responses: {
       [status]: {
         description: "Done",
@@ -146,7 +170,7 @@ export const openApi = (sessionCookie: string) => ({
       "Order food over REST, with the same rules and errors as the MCP tools on `/mcp`. To try it, get a token from " +
       "`POST /api/eval/token` and put it in **Authorize**, or log in. All prices are in rupees.",
   },
-  paths: pathsOf([...shopping, EVENTS_ROUTE, GENIE_ROUTE, CHAT_ROUTE, ...ACCOUNT_ROUTES]),
+  paths: pathsOf([...shopping, SUGGESTION_ROUTE, EVENTS_ROUTE, GENIE_ROUTE, CHAT_ROUTE, ...ACCOUNT_ROUTES]),
   components: {
     securitySchemes: {
       bearer: { type: "http", scheme: "bearer", description: "A test token, or one made with POST /api/tokens" },

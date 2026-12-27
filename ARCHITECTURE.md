@@ -1,6 +1,6 @@
 # Architecture
 
-As built on 24 Dec 2026, after Milestone 4. Not built yet: weather, OAuth and group orders.
+As built on 27 Dec 2026.
 
 ## 1. System diagram
 
@@ -27,11 +27,11 @@ flowchart LR
 
   DB[(Neon Postgres)]
   LLM[Gemini 3.5 Flash-Lite<br/>then 3.1 Flash-Lite, then OpenRouter]
-  WX[Open-Meteo weather, planned]
+  WX[Open-Meteo weather]
 
   U --> WEB
   WEB -- "/api/*, /mcp proxied" --> API
-  EXT -- "Bearer, OAuth planned" --> MCP
+  EXT -- "Bearer or OAuth" --> MCP
   GR -- "POST /api/eval/token, /mcp" --> API
   API --> REST & MCP & AG & SSE
   REST --> CORE
@@ -52,7 +52,7 @@ changes the cart is `swap_dish`, which core does with the checks of `add_to_cart
 |---|---|
 | `packages/db` | Drizzle schema, migrations, seed from `data/*.json` |
 | `packages/core` | All business rules: search, ETA, opening hours, cart, preview/confirm, orders, simulator, guardrails, sanitiser, audit log. Zod schemas shared by REST and MCP |
-| `apps/api` | Hono app: auth, REST, `/mcp`, `/api/eval/token`, Genie chat endpoint (streams), live orders (`/api/events`, D78). Planned: OAuth endpoints |
+| `apps/api` | Hono app: auth, REST, `/mcp`, `/api/eval/token`, Genie chat endpoint (streams), live orders (`/api/events`, D78). OAuth for assistants (`/oauth/*`, D122) |
 | `apps/web` | Next.js shop + Genie chat, with maps from OpenStreetMap (D80); proxies `/api/*` and `/mcp` to the API so the web URL also serves them |
 | `evals` | Eval runner: plays the 40 intents and 15 longer chats against the API in its own process, checks the database, writes the report (D114, D115) |
 
@@ -63,10 +63,10 @@ users            id, email (unique), password_hash (argon2id), name,
                  address_text null, city, lat, lng, diet (veg|jain|eggetarian|nonveg),
                  allergens text[] (canonical keys), default_budget int null,
                  is_eval bool, last_active_at, profile_changed_at, created_at   (email and password null for eval users)
-auth_tokens      token_hash (sha256, PK), id (shown to the user), name null, user_id, kind (session|mcp|eval; planned: oauth_access, oauth_refresh),
-                 expires_at null, created_at (revoking deletes the row; planned: client_id null)
-oauth_clients    client_id, name, redirect_uris[], created_at                 (planned: dynamic client registration)
-oauth_codes      planned: code_hash, client_id, user_id, code_challenge, redirect_uri, expires_at, used_at
+auth_tokens      token_hash (sha256, PK), id (shown to the user), name null, user_id, kind (session|mcp|eval),
+                 expires_at null, created_at (revoking deletes the row)
+oauth_clients    id, name (chosen by the assistant), redirect_uris[], approved, created_at   (D122)
+oauth_codes      code_hash (PK), client_id, user_id, code_challenge, redirect_uri, expires_at   (deleted on the first try)
 
 restaurants      id 'R001' (PK, from dataset), name, city, cuisine, description_raw (sealed;
                  cleaned on read, D39), lat, lng, rating,
@@ -76,20 +76,19 @@ dishes           id 'D0001' (PK), restaurant_id, name, veg_type (veg|egg|nonveg)
                  price int, prep_minutes int, rating, image_url
 
 carts            id, user_id (unique), exclude_allergens text[] (said in chat, canonical keys), updated_at
-                 (the restaurant is its lines'; planned: group_id null)
+                 (the restaurant is its lines')
 cart_items       cart_id, dish_id, quantity, PK(cart_id, dish_id)
-                 planned, for group orders: added_by_user_id
-group_orders     planned: id, code (share link), host_user_id, cart_id, status (open|locked|ordered), expires_at
-group_members    planned: group_id, user_id, joined_at
+groups           id (random: the share link), host_id, restaurant_id, expires_at, created_at   (closed once an order has its id, D121)
+group_members    id (what others see), group_id, user_id, joined_at, unique(group_id, user_id)
+group_items      member_id (who eats it), dish_id, quantity, PK(member_id, dish_id)
 
-order_previews   confirmation_id 'cf_…' (PK), user_id, cart_hash, ack_reasons text[] (empty: no
+order_previews   confirmation_id 'cf_…' (PK), user_id, group_id null (the basket it is for), cart_hash, ack_reasons text[] (empty: no
                  acknowledgement needed), expires_at          (used once an order has its id, D43)
 orders           id 'ord_…', user_id, restaurant_id, total, address_text, lat null, lng null,
                  prep_minutes, travel_minutes, placed_at, cancelled_at null,
                  confirmation_id (unique: one confirmation, one order)
-                 planned: group_id null
+                 group_id null
 order_items      order_id, dish_id, name, quantity, price, PK(order_id, dish_id)
-                 planned, for group orders: added_by_user_id
 
 conversations    id, user_id, created_at          (chats with Genie. Allergies and the limit are read from the messages, D89 and D91)
 messages         id (also their order), conversation_id, role, parts json (AI SDK UI message parts, unchanged), created_at
@@ -223,8 +222,8 @@ with overnight ranges like 18:00–02:00 handled.
 - Web auth: httpOnly, SameSite=Lax session cookie, Secure over HTTPS, on the web origin (API proxied, so no third-party cookies).
 - Token powers (D24): `/mcp` takes any valid bearer token and never cookies; profile edits and token creation or
   revocation need a web login session.
-- MCP auth: `Authorization: Bearer`; 401 with `WWW-Authenticate` for missing or invalid tokens. Planned on top, for connectors: OAuth 2.1
-  (PKCE + dynamic client registration).
+- MCP auth: `Authorization: Bearer`; 401 with `WWW-Authenticate` for missing or invalid tokens. For connectors, OAuth 2.1 on top
+  (PKCE and dynamic client registration), which ends with the same kind of token (D122).
 - Eval users inactive for 7 days are deleted on startup and daily, with their carts and orders (D27).
 - Smoke-test accounts (`smoke-…@twiggy.test`) are deleted after 24 hours, by the same cleanup (D47).
 - Rate limiting per token and per IP, in memory (D27, D47); request ids in structured logs; CORS restricted to the web origin.

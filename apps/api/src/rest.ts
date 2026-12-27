@@ -1,4 +1,28 @@
-import { browseInput, browseRestaurants, listOrders, listOrdersInput, listOrdersOutput, searchOutput, usualInput, usualOrder, usualOutput } from "@twiggy/core";
+import {
+  browseInput,
+  browseRestaurants,
+  groupInput,
+  groupItemInput,
+  groupOutput,
+  joinGroup,
+  listOrders,
+  listOrdersInput,
+  listOrdersOutput,
+  placeGroup,
+  placeGroupInput,
+  placeOrderOutput,
+  previewGroup,
+  previewGroupInput,
+  previewOrderOutput,
+  searchOutput,
+  setGroupItem,
+  startGroup,
+  startGroupInput,
+  usualInput,
+  usualOrder,
+  usualOutput,
+  viewGroup,
+} from "@twiggy/core";
 import { type Tool, TOOLS } from "./tools.ts";
 
 type Route = { method: "GET" | "POST"; path: string; summary: string; status?: 201 };
@@ -35,6 +59,36 @@ const PAGE_ROUTES: (Route & Omit<Tool, "annotations">)[] = [
     ...{ method: "GET", path: "/api/orders", summary: "List the user's orders" },
     description: "Those on their way first, then the latest 20 others, the newest first in each.",
     ...{ input: listOrdersInput, output: listOrdersOutput, run: listOrders },
+  },
+  {
+    ...{ method: "POST", path: "/api/groups", summary: "Start a group order", status: 201 },
+    description: "From one restaurant. Share the group_id: whoever has it can join and add dishes, for two hours or until it is ordered.",
+    ...{ input: startGroupInput, output: groupOutput, run: startGroup },
+  },
+  {
+    ...{ method: "GET", path: "/api/groups/:group_id", summary: "See a group order" },
+    description: "Who added what. Before you join, only whose it is and from which restaurant.",
+    ...{ input: groupInput, output: groupOutput, run: viewGroup },
+  },
+  {
+    ...{ method: "POST", path: "/api/groups/:group_id/join", summary: "Join a group order" },
+    description: "Joining twice changes nothing.",
+    ...{ input: groupInput, output: groupOutput, run: joinGroup },
+  },
+  {
+    ...{ method: "POST", path: "/api/groups/:group_id/items", summary: "Set how many of a dish you have in a group order" },
+    description: "The dish is checked against your own diet and allergies. The host can also remove what others added.",
+    ...{ input: groupItemInput, output: groupOutput, run: setGroupItem },
+  },
+  {
+    ...{ method: "POST", path: "/api/groups/:group_id/preview", summary: "Preview a group order and get a confirmation" },
+    description: "Only for the host.",
+    ...{ input: previewGroupInput, output: previewOrderOutput, run: previewGroup },
+  },
+  {
+    ...{ method: "POST", path: "/api/groups/:group_id/order", summary: "Place the previewed group order", status: 201 },
+    description: "Only for the host, with the same rules as POST /api/orders.",
+    ...{ input: placeGroupInput, output: placeOrderOutput, run: placeGroup },
   },
 ];
 

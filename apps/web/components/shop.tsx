@@ -10,6 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SuggestionCard } from "@/components/suggestion";
 import { UsualCard } from "@/components/usual";
 import { VegMark, type VegType } from "@/components/veg-mark";
 import { ApiError, callApi, type Profile } from "@/lib/api";
@@ -140,7 +141,12 @@ export function Shop({ profile }: { profile: Profile }) {
           )}
         </Scroller>
 
-        {!isAsking && <UsualCard profile={profile} />}
+        {!isAsking && (
+          <>
+            <SuggestionCard profile={profile} onShow={(query) => ask({ query })} />
+            <UsualCard profile={profile} />
+          </>
+        )}
 
         <section aria-labelledby="results" aria-busy={loading} className="mt-8">
           <h2 id="results" className="border-b-4 border-primary pb-1 text-2xl font-bold">

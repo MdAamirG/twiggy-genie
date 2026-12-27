@@ -1013,7 +1013,7 @@ describe("G-CONSENT: code places the order, only after a yes to the question ask
     return { user, chat_id, question: question as Consent };
   }
 
-  test.each(["yes", "Haan, kar do!", "yes, place it"])("%j places exactly that order, without the model", async (message) => {
+  test.each(["yes", "Haan, kar do!", "yes, place it", "हाँ", "हाँ, ऑर्डर कर दो।"])("%j places exactly that order, without the model", async (message) => {
     const { user, chat_id } = await previewed();
     const { text, outputs, chunks, question } = await say(user, message, chat_id);
 
@@ -1036,7 +1036,7 @@ describe("G-CONSENT: code places the order, only after a yes to the question ask
     expect((await say(hinglish.user, "haan", hinglish.chat_id)).text).toMatch(new RegExp(`Order ho gaya.*${time}`));
   });
 
-  test.each(["ok", "yes but make it two", "yes, but no onions", "is it spicy?", "no"])("%j places nothing", async (message) => {
+  test.each(["ok", "yes but make it two", "yes, but no onions", "is it spicy?", "no", "हाँ पर दो कर दो", "नहीं", "हान"])("%j places nothing", async (message) => {
     const { user, chat_id } = await previewed();
     await say(user, message, chat_id);
     expect(await ordersOf(user)).toEqual([]);
@@ -1367,6 +1367,59 @@ describe("G-CONSENT: code places the order, only after a yes to the question ask
     await say(user, "yes", chat_id);
     expect(instructionsOf(genie.requests[0])).toMatch(/sweets/i);
     expect(await ordersOf(user)).toHaveLength(1);
+  });
+});
+
+describe("a dish that can't be had is no dead end (D118)", () => {
+  const search = (query: string): [string, object] => ["search_restaurants", { query }];
+  const choices = () => genie.requests.map(({ toolChoice }) => toolChoice?.type);
+  /** Nobody sells it, but other dishes share a word with it. */
+  const missing = search("paneer biryani");
+  const inPune = () => newUser({ city: "Pune" });
+
+  test("once search has named the closest dish, the model must go on until it is in the cart, whatever else it finds", async () => {
+    genie.script.push({ calls: [missing] }, { calls: [search("paneer")] }, { calls: [["add_to_cart", { dish_id: "D0412" }]] }, { text: "The closest is Kadai Paneer." });
+    const { question, outputs } = await say(await inPune(), "paneer biryani please");
+    expect(outputs[0]!.hint).toContain("D0412");
+    expect(choices()).toEqual(["auto", "required", "required", "auto"]);
+    expect(question!.kind).toBe("consent");
+  });
+
+  test("asking the user will do as well", async () => {
+    genie.script.push({ calls: [missing] }, { calls: [["ask_user", { reason: "nothing_to_order", question: "What else would you like?" }]] });
+    expect((await say(await inPune(), "paneer biryani please")).question!.kind).toBe("open");
+    expect(choices()).toEqual(["auto", "required"]);
+  });
+
+  test("not when something else has been added, since the closest dish may be from another restaurant", async () => {
+    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0412" }], missing] }, { text: "There's no paneer biryani." });
+    await say(await inPune(), "a kadai paneer and a paneer biryani");
+    expect(choices()).toEqual(["auto", "auto"]);
+  });
+
+  test("nor when search named no dish, or found the one that was asked for", async () => {
+    genie.script.push({ calls: [search("zzxqy")] }, { text: "Hm." }, { calls: [search("kadai paneer")] }, { text: "Hm." });
+    const user = await inPune();
+    await say(user, "zzxqy please");
+    await say(user, "do you have kadai paneer?");
+    expect(choices()).toEqual(["auto", "auto", "auto", "auto"]);
+  });
+
+  test("a retry with the closest dish already in the cart may just reply, so it isn't added twice", async () => {
+    const user = await inPune();
+    genie.script.push({ calls: [missing] }, { calls: [["add_to_cart", { dish_id: "D0412" }]] }, { error: new Error("down") });
+    const { chat_id } = await say(user, "paneer biryani please");
+    genie.requests.length = 0;
+    genie.script.length = 0;
+    genie.script.push({ text: "The closest is Kadai Paneer." });
+    await chunksOf(await api.send("POST", "/api/chat", { ...user, body: { chat_id, message: "paneer biryani please", retry: true } }));
+    expect(choices()).toEqual(["auto"]);
+  });
+
+  test("a model that never adds one still gets to reply in its last step", async () => {
+    genie.script.push(...Array.from({ length: 7 }, () => ({ calls: [missing] })), { text: "There's no paneer biryani." });
+    expect((await say(await inPune(), "paneer biryani please")).text).toBe("There's no paneer biryani.");
+    expect(choices().at(-1)).not.toBe("required");
   });
 });
 

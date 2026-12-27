@@ -29,7 +29,12 @@ export type ErrorCode =
   | "TOKEN_NOT_FOUND"
   | "CHAT_NOT_FOUND"
   | "CHAT_BUSY"
-  | "NOT_IN_CART";
+  | "NOT_IN_CART"
+  | "GROUP_NOT_FOUND"
+  | "GROUP_CLOSED"
+  | "GROUP_FULL"
+  | "NOT_JOINED"
+  | "NOT_THE_HOST";
 
 /** A failure the caller should see. `message` is written for a model or a user to read. */
 export class AppError extends Error {

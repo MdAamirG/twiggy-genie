@@ -54,7 +54,7 @@ export function Assistants() {
         Connect your assistant
       </h2>
       <p className="mt-4 max-w-[60ch] text-lg">
-        Claude, or any other assistant that speaks MCP, can order for you with a token. It gets your address and your allergies, but can’t change them.
+        Claude, or any other assistant that speaks MCP, can order for you. Some only need the address below, others a token. They follow your allergies, but can’t change them.
       </p>
 
       <div className="mt-6 max-w-xl">

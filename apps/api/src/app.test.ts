@@ -21,7 +21,7 @@ test("GET / says what this is, where things are and how to get a test token that
 
   expect(res.status).toBe(200);
   expect(about.name).toBe("Twiggy API");
-  expect(about.links.web).toBe("https://twiggy-genie-web-beta.vercel.app");
+  expect(about.links.web).toBe("http://web.test");
   expect((await api.app.request(about.links.health)).status).toBe(200);
   expect((await api.app.request(about.links.mcp)).status).toBe(401);
 
