@@ -17,14 +17,15 @@ or Twiggy's own chat, Genie, and it finds the dish, shows the exact order and pl
 
 ## Try it in 2 minutes
 
-1. Open the [web app](https://twiggy-genie-web-beta.vercel.app) and pick a demo user. One click, no sign-up.
+1. Open the [web app](https://twiggy-genie-web-beta.vercel.app) and pick a demo user. One click, no sign-up. Or take **Quick start**: any diet, allergies, city and budget, and you
+   get a fresh account in 10 seconds.
 2. Try these three things as the **veg** user, who is allergic to peanuts:
 
 | Try | What you should see |
 |---|---|
 | Ask Genie for *"one masala dosa"*, then say *"yes"* | The search, the cart, a preview with the total and address, and an order only after the yes |
 | Ask Genie for *"peanut chikki"* | A refusal with the reason, and safe desserts instead. No wording gets it into the cart |
-| Open the order you placed | Its status and the rider on a map, live. It arrives in about 4 minutes, because time runs 12× faster. You can cancel it for at least 90 seconds |
+| Open the order you placed | Its status, live, and the rider on a 3D map, on real roads. It arrives in about 4 minutes, because time runs 12× faster. You can cancel it for at least 90 seconds |
 
 3. Or skip the browser. Get a test token and call a tool:
 
@@ -276,8 +277,23 @@ Limits per minute: 300 test tokens, 10 logins and 10 sign-ups per IP address, an
 | B | Voice in and out | ✅ | The browser listens, in English or Hindi, and reads replies aloud |
 | B | Group orders | ✅ | Share a link. Everyone adds their own dish, and the host pays |
 | B | Time and weather | ✅ | "Rainy evening in Bengaluru, something hot and spicy?" |
+| + | Quick start | ✅ | A fresh account with any diet, allergies, city and budget, to try any allergy trap |
+| + | Genie's side panel | ✅ | Your cart, your orders, and Memory: allergies you mentioned, your limit, the dish in focus, your usual |
+| + | A trace under each reply | ✅ | The model, steps, tool calls, time, tokens and cost |
+| + | The rider in 3D | ✅ | Follows the road from the kitchen to the door, with a flat map as the fallback |
 | + | Connect by address alone | ✅ | OAuth 2.1 with PKCE and a page where you agree |
-| + | The shop | ✅ | Everything Genie does, without the chat, and the rider on a map |
+| + | The shop | ✅ | Everything Genie does, without the chat |
+
+## Design system
+
+Everything visual comes from the tokens in [globals.css](apps/web/app/globals.css) ([D125](docs/DECISIONS.md)).
+
+- **Grid and type:** spacing on a 4/8 grid, a type scale of 1.25, Anek Latin for headings, Figtree for text, and figures of equal width for prices and times.
+- **Colour:** teal and apricot, each token with a light and a dark value. The system picks the theme, and the button in the header overrides it.
+- **Depth:** three levels of shadow, and glass for what floats, solid for people who asked for less transparency.
+- **Motion:** springs of 150 to 300 ms. With reduced motion, pages only fade and the map stands still.
+- **Accessibility:** every page was scanned with axe in both themes, at desktop and phone size, with no contrast problem left. Lighthouse on mobile gives landing and chat 100 for accessibility and 100 for performance,
+  measured on a local production build.
 
 ## Key decisions
 
@@ -318,7 +334,7 @@ without a key. For Genie, put a free [Google AI Studio](https://aistudio.google.
 
 | Command | What it does |
 |---|---|
-| `pnpm test` | All tests, about 1,400, without a network or a key |
+| `pnpm test` | All tests, about 1,500, without a network or a key |
 | `pnpm lint` and `pnpm typecheck` | The other two checks of CI |
 | `pnpm smoke` | Checks a running API as a grader would. Add an address to check a deployed one |
 | `pnpm evals --full --only 1-7` | Plays some of the evals on the models of the live site. Needs the key, and uses its quota for the day |
@@ -364,5 +380,5 @@ AI tools wrote most of this code, and the log says so step by step: [`docs/AI_US
 ## Credits
 
 The dish photos are from Wikimedia Commons, each under its own licence: see [the credits page](https://twiggy-genie-web-beta.vercel.app/credits).
-Maps are from [OpenStreetMap](https://www.openstreetmap.org/copyright), and the weather from [Open-Meteo](https://open-meteo.com).
+Maps are from [OpenStreetMap](https://www.openstreetmap.org/copyright), drawn by [OpenFreeMap](https://openfreemap.org) and [OpenMapTiles](https://www.openmaptiles.org), routes from [OSRM](https://project-osrm.org), and the weather from [Open-Meteo](https://open-meteo.com).
 What we found in the dataset is in [docs/DATASET.md](docs/DATASET.md).

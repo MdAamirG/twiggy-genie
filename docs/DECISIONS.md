@@ -1218,3 +1218,23 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
   the order page used to work these times out itself, assuming an even pace.
 - **A stage is reached when its real time has come,** not by turning the time back into minutes, where rounding could make the live stream (D78) send the old status.
 - **Trade-off:** the whole journey isn't at one speed any more, which the note has to explain.
+
+### D125 · One design system, and accounts from a few taps (replaces D102, extends D76, D103) ✅ 27 Dec
+- **Context:** the pages had grown one by one, only in light colours. Reviewers also had three fixed demo users, so most allergies could only be tried after a full sign-up.
+- **Tokens live in one file,** `apps/web/app/globals.css`: colours with a light and a dark value each, a 4/8 grid, a type scale of 1.25, three elevations, glass with a solid fallback, and springs. Teal and apricot stay.
+  Headings are in Anek Latin, text in Figtree. The theme follows the system until the user picks one, and a cookie remembers it, so the server sends the right one and nothing flashes.
+- **Components stay on Base UI,** which shadcn/ui already used here. The brief named Radix. Two libraries for the same job would only add weight.
+- **Quick start:** (a) a new endpoint that logs in, like `/api/eval/token`; (b) the page signs up and logs in through the endpoints there are. **Decision: (b).** No new way into an account, and the same checks and
+  limits as any sign-up. The name is `guest-<random>@twiggy.test`, nobody keeps the password, and the account is deleted after 7 idle days like an eval user.
+- **Chat cards show only what the API said.** The "why this fits" chips repeat checks that core has made, and never judge a dish. A second yes gives core's own reason.
+- **Trade-off:** a guest can't log in again on another device, and 10 sign-ups a minute per address is the limit for them too.
+
+### D126 · A three-dimensional map, and the rider on the road (changes D80, D110) ✅ 27 Dec
+- **Context:** the rider moved in a straight line on a flat map, over houses and lakes.
+- **Map:** MapLibre with OpenFreeMap's vector tiles, which need no key. The camera follows the rider, who is our own artwork, rendered from 32 sides. Without WebGL, or if the style takes over 9 seconds, the flat map is
+  used. With reduced motion the map stays still and flat, and only the rider's place changes.
+- **Route:** from the public OSRM server. (a) The browser asks; (b) our API asks. **Decision: (b),** so that it is asked once per order, when the rider leaves, and at most once a second. The answer is stored with the order, also a
+  failed one, and then the rider goes straight.
+- **Privacy:** home is rounded to about 100 m before OSRM sees it, with no name, order or address.
+- **Nothing about the order depends on it.** Times come from the simulator, `track_order` is unchanged, and the page works without the route.
+- **Trade-off:** two more outside services, both free and without a promise to be there, which is why each has a fallback. The rider's speed is even along the way, not that of real traffic.
