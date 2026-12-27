@@ -1,11 +1,15 @@
 "use client";
 
+import { ReceiptText } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AddAll } from "@/components/add-all";
+import { DishPhoto } from "@/components/dish-photo";
 import { Member } from "@/components/session";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
+import { Ambient, Card, EmptyState, Loading, Page, Skeleton } from "@/components/ui/surface";
 import { type ApiError, callApi } from "@/lib/api";
 import { rupees } from "@/lib/cart";
 import { useLiveOrders } from "@/lib/live-orders";
@@ -15,11 +19,12 @@ import { clockTime, day, isActive, type Order, STATUS_NAMES } from "@/lib/order"
 export const OrdersPage = () => (
   <Member>
     {(profile) => (
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
-        <h1 className="text-5xl leading-[0.95] font-extrabold sm:text-7xl">Your orders</h1>
-        {isDemo(profile) && <p className="mt-4 w-fit rounded-lg bg-highlight/45 px-3 py-2">{DEMO_NOTE}</p>}
+      <Page>
+        <Ambient />
+        <h1 className="type-h1">Your orders</h1>
+        {isDemo(profile) && <p className="type-small mt-4 w-fit rounded-md bg-info-soft px-4 py-2 text-info">{DEMO_NOTE}</p>}
         <Orders />
-      </main>
+      </Page>
     )}
   </Member>
 );
@@ -61,19 +66,31 @@ function Orders() {
         <Button onClick={() => void load()}>Try again</Button>
       </div>
     ) : (
-      <p role="status" className="mt-8">
-        One moment…
-      </p>
+      <Loading label="One moment…" className="mt-8 space-y-4">
+        {[0, 1, 2].map((row) => (
+          <Skeleton key={row} className="h-32 rounded-lg" />
+        ))}
+      </Loading>
     );
   }
   if (orders.length === 0) {
     return (
-      <div className="mt-8 space-y-4">
-        <p className="text-xl">You haven’t ordered anything yet.</p>
-        <Link href="/" className={buttonVariants()}>
-          See restaurants
-        </Link>
-      </div>
+      <EmptyState
+        icon={ReceiptText}
+        title="You haven’t ordered anything yet"
+        actions={
+          <>
+            <Link href="/" className={buttonVariants()}>
+              See restaurants
+            </Link>
+            <Link href="/chat" className={buttonVariants({ variant: "outline" })}>
+              Ask Genie
+            </Link>
+          </>
+        }
+      >
+        Orders from here, from Genie and from your assistants all show on this page.
+      </EmptyState>
     );
   }
   const active = orders.filter(isActive);
@@ -88,40 +105,46 @@ function Orders() {
 }
 
 const List = ({ id, title, orders }: { id: string; title: string; orders: Order[] }) => (
-  <section aria-labelledby={id} className="mt-10">
-    <h2 id={id} className="border-b-4 border-primary pb-1 text-2xl font-bold">
+  <section aria-labelledby={id} className="mt-8">
+    <h2 id={id} className="type-h2">
       {title}
     </h2>
-    <ul>
-      {orders.map((order) => (
-        <li key={order.order_id} className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3 border-b py-5">
-          <div className="min-w-0 basis-96 grow">
-            <h3 className="font-display text-2xl leading-tight font-bold sm:text-3xl">
-              <Link href={`/orders/${order.order_id}`} className="inline-flex min-h-11 items-center rounded-lg text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring">
-                {order.restaurant.name}
+    <ul className="mt-4 space-y-4">
+      {orders.map((order, index) => (
+        <li key={order.order_id} style={{ "--i": index }} className="stagger">
+          <Card className="flex flex-wrap items-center gap-x-6 gap-y-4 p-4 transition-shadow hover:shadow-2 sm:p-6">
+            <DishPhoto name={order.lines[0]?.name} sizes="80px" className="size-20 max-sm:size-16" />
+            <div className="min-w-0 flex-1 basis-56">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h3 className="type-h3">
+                  <Link href={`/orders/${order.order_id}`} className="inline-flex min-h-8 items-center rounded-sm underline-offset-4 hover:underline">
+                    {order.restaurant.name}
+                  </Link>
+                </h3>
+                <Badge tone={order.status === "CANCELLED" ? "danger" : order.status === "DELIVERED" ? "success" : "info"}>{STATUS_NAMES[order.status]}</Badge>
+              </div>
+              <p>{order.lines.map(({ name, quantity }) => `${quantity} × ${name}`).join(", ")}</p>
+              <p className="type-small mt-1 text-muted-foreground tabular-nums">
+                {day(order.placed_at)}, {clockTime(order.placed_at)} · <strong className="text-foreground">{rupees(order.total)}</strong>
+                {isActive(order) && order.expected_delivery_at && ` · arrives at about ${clockTime(order.expected_delivery_at)}`}
+              </p>
+            </div>
+            {isActive(order) ? (
+              <Link href={`/orders/${order.order_id}`} className={buttonVariants()}>
+                Track it live
               </Link>
-            </h3>
-            <p className="text-lg">{order.lines.map(({ name, quantity }) => `${quantity} × ${name}`).join(", ")}</p>
-            <p className="mt-1">
-              <strong>{STATUS_NAMES[order.status]}</strong>
-              {isActive(order) && order.expected_delivery_at && `, arrives at about ${clockTime(order.expected_delivery_at)}`}
-              <span className="text-muted-foreground tabular-nums">
-                {" "}
-                · {day(order.placed_at)}, {clockTime(order.placed_at)} · {rupees(order.total)}
-              </span>
-            </p>
-          </div>
-          {!isActive(order) && (
-            <AddAll
-              variant="outline"
-              lines={order.lines}
-              label={
-                <>
-                  Order again<span className="sr-only"> from {order.restaurant.name}, {day(order.placed_at)}</span>
-                </>
-              }
-            />
-          )}
+            ) : (
+              <AddAll
+                variant="outline"
+                lines={order.lines}
+                label={
+                  <>
+                    Order again<span className="sr-only"> from {order.restaurant.name}, {day(order.placed_at)}</span>
+                  </>
+                }
+              />
+            )}
+          </Card>
         </li>
       ))}
     </ul>

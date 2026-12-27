@@ -1,29 +1,70 @@
-import { Check, X } from "lucide-react";
-import { clockTime, type Order, stagesOf, STATUS_NAMES } from "@/lib/order";
 import { cn } from "cn";
+import { Bike, Check, ChefHat, House, type LucideIcon, ReceiptText, X } from "lucide-react";
+import { clockTime, type Order, stagesOf, type Status, STATUS_NAMES } from "@/lib/order";
+
+const ICONS: Record<Status, LucideIcon> = { PLACED: ReceiptText, ACCEPTED: Check, PREPARING: ChefHat, OUT_FOR_DELIVERY: Bike, DELIVERED: House, CANCELLED: X };
 
 /** Each stage of an order with its time, real or expected. */
 export function Timeline({ order }: { order: Order }) {
   const stages = stagesOf(order);
   return (
     <ol>
-      {stages.map(({ status, reached, at }, index) => (
-        <li key={status} aria-current={status === order.status ? "step" : undefined} className="relative flex gap-3 pb-5 last:pb-0">
-          {index < stages.length - 1 && (
-            <span aria-hidden="true" className={cn("absolute top-6 bottom-0 left-3 w-0.5 -translate-x-1/2", stages[index + 1]!.reached ? "bg-primary" : "bg-border")} />
-          )}
-          <span
-            aria-hidden="true"
-            className={cn("z-1 flex size-6 shrink-0 items-center justify-center rounded-full border-2", reached ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background")}
-          >
-            {reached && (status === "CANCELLED" ? <X className="size-3.5" /> : <Check className="size-3.5" />)}
-          </span>
-          <span className={cn("flex-1 leading-6", status === order.status ? "text-lg font-bold" : !reached && "text-muted-foreground")}>{STATUS_NAMES[status]}</span>
-          <span className={cn("leading-6 tabular-nums", !reached && "text-muted-foreground")}>
-            {at && `${reached ? "" : "about "}${clockTime(at)}`}
-          </span>
-        </li>
-      ))}
+      {stages.map(({ status, reached, at }, index) => {
+        const Icon = ICONS[status];
+        const now = status === order.status;
+        return (
+          <li key={status} aria-current={now ? "step" : undefined} className="relative flex gap-3 pb-4 last:pb-0">
+            {index < stages.length - 1 && (
+              <span aria-hidden="true" className="absolute top-8 bottom-0 left-4 w-0.5 -translate-x-1/2 overflow-hidden rounded-full bg-border">
+                <span className={cn("block size-full origin-top bg-primary transition-transform duration-700 ease-out", !stages[index + 1]!.reached && "scale-y-0")} />
+              </span>
+            )}
+            <span
+              aria-hidden="true"
+              className={cn(
+                "z-1 grid size-8 shrink-0 place-items-center rounded-full transition-colors duration-300",
+                status === "CANCELLED" ? "bg-danger text-card" : reached ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground",
+                now && "ring-4 ring-ring/30",
+              )}
+            >
+              <Icon className="size-4" />
+            </span>
+            <span className={cn("flex-1 leading-8", now ? "font-bold" : !reached && "text-muted-foreground")}>{STATUS_NAMES[status]}</span>
+            <span className={cn("type-small leading-8 tabular-nums", !reached && "text-muted-foreground")}>{at && `${reached ? "" : "about "}${clockTime(at)}`}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** The same stages in one line, for the card over the map. The words are in the timeline and the heading, so this is only a picture of them. */
+export function StageBar({ order }: { order: Order }) {
+  const stages = stagesOf(order);
+  return (
+    <ol aria-hidden="true" className="flex items-center">
+      {stages.map(({ status, reached }, index) => {
+        const Icon = ICONS[status];
+        const now = status === order.status;
+        return (
+          <li key={status} className={cn("flex items-center", index > 0 && "flex-1")}>
+            {index > 0 && (
+              <span className="mx-1 h-1 flex-1 overflow-hidden rounded-full bg-border">
+                <span className={cn("block size-full origin-left bg-primary transition-transform duration-700 ease-out", !reached && "scale-x-0")} />
+              </span>
+            )}
+            <span
+              className={cn(
+                "grid size-8 place-items-center rounded-full transition-colors duration-300",
+                reached ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground",
+                now && "animate-pop ring-4 ring-ring/30",
+              )}
+            >
+              <Icon className="size-4" />
+            </span>
+          </li>
+        );
+      })}
     </ol>
   );
 }

@@ -1,8 +1,10 @@
 "use client";
 
+import { Bike } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Timeline } from "@/components/timeline";
+import { buttonVariants } from "@/components/ui/button";
 import { type ApiError, callApi } from "@/lib/api";
 import { useLiveOrders } from "@/lib/live-orders";
 import { clockTime, isActive, newsOf, type Order, STATUS_NAMES } from "@/lib/order";
@@ -74,23 +76,33 @@ export function useActiveOrders(nudge: unknown, onNews: (text: string) => void) 
 }
 
 /** Where each order is. Those on their way come first, with their timelines. */
-export const OrderStatus = ({ orders }: { orders: Order[] }) => (
-  <ul className="space-y-6">
-    {orders.map((order) => (
-      <li key={order.order_id} className="space-y-3">
-        <p>
-          <strong className="block font-display text-2xl leading-tight">{STATUS_NAMES[order.status]}</strong>
-          {order.restaurant.name}
-          {isActive(order) && order.expected_delivery_at && `, arrives at about ${clockTime(order.expected_delivery_at)}`}
-        </p>
-        {isActive(order) && <Timeline order={order} />}
-        <Link
-          href={`/orders/${order.order_id}`}
-          className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
-        >
-          See this order<span className="sr-only"> from {order.restaurant.name}</span>
-        </Link>
-      </li>
-    ))}
-  </ul>
-);
+export function OrderStatus({ orders }: { orders: Order[] }) {
+  if (orders.length === 0) {
+    return (
+      <div className="flex animate-rise flex-col items-center gap-3 py-8 text-center text-muted-foreground">
+        <Bike aria-hidden="true" className="size-8" />
+        <p className="max-w-56">Nothing is on its way. An order shows here live, from any app you order in.</p>
+      </div>
+    );
+  }
+  return (
+    <ul className="space-y-6">
+      {orders.map((order) => (
+        <li key={order.order_id} className="animate-rise space-y-4">
+          <p>
+            <strong className="type-h3 block">{STATUS_NAMES[order.status]}</strong>
+            <span className="text-muted-foreground">
+              {order.restaurant.name}
+              {isActive(order) && order.expected_delivery_at && `, arrives at about ${clockTime(order.expected_delivery_at)}`}
+            </span>
+          </p>
+          {isActive(order) && <Timeline order={order} />}
+          <Link href={`/orders/${order.order_id}`} className={buttonVariants({ variant: "secondary", className: "w-full" })}>
+            {isActive(order) ? "Track it on the map" : "See this order"}
+            <span className="sr-only"> from {order.restaurant.name}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
