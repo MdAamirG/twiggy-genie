@@ -97,12 +97,12 @@ export function VoiceOptions({ aloud, onAloud }: { aloud: boolean; onAloud: (alo
   useEffect(() => setLanguage(spokenLanguage()), []);
   if (!hears && !speaks) return null;
   return (
-    <div className="type-small flex flex-wrap items-center gap-x-1">
+    <div className="type-small flex shrink-0 items-center max-lg:ml-auto lg:gap-x-1">
       {hears && (
-        <label className="flex h-9 items-center gap-1 rounded-sm px-2 text-muted-foreground">
-          <span>I speak</span>
+        <label className="flex h-9 items-center gap-1 rounded-sm text-muted-foreground lg:px-2">
+          <span className="max-lg:sr-only">I speak</span>
           <select
-            className="h-9 cursor-pointer rounded-sm bg-transparent font-semibold text-foreground"
+            className="h-9 cursor-pointer rounded-sm bg-transparent font-semibold text-foreground max-sm:type-caption max-sm:field-sizing-content max-sm:max-w-16 max-sm:appearance-none max-sm:px-1"
             value={language}
             onChange={({ target }) => {
               localStorage.setItem(LANGUAGE_KEY, target.value);
@@ -118,9 +118,9 @@ export function VoiceOptions({ aloud, onAloud }: { aloud: boolean; onAloud: (alo
         </label>
       )}
       {speaks && (
-        <Button type="button" variant="ghost" size="sm" className="px-2 font-medium text-muted-foreground" aria-pressed={aloud} onClick={() => onAloud(!aloud)}>
+        <Button type="button" variant="ghost" size="sm" className="px-2 font-medium text-muted-foreground" aria-label={`Read aloud: ${aloud ? "on" : "off"}`} aria-pressed={aloud} onClick={() => onAloud(!aloud)}>
           {aloud ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
-          Read aloud: {aloud ? "on" : "off"}
+          <span className="max-lg:hidden">Read aloud: {aloud ? "on" : "off"}</span>
         </Button>
       )}
     </div>

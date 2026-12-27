@@ -26,31 +26,34 @@ export const SidePanel = (props: PanelProps) => (
   </aside>
 );
 
-/** The same on a phone, as buttons above the message box that open a drawer. */
+/** The same on a phone, as small buttons under the message box that open a drawer. */
 export function PanelDrawer(props: PanelProps) {
   const { cart, orders } = props;
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("cart");
   const active = orders.find(isActive);
   const pills = [
-    { value: "cart", icon: ShoppingBag, label: cart && cart.lines.length > 0 ? `${countOf(cart)} · ${rupees(cart.total)}` : "Cart" },
-    { value: "orders", icon: Bike, label: active ? STATUS_NAMES[active.status] : "Orders" },
-    { value: "memory", icon: Brain, label: "Memory" },
+    { value: "cart", icon: ShoppingBag, label: cart && cart.lines.length > 0 ? `${countOf(cart)} · ${rupees(cart.total)}` : "Cart", short: cart && cart.lines.length > 0 ? rupees(cart.total) : "Cart" },
+    { value: "orders", icon: Bike, label: active ? `Live: ${STATUS_NAMES[active.status]}` : "Orders", short: active ? "Live" : "Orders" },
+    { value: "memory", icon: Brain, label: "Memory", short: "Memory" },
   ] as const;
   return (
-    <div className="row-scroll -mx-4 gap-2 px-4 lg:hidden">
-      {pills.map(({ value, icon: Icon, label }) => (
+    <div className="flex min-w-0 lg:hidden">
+      {pills.map(({ value, icon: Icon, label, short }) => (
         <button
           key={value}
           type="button"
           aria-haspopup="dialog"
-          className="type-small glass flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 font-semibold whitespace-nowrap shadow-1 tabular-nums"
+          aria-label={label}
+          className="type-caption flex h-9 cursor-pointer items-center gap-1 rounded-full px-2 font-semibold whitespace-nowrap text-muted-foreground tabular-nums transition-colors hover:bg-secondary hover:text-foreground"
           onClick={() => {
             setTab(value);
             setOpen(true);
           }}
         >
-          <Icon aria-hidden="true" className="size-4" /> {label}
+          <Icon aria-hidden="true" className="size-4 shrink-0" />
+          <span className="sm:hidden">{short}</span>
+          <span className="max-sm:hidden">{label}</span>
         </button>
       ))}
       <Drawer.Root open={open} onOpenChange={setOpen}>

@@ -14,6 +14,8 @@ export type Profile = {
 type ErrorDetails = {
   fields?: Record<string, string[]>;
   accepted?: string[];
+  /** With RATE_LIMITED. */
+  retry_after_s?: number;
   /** With CONFIRMATION_USED: the order it placed. */
   order_id?: string;
   /** With DIFFERENT_RESTAURANT: what the cart holds now. */

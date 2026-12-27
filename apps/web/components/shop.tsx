@@ -213,7 +213,14 @@ export function Shop({ profile }: { profile: Profile }) {
           <h2 id="results" className="type-h2">
             <span role="status">{loading ? (answer ? "Searching…" : "Finding restaurants near you…") : found ? titleOf(found.restaurants.length, city) : "No results"}</span>
           </h2>
-          {error && <FieldError className="mt-4 max-w-xl rounded-lg bg-danger-soft p-4">{error}</FieldError>}
+          {error && (
+            <div className="mt-4 max-w-xl space-y-3 rounded-lg bg-danger-soft p-4">
+              <FieldError>{error}</FieldError>
+              <Button variant="outline" onClick={() => (isAsking ? clear() : ask({}))}>
+                {isAsking ? "Show all restaurants" : "Try again"}
+              </Button>
+            </div>
+          )}
           {!answer && <Placeholder />}
           {found && (
             <div className={cn("transition-opacity duration-200", loading && "opacity-50")}>

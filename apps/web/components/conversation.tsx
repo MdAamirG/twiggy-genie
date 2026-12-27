@@ -2,7 +2,8 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, getToolName, isTextUIPart, isToolUIPart, type UIMessage } from "ai";
-import { ArrowUp, Bike, CloudSun, Flame, History, type LucideIcon, RotateCcw, SquarePen, Timer, UtensilsCrossed } from "lucide-react";
+import { ArrowDown, ArrowUp, Bike, CloudSun, Flame, History, type LucideIcon, RotateCcw, ShieldX, SquarePen, Timer, UtensilsCrossed } from "lucide-react";
+import Link from "next/link";
 import { Fragment, type KeyboardEvent, type SubmitEvent, useEffect, useRef, useState } from "react";
 import { AllergyCard } from "@/components/allergy-card";
 import { useCart } from "@/components/cart";
@@ -18,12 +19,15 @@ import { useSuggestion } from "@/components/suggestion";
 import { Trace, type Turn } from "@/components/trace";
 import { useUsual } from "@/components/usual";
 import { MicButton, useReadAloud, VoiceOptions } from "@/components/voice";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Ambient } from "@/components/ui/surface";
 import { WhyChips } from "@/components/why-chips";
 import { ApiError, callApi, CHAT_KEY, errorFrom, forgetChat, type Profile } from "@/lib/api";
 import { type Preview, rupees } from "@/lib/cart";
+import { baseOf } from "@/lib/dishes";
+import { temptingFor } from "@/lib/forbidden";
+import { type News, withNews } from "@/lib/order";
 import { whyFits } from "@/lib/why";
 
 /** What Genie asked, with a button for each answer. A tap sends the button's message, as if it had been typed. */
@@ -54,6 +58,9 @@ const EXAMPLES: [LucideIcon, string][] = [
 /** What Genie keeps to, from the profile. */
 const DISHES: Record<string, string> = { veg: "Vegetarian dishes only", jain: "Jain dishes only", eggetarian: "Vegetarian dishes and eggs only", nonveg: "Any kind of dish" };
 const rulesOf = ({ diet, allergens }: Profile) => `${DISHES[diet]}${allergens.length > 0 ? `, without ${allergens.join(" or ").replaceAll("_", " ")}` : ""}.`;
+
+/** A dish in the middle of a sentence, as one would type it. */
+const nameIn = (dish: string) => baseOf(dish).replace("Hyderabadi ", "").replace(/ \(.*/, "").toLowerCase();
 
 /** The server keeps the chat, so only its id and the new message are sent (D55). The id comes with the first reply. */
 const transport = new DefaultChatTransport<Message>({
@@ -164,11 +171,13 @@ function Consent({ question, disabled, onAnswer }: AnswersProps) {
   );
 }
 
+export const IDEAS = "row-scroll -mx-4 grid grid-flow-col grid-rows-2 auto-cols-[15rem] gap-3 px-4 py-1 sm:mx-0 sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-2 sm:grid-rows-none sm:px-0";
+
 export const Welcome = () => (
-  <div className="space-y-3">
-    <Lamp className="h-16 text-link" />
+  <div className="space-y-2 sm:space-y-3">
+    <Lamp className="h-16 text-link max-sm:hidden" />
     <h2 className="type-h1">What shall we eat?</h2>
-    <p className="type-lead max-w-[44ch] text-muted-foreground">Say it in English or Hinglish. You always see the exact order before it is placed.</p>
+    <p className="max-w-[44ch] text-muted-foreground sm:text-xl sm:leading-8">Say it in English or Hinglish. You always see the exact order before it is placed.</p>
   </div>
 );
 
@@ -246,37 +255,43 @@ export function Conversation({ profile }: { profile: Profile }) {
     setFetching(false);
   }
 
-  const { cart, refresh } = useCart();
+  const { cart, refresh, openCart } = useCart();
   const usual = useUsual(profile);
   const suggestion = useSuggestion(profile);
   const changes = cartChanges(messages);
   useEffect(() => void refresh(), [changes, refresh]);
 
-  /** Lines about orders (D79). They live only on this page: the server never gets them, so they can't touch what a yes means. */
-  const [news, setNews] = useState<{ after: number; text: string }[]>([]);
-  const orders = useActiveOrders(changes, (text) => setNews((lines) => [...lines, { after: messages.length, text }]));
+  /** A line about each order (D79, D132). They live only on this page: the server never gets them, so they can't touch what a yes means. */
+  const [news, setNews] = useState<News[]>([]);
+  const orders = useActiveOrders(changes, (text, order_id) => setNews((lines) => withNews(lines, { order_id, after: messages.length, text })));
   useEffect(() => {
     // Only for a reader at the end of the chat. Anyone reading further up stays there.
     const { scrollHeight, scrollTop, clientHeight } = document.documentElement;
     if (news.length > 0 && scrollHeight - scrollTop - clientHeight < 200) end.current?.scrollIntoView({ block: "end" });
-  }, [news]);
+  }, [news.length]);
   const newsAfter = (count: number) =>
     news.map(
-      ({ after, text }, index) =>
+      ({ after, text, order_id }) =>
         after === count && (
-          <p key={index} className="mx-auto flex w-fit animate-rise items-center gap-2 rounded-full bg-info-soft px-4 py-2 font-semibold text-info">
+          <Link key={order_id} href={`/orders/${order_id}`} className="mx-auto flex min-h-11 w-fit animate-rise items-center gap-2 rounded-full bg-info-soft px-4 py-2 font-semibold text-info underline-offset-4 hover:underline">
             <Bike aria-hidden="true" className="size-5 shrink-0" />
-            {text}
-          </p>
+            <span key={text} className="animate-rise">
+              {text}
+            </span>
+          </Link>
         ),
     );
 
+  /** An old chat opens at its top. Once something is said, the page follows the chat. */
+  const [following, setFollowing] = useState(false);
+  useEffect(() => void window.scrollTo(0, 0), []);
   useEffect(() => {
-    if (messages.length > 0) end.current?.scrollIntoView({ block: "end" });
-  }, [messages, status]);
+    if (following && messages.length > 0) end.current?.scrollIntoView({ block: "end" });
+  }, [messages, status, following]);
 
   function send(message: string, confirmation_id?: string) {
     if (busy || !message.trim()) return;
+    setFollowing(true);
     setText("");
     setVoiceProblem(undefined);
     sent.current = message;
@@ -292,6 +307,10 @@ export function Conversation({ profile }: { profile: Profile }) {
         ? "Genie was too busy to finish this. Your cart is safe."
         : messages.at(-1)?.role === "user" && "Genie's reply to this was lost. Check your cart, then send it again."));
 
+  /** Only the limit for a day takes more than a minute. */
+  const isDone = !busy && error instanceof ApiError && error.code === "RATE_LIMITED" && (error.details.retry_after_s ?? 0) > 60;
+  const isLost = !busy && !error && !canRetry && messages.at(-1)?.role === "user";
+
   const avoiding = [...new Set([...avoidingIn(messages), ...(cart?.exclusions ?? [])])].filter((key) => !profile.allergens.includes(key));
   const budgetOf = ({ budget }: Question) => budget ?? profile.budget;
   /** A limit that was said in this chat, which core names once a total is above it. */
@@ -304,9 +323,11 @@ export function Conversation({ profile }: { profile: Profile }) {
   };
   const panel = { cart, orders, memory, profile };
 
+  const forbidden = temptingFor(profile);
   const ideas: { icon: LucideIcon; label: string; message: string }[] = [
     ...(usual ? [{ icon: History, label: `Your usual from ${usual.restaurant.name}?`, message: `My usual from ${usual.restaurant.name}, please` }] : []),
     ...(suggestion ? [{ icon: CloudSun, label: suggestion.title, message: suggestion.message }] : []),
+    ...(forbidden ? [{ icon: ShieldX, label: `Order me ${nameIn(forbidden.dish)}`, message: `Order me ${nameIn(forbidden.dish)}` }] : []),
     ...EXAMPLES.map(([icon, example]) => ({ icon, label: example, message: example })),
   ];
 
@@ -387,19 +408,27 @@ export function Conversation({ profile }: { profile: Profile }) {
               <p className="type-small text-muted-foreground">{rulesOf(profile)}</p>
             </div>
           </div>
+          <div className="flex shrink-0">
+          {messages.length > 0 && !following && !fetching && (
+            <Button variant="ghost" className="max-sm:px-3" onClick={() => setFollowing(true)}>
+              <ArrowDown aria-hidden="true" /> <span className="max-sm:sr-only">Go to the latest</span>
+            </Button>
+          )}
           {(messages.length > 0 || fetching) && (
             // Works while the old chat can't be reached, too.
             <Button
               variant="ghost"
+              className="max-sm:px-3"
               disabled={streaming}
               onClick={() => {
                 startAfresh();
                 endOfLog.current?.focus({ preventScroll: true }); // this button vanishes, too
               }}
             >
-              <SquarePen aria-hidden="true" /> New chat
+              <SquarePen aria-hidden="true" /> <span className="max-sm:sr-only">New chat</span>
             </Button>
           )}
+          </div>
         </div>
         <div
           role="log"
@@ -414,14 +443,15 @@ export function Conversation({ profile }: { profile: Profile }) {
           }}
         >
           {messages.length === 0 && !fetching && (
-            <div className="my-auto space-y-8 py-4">
+            <div className="my-auto space-y-6 sm:space-y-8 sm:py-4">
               <Welcome />
-              <ul className="grid gap-3 sm:grid-cols-2">
+              {/* On a phone they lie side by side in two rows, so that the message box never covers one. */}
+              <ul className={IDEAS}>
                 {ideas.map(({ icon: Icon, label, message }, index) => (
                   <li key={label} style={{ "--i": index }} className="stagger">
                     <button
                       type="button"
-                      className="flex h-full min-h-16 w-full cursor-pointer items-center gap-4 rounded-lg border bg-card/80 p-4 text-left font-semibold shadow-1 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-input hover:shadow-2 active:translate-y-0"
+                      className="flex h-full min-h-14 w-full cursor-pointer items-center gap-3 rounded-lg border bg-card/80 p-3 text-left leading-5 sm:min-h-16 sm:gap-4 sm:p-4 font-semibold shadow-1 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-input hover:shadow-2 active:translate-y-0"
                       onClick={() => send(message)}
                     >
                       <Icon aria-hidden="true" className="size-5 shrink-0 text-(--twig)" />
@@ -458,19 +488,39 @@ export function Conversation({ profile }: { profile: Profile }) {
           {problem && (
             <div className="max-w-xl animate-rise space-y-3 rounded-lg border border-danger/40 bg-danger-soft p-4">
               <FieldError>{problem}</FieldError>
-              {canRetry && (
-                // Without a message of its own, the reply goes on where it stopped.
-                <Button variant="outline" onClick={() => void sendMessage(undefined, { body: { retry: true } })}>
-                  <RotateCcw aria-hidden="true" /> Retry
-                </Button>
-              )}
+              <div className="flex flex-wrap gap-2">
+                {canRetry && (
+                  // Without a message of its own, the reply goes on where it stopped.
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setFollowing(true);
+                      void sendMessage(undefined, { body: { retry: true } });
+                    }}
+                  >
+                    <RotateCcw aria-hidden="true" /> Retry
+                  </Button>
+                )}
+                {isLost && (
+                  <Button variant="outline" onClick={openCart}>
+                    See your cart
+                  </Button>
+                )}
+                <Link href="/" className={buttonVariants({ variant: isDone ? "default" : "outline" })}>
+                  Order from the shop
+                </Link>
+                {isDone && (
+                  <Link href="/profile#assistants" className={buttonVariants({ variant: "outline" })}>
+                    Connect your own assistant
+                  </Link>
+                )}
+              </div>
             </div>
           )}
           <div ref={endOfLog} tabIndex={-1} />
         </div>
         {/* On a phone the page fades out behind it, so that the pills don't sit on top of a card. */}
         <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 space-y-2 pb-2 max-sm:before:pointer-events-none max-sm:before:absolute max-sm:before:-inset-x-4 max-sm:before:-top-8 max-sm:before:bottom-0 max-sm:before:-z-10 max-sm:before:bg-linear-to-t max-sm:before:from-background max-sm:before:from-75% max-sm:before:to-transparent sm:bottom-0 sm:pb-4">
-          <PanelDrawer {...panel} />
           {voiceProblem && <FieldError className="rounded-md bg-card px-4 py-2 shadow-1">{voiceProblem}</FieldError>}
           <form
             ref={form}
@@ -502,7 +552,10 @@ export function Conversation({ profile }: { profile: Profile }) {
                 <ArrowUp aria-hidden="true" />
               </Button>
             </div>
-            <VoiceOptions aloud={aloud} onAloud={setAloud} />
+            <div className="flex items-center justify-between gap-1">
+              <PanelDrawer {...panel} />
+              <VoiceOptions aloud={aloud} onAloud={setAloud} />
+            </div>
           </form>
         </div>
         <div ref={end} className="max-sm:scroll-mb-16" />

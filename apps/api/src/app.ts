@@ -91,7 +91,7 @@ const optionalBody = async (c: Call): Promise<unknown> => ((await c.req.text()) 
 const genieIsDone = (ends: Date) => {
   const minute = new Date(Math.ceil(ends.getTime() / 60_000) * 60_000);
   const time = minute.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true });
-  return `Genie has reached its limit of messages for today. You can go on after ${time}.`;
+  return `Genie has reached its limit of messages for today, and is back after ${time}.`;
 };
 
 type Options = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds" | "simSpeed"> & {

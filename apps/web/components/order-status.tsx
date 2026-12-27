@@ -15,7 +15,7 @@ const orderOf = (id: string) => callApi<Order>("GET", `/api/orders/${id}`).catch
  * The user's orders that are on their way, from any client, and those that ended while we watched. `onNews` gets one line at each new status,
  * but none for how things stood when an order was first seen. `nudge` changes when an order may have been placed here.
  */
-export function useActiveOrders(nudge: unknown, onNews: (text: string) => void) {
+export function useActiveOrders(nudge: unknown, onNews: (text: string, order_id: string) => void) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [following, setFollowing] = useState(false);
   const known = useRef(new Map<string, Order>());
@@ -28,7 +28,7 @@ export function useActiveOrders(nudge: unknown, onNews: (text: string) => void) 
     for (const order of seen) {
       const before = known.current.get(order.order_id);
       if (before && !isActive(before)) continue; // a late answer
-      if (before && before.status !== order.status) tell.current(newsOf(order));
+      if (before && before.status !== order.status) tell.current(newsOf(order), order.order_id);
       known.current.set(order.order_id, order);
     }
     setOrders([...known.current.values()].sort((a, b) => Number(isActive(b)) - Number(isActive(a)) || b.placed_at.localeCompare(a.placed_at)));

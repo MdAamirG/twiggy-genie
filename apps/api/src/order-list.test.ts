@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, expect, test } from "vitest";
+import { withNews } from "../../web/lib/order.ts";
 import { startApi } from "./testing.ts";
 
 const api = await startApi();
@@ -61,4 +62,13 @@ test("G-ISO, G-AUTH: nobody sees another user's orders, or any without a login",
   await one.order();
   expect(await other.list()).toEqual([]);
   expect((await api.send("GET", "/api/orders")).status).toBe(401);
+});
+
+test("in the chat, each order has one line, which changes where it stands (D132)", () => {
+  const accepted = withNews([], { order_id: "ord_1", after: 4, text: "Accepted" });
+  const both = withNews(accepted, { order_id: "ord_2", after: 6, text: "Accepted, too" });
+  expect(withNews(both, { order_id: "ord_1", after: 9, text: "On its way" })).toEqual([
+    { order_id: "ord_1", after: 4, text: "On its way" },
+    { order_id: "ord_2", after: 6, text: "Accepted, too" },
+  ]);
 });
