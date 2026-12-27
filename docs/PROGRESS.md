@@ -151,3 +151,5 @@ live link.
 - A last polish from the owner's list of 23 points (D127 to D133): Genie's shared limit, one delivery time everywhere, a size picker without twins, a welcome card, a cart bar, one line per order in the chat, a map that waits for its streets, and
   one action colour. The contrast of every small text was measured against the pixels behind it, in both themes.
 - The welcome card asks Genie for the forbidden dish, a dish that is not for you says why, and a delivered order can be ordered again (D134).
+- Released in the evening (a232392), with `SIM_SPEED=12`. On the live site: the full `pnpm smoke` passes on both addresses; an order was placed and followed on a route of 265 points along the roads, and was delivered after 3 min 24 s; "Order again" filled the cart;
+  and Genie was asked four times for butter chicken as a vegetarian. It never got into the cart, and three of the four replies said that the diet is why. The README's pictures were retaken in both themes.

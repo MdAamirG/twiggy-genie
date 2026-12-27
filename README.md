@@ -11,7 +11,7 @@ or Twiggy's own chat, Genie, and it finds the dish, shows the exact order and pl
 
 [**Web app**](https://twiggy-genie-web-beta.vercel.app) · **MCP endpoint** `https://twiggy-genie-web-beta.vercel.app/mcp` · [**API docs**](https://twiggy-genie-web-beta.vercel.app/api/docs)
 
-![Genie takes an order: a request in plain words, the steps it takes, a preview, and the order after a yes](docs/media/genie-order.gif)
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/genie-order-dark.gif"><img src="docs/media/genie-order.gif" alt="Genie takes an order: a request in plain words, the steps it takes, a preview, and the order after a yes"></picture>
 
 </div>
 
@@ -50,7 +50,7 @@ curl -s $API/mcp -H "Authorization: Bearer $TOKEN" -H 'content-type: application
 
 | Menus say what isn't for you, and why | Follow the order on a map |
 |---|---|
-| ![A menu with a dish marked as unsafe for this user](docs/media/menu.jpg) | ![An order on its way, with the rider on a map](docs/media/order.jpg) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/menu-dark.jpg"><img src="docs/media/menu.jpg" alt="A menu with a dish marked as unsafe for this user"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/order-dark.jpg"><img src="docs/media/order.jpg" alt="An order on its way, with the rider on a map"></picture> |
 
 ## Architecture
 
