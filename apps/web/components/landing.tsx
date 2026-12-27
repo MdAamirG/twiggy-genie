@@ -29,7 +29,7 @@ export function Landing() {
     <main className="overflow-x-clip">
       <Hero />
       <section aria-labelledby="genie" className="border-y bg-card">
-        <div className={cn(WIDTH, "grid items-center gap-x-16 gap-y-8 py-16 lg:grid-cols-2 lg:py-24")}>
+        <div className={cn(WIDTH, "grid grid-cols-1 items-center gap-x-16 gap-y-8 py-16 lg:grid-cols-2 lg:py-24")}>
           <div className="space-y-4">
             <h2 id="genie" className="type-h1">
               Or just tell Genie
@@ -43,7 +43,7 @@ export function Landing() {
       </section>
       <Features />
       <Proof />
-      <section aria-labelledby="connect" className={cn(WIDTH, "grid items-start gap-x-16 gap-y-8 py-16 lg:grid-cols-2 lg:py-24")}>
+      <section aria-labelledby="connect" className={cn(WIDTH, "grid grid-cols-1 items-start gap-x-16 gap-y-8 py-16 lg:grid-cols-2 lg:py-24")}>
         <div className="space-y-4">
           <h2 id="connect" className="type-h1">
             Bring your own assistant

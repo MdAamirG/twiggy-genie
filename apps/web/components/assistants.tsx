@@ -62,7 +62,7 @@ export function Assistants() {
         </p>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <Card className="space-y-4 p-6">
           <h3 className="type-h3">How to connect</h3>
           <Copyable name="address" text={url} />

@@ -11,7 +11,7 @@ import { RiderMap } from "@/components/rider-map";
 import { StageBar, Timeline } from "@/components/timeline";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
-import { Ambient, Card, EmptyState, Page, Skeleton } from "@/components/ui/surface";
+import { Ambient, Card, EmptyState, Skeleton } from "@/components/ui/surface";
 import { type ApiError, callApi } from "@/lib/api";
 import { useLiveOrders } from "@/lib/live-orders";
 import { canCancel, clockTime, day, isActive, type Order, type Route, STATUS_NAMES } from "@/lib/order";
@@ -138,7 +138,7 @@ function OrderOf({ id }: { id: string }) {
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 ref={heading} tabIndex={-1} className={onMap ? "type-h3" : "type-h1"}>
-            <span role="status">{STATUS_NAMES[status]}</span>
+            <span aria-live="polite">{STATUS_NAMES[status]}</span>
           </h1>
           <p className="text-muted-foreground">
             {status === "CANCELLED" && "Nothing will be delivered."}
@@ -164,7 +164,7 @@ function OrderOf({ id }: { id: string }) {
           <div className="absolute inset-x-4 bottom-4 z-10 md:top-1/2 md:bottom-auto md:left-6 md:w-fit md:-translate-y-1/2 xl:left-[max(1.5rem,calc(50%-31rem))]">{headline}</div>
         </div>
       )}
-      <Page className="w-full">
+      <div className="relative mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
         <Ambient />
         {!onMap && <div className="mb-8 max-w-xl">{headline}</div>}
         <div className="grid items-start gap-6 md:grid-cols-2">
@@ -206,7 +206,7 @@ function OrderOf({ id }: { id: string }) {
             </p>
           </section>
         </div>
-      </Page>
+      </div>
       <Dialog
         title="Cancel this order?"
         open={asking}

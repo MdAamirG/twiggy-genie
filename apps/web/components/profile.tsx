@@ -77,7 +77,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
   return (
     <div className="mt-8 lg:[&_button[type=submit]]:self-start" onChange={() => setNote(undefined)}>
       <Form button="Save changes" send={save}>
-        <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           <div className="space-y-6">
         <Part icon={ShieldCheck} title="What you can’t eat">
           <FormField name="diet" label="What do you eat?" options={DIETS} defaultValue={profile.diet} required />
