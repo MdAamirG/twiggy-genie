@@ -8,9 +8,7 @@ export type Cart = {
   exclusions?: string[];
   eta_min?: number;
 };
-export type Preview = Cart & { confirmation_id: string; eta_min: number; address: string; needs_acknowledgement?: boolean; acknowledgement_reasons?: string[] };
-/** What places a previewed order. */
-export type Consent = { confirmation_id: string; acknowledge_total?: number };
+export type Preview = Cart & { confirmation_id: string; eta_min: number; address: string };
 
 export const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 

@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CartBar, useCart } from "@/components/cart";
 import { Dialog } from "@/components/dialog";
 import { DishPhoto, PhotoCredits } from "@/components/dish-photo";
-import { StartGroup } from "@/components/start-group";
 import { Minutes, Rating, type Restaurant, RestaurantFacts } from "@/components/restaurant-facts";
 import { Member } from "@/components/session";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -17,7 +16,7 @@ import { type Cart, refusalOf, rupees } from "@/lib/cart";
 import { baseOf, sizeOf } from "@/lib/dishes";
 import { cn } from "cn";
 
-export type Dish = {
+type Dish = {
   id: string;
   name: string;
   veg_type: VegType;
@@ -29,10 +28,10 @@ export type Dish = {
   blocked_reason?: string;
   eta_min: number;
 };
-export type Menu = { restaurant: Restaurant & { is_open: boolean }; dishes: Dish[] };
+type Menu = { restaurant: Restaurant & { is_open: boolean }; dishes: Dish[] };
 
 /** One entry per dish with all its versions, cheapest first (D75). What the user can't have comes last. */
-export const cardsOf = (dishes: Dish[]) =>
+const cardsOf = (dishes: Dish[]) =>
   [...Map.groupBy(dishes, ({ name }) => baseOf(name)).values()]
     .map((versions) => versions.toSorted((a, b) => a.price - b.price))
     .sort(([a], [b]) => Number(Boolean(a!.blocked_reason)) - Number(Boolean(b!.blocked_reason)));
@@ -112,7 +111,6 @@ function MenuOf({ id, profile }: { id: string; profile: Profile }) {
         <div className="mt-2 border-b-4 border-primary pb-3">
           <RestaurantFacts restaurant={restaurant} />
         </div>
-        {restaurant.is_open && <StartGroup restaurant_id={restaurant.id} />}
         {!restaurant.is_open && (
           <p className="mt-4 rounded-lg bg-highlight/45 px-3 py-2 font-semibold">{restaurant.name} isn’t taking orders now. You can still read its menu.</p>
         )}
@@ -155,8 +153,6 @@ function MenuOf({ id, profile }: { id: string; profile: Profile }) {
 type DishCardProps = {
   versions: Dish[];
   inCart: (dish: Dish) => number;
-  /** Which cart that is. */
-  where?: string;
   canOrder: boolean;
   adding: string | undefined;
   refused: { dish: string; why: string } | undefined;
@@ -164,7 +160,7 @@ type DishCardProps = {
 };
 
 /** Versions of a dish never differ in what is in it, so that is said once. */
-export function DishCard({ versions, inCart, where = "in cart", canOrder, adding, refused, onAdd }: DishCardProps) {
+function DishCard({ versions, inCart, canOrder, adding, refused, onAdd }: DishCardProps) {
   const { name, veg_type, jain_friendly, allergens, blocked_reason } = versions[0]!;
   return (
     <li className="border-b py-6 last:border-b-0">
@@ -190,7 +186,7 @@ export function DishCard({ versions, inCart, where = "in cart", canOrder, adding
                 <p className="flex gap-3 text-lg font-semibold sm:contents">
                   <span>{sizeOf(dish.name)}</span>
                   <span className="tabular-nums">{rupees(dish.price)}</span>
-                  {inCart(dish) > 0 && <span className="text-primary sm:hidden">{inCart(dish)} {where}</span>}
+                  {inCart(dish) > 0 && <span className="text-primary sm:hidden">{inCart(dish)} in cart</span>}
                 </p>
                 <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
                   <Rating value={dish.rating} />
@@ -198,7 +194,7 @@ export function DishCard({ versions, inCart, where = "in cart", canOrder, adding
                   <span>Spice {dish.spice_level} of 5</span>
                 </p>
               </div>
-              {inCart(dish) > 0 && <span className="shrink-0 font-semibold text-primary max-sm:hidden">{inCart(dish)} {where}</span>}
+              {inCart(dish) > 0 && <span className="shrink-0 font-semibold text-primary max-sm:hidden">{inCart(dish)} in cart</span>}
               {!blocked_reason && canOrder && (
                 <Button variant="secondary" aria-label={`Add ${baseOf(dish.name)}, ${sizeOf(dish.name)}, ${rupees(dish.price)}`} disabled={adding === dish.id} focusableWhenDisabled onClick={() => onAdd(dish)}>
                   Add

@@ -2,14 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
-import { useSession, wantedPage } from "@/components/session";
+import { useSession } from "@/components/session";
 
-/** The login and sign-up pages: an apricot side like the landing page, and the form beside it. Logged-in users go to the page they wanted, or the shop. */
+/** The login and sign-up pages: an apricot side like the landing page, and the form beside it. Logged-in users go to the shop. */
 export function AuthPage({ title, side, children }: { title: string; side: ReactNode; children: ReactNode }) {
   const router = useRouter();
   const { profile } = useSession();
   useEffect(() => {
-    if (profile) router.replace(wantedPage());
+    if (profile) router.replace("/");
   }, [profile, router]);
   return (
     <main className="grid flex-1 lg:grid-cols-2">

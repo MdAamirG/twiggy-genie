@@ -3,7 +3,6 @@ import { cleanUp, ensureDemoUsers, recordInjections } from "@twiggy/core";
 import { openConfiguredDb, seed } from "@twiggy/db";
 import { createApp } from "./app.ts";
 import { modelsFrom, withFallback } from "./models.ts";
-import { openMeteo } from "./weather.ts";
 
 /** Refuses to start with a bad value, rather than fail on every call later. */
 function positiveSetting(name: string, fallback: number) {
@@ -36,15 +35,7 @@ const everyDay = () =>
 void everyDay();
 setInterval(() => void everyDay(), 24 * 60 * 60 * 1000);
 
-const port = Number(process.env.PORT ?? 8787);
-const hosted = process.env.RENDER_EXTERNAL_URL; // set by Render
-const origins = {
-  api: hosted ?? `http://localhost:${port}`,
-  web: hosted ? "https://twiggy-genie-web-beta.vercel.app" : process.env.PUBLIC_WEB_URL || "http://localhost:3000",
-};
-
 const app = createApp({
-  origins,
   db,
   now: () => new Date(),
   confirmTtlSeconds,
@@ -52,9 +43,8 @@ const app = createApp({
   enforceOpenHours: process.env.ENFORCE_OPEN_HOURS === "true",
   genieDailyLimit,
   model: withFallback(models),
-  weather: openMeteo(() => new Date()),
 });
 
-serve({ fetch: app.fetch, port }, () => {
+serve({ fetch: app.fetch, port: Number(process.env.PORT ?? 8787) }, ({ port }) => {
   console.log(`API listening on http://localhost:${port}`);
 });

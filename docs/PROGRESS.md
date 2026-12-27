@@ -70,13 +70,13 @@ live link.
   - [x] Metrics, report, resume and the README's table (issue 58)
   - [x] Development run on Gemma, and fixes (issue 59). Gemma was overloaded and answered only a few cases, see EVALS.md
   - [x] Full runs on the live model, before and after the fixes (issues 60 to 63, D116, D117): 53, then 55 of 55, no violations
-- [x] Hinglish; voice in and out (D119)
+- [ ] Hinglish; voice in/out
 
 ### Day 6 · Sat 26 Dec: bonuses + connector
-- [x] Group orders via shared link (D121)
-- [x] Time-of-day and weather suggestions (D120)
+- [ ] Group orders via shared link
+- [ ] Time-of-day + weather suggestions
 - [ ] Safety log page (audit), moved out of Milestone 3 (D70)
-- [x] OAuth 2.1 so Twiggy can be added by URL in Claude / ChatGPT (D122)
+- [ ] OAuth 2.1 so Twiggy can be added by URL in Claude / ChatGPT
 
 ### Day 7 · Sun 27 Dec: harden + submit
 - [ ] Full eval run on prod, incognito check, README/ARCHITECTURE final, secrets scan, submit
@@ -135,9 +135,3 @@ live link.
 - **Milestone 4 is done.** Run 1 passed 53 of 55 cases. Reading all its chats led to three fixes: search names the closest safe dishes (D117), more Hinglish is recognised, and
   an offer with the same dish twice isn't refused. Run 2 passed all 55. Neither run broke a rule on consent, diet, allergies, limits or addresses.
 - Reading run 2 found three small things that no check counts, listed as open in EVALS.md.
-
-### 27 Dec
-- Issue 64: Genie goes on after it has named the closest dish (D118). `/health` names the commit that is live.
-- Voice in and out, suggestions by hour and weather, group orders, and connecting an assistant by address alone (D119 to D122), each on its own branch and reviewed.
-- The full git history was searched for keys, passwords and the values of the local `.env`: none found.
-- The README was rewritten, with captures from the live site.

@@ -10,10 +10,8 @@ import { CartPanel } from "@/components/cart-panel";
 import { OrderStatus, useActiveOrders } from "@/components/order-status";
 import { PreviewCard } from "@/components/preview-card";
 import { useSession } from "@/components/session";
-import { useSuggestion } from "@/components/suggestion";
 import { useUsual } from "@/components/usual";
 import { ToolCard } from "@/components/tool-card";
-import { MicButton, useReadAloud, VoiceOptions } from "@/components/voice";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -61,9 +59,6 @@ const textOf = (message: Message) => message.parts.filter(isTextUIPart).map((par
 
 /** Whether a model broke off while writing this. The next one's reply takes its place, and the server doesn't save it either. */
 const brokeOff = (parts: Message["parts"], at: number) => parts.slice(at).find((part) => !isTextUIPart(part))?.type === "data-reset";
-
-/** What Genie says in a message, one text after the other, without what a model took back. */
-const spokenOf = ({ parts }: Message) => parts.flatMap((part, at) => (isTextUIPart(part) && !brokeOff(parts, at) ? [part.text] : [])).join(" ");
 
 const chatIdOf = (messages: Message[]) => messages.findLast((message) => message.metadata)?.metadata?.chat_id;
 
@@ -137,9 +132,6 @@ export function Conversation({ profile }: { profile: Profile }) {
   });
   const streaming = status === "submitted" || status === "streaming";
   const busy = fetching || streaming;
-  const [voiceProblem, setVoiceProblem] = useState<string>();
-  const latest = messages.at(-1);
-  const [aloud, setAloud] = useReadAloud(streaming, latest?.role === "assistant" ? spokenOf(latest) : "");
 
   const chat_id = chatIdOf(messages);
   useEffect(() => {
@@ -192,7 +184,6 @@ export function Conversation({ profile }: { profile: Profile }) {
 
   const { cart, refresh } = useCart();
   const usual = useUsual(profile);
-  const suggestion = useSuggestion(profile);
   const changes = cartChanges(messages);
   useEffect(() => void refresh(), [changes, refresh]);
 
@@ -221,7 +212,6 @@ export function Conversation({ profile }: { profile: Profile }) {
   function send(message: string, confirmation_id?: string) {
     if (busy || !message.trim()) return;
     setText("");
-    setVoiceProblem(undefined);
     sent.current = message;
     void sendMessage({ text: message }, { body: { confirmation_id } });
   }
@@ -274,7 +264,6 @@ export function Conversation({ profile }: { profile: Profile }) {
               <p className="border-b-4 border-primary pb-2 text-lg">Say it in English or Hinglish. For example:</p>
               {[
                 ...(usual ? [{ label: `Your usual from ${usual.restaurant.name}?`, message: `My usual from ${usual.restaurant.name}, please` }] : []),
-                ...(suggestion ? [{ label: suggestion.title, message: suggestion.message }] : []),
                 ...EXAMPLES.map((example) => ({ label: example, message: example })),
               ].map(({ label, message }) => (
                 <Button
@@ -354,7 +343,6 @@ export function Conversation({ profile }: { profile: Profile }) {
               <CartPanel cart={cart} />
             </Fold>
           )}
-          <FieldError>{voiceProblem}</FieldError>
           <form
             className="flex gap-2"
             onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
@@ -362,7 +350,6 @@ export function Conversation({ profile }: { profile: Profile }) {
               send(text);
             }}
           >
-            <MicButton disabled={busy} onWords={setText} onSay={send} onProblem={setVoiceProblem} />
             <Input
               aria-label="Message to Genie"
               placeholder="What would you like to eat?"
@@ -375,7 +362,6 @@ export function Conversation({ profile }: { profile: Profile }) {
               Send
             </Button>
           </form>
-          <VoiceOptions aloud={aloud} onAloud={setAloud} />
         </div>
         <div ref={end} />
       </div>

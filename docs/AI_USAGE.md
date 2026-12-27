@@ -56,8 +56,3 @@ every line shipped is understood.
 | 24 Dec | Claude Code | Built issue 59: development runs on Gemma, and a scripted ideal Genie that plays all 55 cases. Reading the chats showed a wrong quantity that no check caught, so there is a check now | _To be filled in by me after review_ |
 | 25 Dec | Claude Code | Ran Milestone 4 unattended on my instructions: the first full eval run, every chat of it read, and issues 60 to 63 fixed, tests first | _To be filled in by me after review_ |
 | 25 Dec | Claude Code | The second full eval run, on my instructions: ran it, read all 55 chats, compared them with run 1 and wrote up the results | _To be filled in by me after review_ |
-| 25 Dec | Claude Code | Fixed issue 64, tests first: Genie no longer stops after naming the closest dish (D118). I asked for the fix after reading run 2's results | _To be filled in by me after review_ |
-| 27 Dec | Claude Code | Built voice in and out unattended on my instructions, the rules for Devanagari tests first (D119), and checked it in Chrome with a stand-in for the microphone | _To be filled in by me after review_ |
-| 27 Dec | Claude Code | Built the time-of-day and weather suggestions unattended on my instructions (D120), with tests that check every city for unsafe dishes, and looked at them in Chrome | _To be filled in by me after review_ |
-| 27 Dec | Claude Code | Built group orders unattended on my instructions, the safety and consent tests first (D121), and placed one with a second person in Chrome | _To be filled in by me after review_ |
-| 27 Dec | Claude Code | Built the OAuth connector unattended on my instructions, tests first (D122), and connected MCP Inspector by URL alone on a local copy | _To be filled in by me after review_ |

@@ -1,6 +1,5 @@
 // Turns a user's words into filters (D30). No fuzzy matching: a word we don't recognise must match a dish name.
 import type { dishes } from "@twiggy/db";
-import { inLatin } from "./devanagari.ts";
 import { type Allergen, toAllergens, unknownAllergen } from "./dietary.ts";
 import { type City, toCity } from "./places.ts";
 import { keysFor, singular } from "./words.ts";
@@ -93,7 +92,7 @@ const isAllergyWord = (token: string | undefined) => /^(allerg|intoleran)/.test(
 
 export function parseQuery(query: string): ParsedQuery {
   const parsed: ParsedQuery = { words: [], avoid_names: [], cuisines: [], cities: [], exclude: [], warnings: [] };
-  let text = inLatin(query).normalize("NFKC").toLowerCase().replace(/['’]/g, "").replace(/[-_]+/g, " ");
+  let text = query.normalize("NFKC").toLowerCase().replace(/['’]/g, "").replace(/[-_]+/g, " ");
   text = text.replace(/\b(any|every)thing but\b/g, "no").replace(/\bnothing but\b/g, " ");
   text = text.replace(/\b(egg|meat)less\b/g, "$1 free");
   const take = (pattern: RegExp, use: (value: string) => void) => {

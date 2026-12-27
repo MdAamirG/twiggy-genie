@@ -46,8 +46,6 @@ test("a body that needs a field says so, and one that doesn't is optional", () =
   const body = (path: string) => spec.paths[path]!.post!.requestBody as Content & { required: boolean };
   expect(body("/api/orders")).toMatchObject({ required: true, content: { "application/json": { schema: { required: ["confirmation_id"] } } } });
   expect(body("/api/search").required).toBe(false);
-  expect(body("/api/groups/{group_id}/items")).toMatchObject({ required: true, content: { "application/json": { schema: { required: ["dish_id", "quantity"] } } } });
-  expect(spec.paths["/api/groups/{group_id}/join"]!.post).not.toHaveProperty("requestBody");
   expect(spec.paths["/api/orders/{order_id}/cancel"]!.post).not.toHaveProperty("requestBody");
 });
 
@@ -76,9 +74,6 @@ test("real answers have the documented status and fields", async () => {
     Object.assign(confirmed, answer);
   }
 
-  const redirect_uri = "https://claude.example/callback";
-  const { client_id } = (await (await api.post("/oauth/register", { redirect_uris: [redirect_uri] })).json()) as { client_id: string };
-  const asked = { response_type: "code", client_id, redirect_uri, code_challenge: "x".repeat(43), code_challenge_method: "S256" };
   const calls: [string, string, object?][] = [
     ["POST", "/api/eval/token"],
     ["POST", "/api/auth/signup", { name: "Asha", city: "Bengaluru", address: "1 Hill Road", ...account }],
@@ -88,12 +83,9 @@ test("real answers have the documented status and fields", async () => {
     ["POST", "/api/tokens", { name: "x" }],
     ["GET", "/api/tokens"],
     ["DELETE", "/api/tokens/{id}"],
-    ["POST", "/api/oauth/request", asked],
-    ["POST", "/api/oauth/approve", asked],
     ["POST", "/api/search"],
     ["POST", "/api/restaurants/search"],
     ["GET", "/api/usual"],
-    ["GET", "/api/suggestion"],
     ["GET", "/api/restaurants/{restaurant_id}/menu"],
     ["POST", "/api/cart/items", { dish_id: "D0001" }],
     ["GET", "/api/cart"],
@@ -103,13 +95,7 @@ test("real answers have the documented status and fields", async () => {
     ["GET", "/api/orders/latest"],
     ["GET", "/api/orders/{order_id}"],
     ["POST", "/api/orders/{order_id}/cancel"],
-    ["GET", "/api/events"], // before the next order, or its stream would go on
-    ["POST", "/api/groups", { restaurant_id: "R001" }],
-    ["GET", "/api/groups/{group_id}"],
-    ["POST", "/api/groups/{group_id}/join"],
-    ["POST", "/api/groups/{group_id}/items", { dish_id: "D0001", quantity: 1 }],
-    ["POST", "/api/groups/{group_id}/preview"],
-    ["POST", "/api/groups/{group_id}/order"],
+    ["GET", "/api/events"],
     ["POST", "/api/chat", { message: "hi" }],
     ["GET", "/api/chat/{chat_id}"],
     ["POST", "/api/auth/logout"],
@@ -117,8 +103,7 @@ test("real answers have the documented status and fields", async () => {
   for (const [method, path, body] of calls) {
     ids.id = confirmed.id as string;
     ids.order_id = confirmed.order_id as string;
-    ids.group_id = confirmed.group_id as string;
-    await run(method, path, ["/api/orders", "/api/groups/{group_id}/order"].includes(path) && method === "POST" ? { confirmation_id: confirmed.confirmation_id } : body);
+    await run(method, path, method === "POST" && path === "/api/orders" ? { confirmation_id: confirmed.confirmation_id } : body);
   }
   expect(calls).toHaveLength(documented.length);
 });
