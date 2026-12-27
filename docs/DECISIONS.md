@@ -1243,7 +1243,7 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Context:** everyone who comes through Vercel can look like one address, and Genie's factor for a shared address was 3. So 120 messages a day were all that every reviewer had together, and one busy day could lock out the next.
 - **Options:** (a) no limit per address; (b) a limit per account, which costs a forger one sign-up each; (c) a higher factor. **Decision: (c),** 25: 250 messages a minute and 1,000 a day from one address. One visitor still gets 10 and 40.
 - **Trade-off:** somebody who forges `X-Forwarded-For` can now spend 1,000 messages a day instead of 120. That can use up the free quota of the models, but breaks no rule and costs no money.
-- **In production `GENIE_DAILY_LIMIT` is 100 since the evening of 27 Dec** (the owner's choice, set in Render): 100 a day for one visitor and 2,500 from one shared address. That is more than the models' free quota of about 1,000 messages a day (D56), so the quota now ends first. Genie then says that it is busy, and the shop and `/mcp` go on.
+- **In production `GENIE_DAILY_LIMIT` stays at its default of 40:** 40 messages a day for one visitor, and 40 × 25 = 1,000 from one shared address, such as Vercel's. That is about what the models' free quota gives a day (D56).
 
 ### D128 · One action colour, and green only for what is safe (details of D125) ✅ 27 Dec
 - **Context:** buttons were teal on light and apricot on dark, and green marked live orders and success as well as safe dishes. So green said nothing.
