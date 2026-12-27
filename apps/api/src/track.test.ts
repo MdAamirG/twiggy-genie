@@ -342,6 +342,7 @@ describe("fast deliveries, with time to cancel (D124)", () => {
     const [at12, at3] = [await quick.track(await quick.order()), await medium.track(await medium.order())];
     expect(at12.simulation_note).toContain("12× faster than real time");
     expect(at12.simulation_note).toContain("90 real seconds");
+    expect(at12.simulation_note).not.toContain("_"); // Genie repeats it word for word, so it can't name a field
     expect(at3.simulation_note).not.toContain("90 real seconds");
   });
 });
