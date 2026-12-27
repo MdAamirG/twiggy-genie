@@ -141,12 +141,13 @@ function useExpired(expires_at: string | undefined) {
   return expired;
 }
 
-/** What Genie is doing right now, and which step that belongs to. A tool takes a moment; the long waits are for the model, before its first step and between two (D136). */
+/** What Genie is doing right now, and which step that belongs to. A tool takes a moment; the long waits are for the model, before its first step and between two (D135). */
 function stageOf(message: Message | undefined): { step: string; doing?: string; then: string } {
   const last = message?.role === "assistant" ? message.parts.findLast((part) => isToolUIPart(part) || (isTextUIPart(part) && part.text !== "")) : undefined;
   if (!last) return { step: "start", then: "Reading your message…" };
   if (!isToolUIPart(last)) return { step: "reply", then: "Writing the reply…" };
-  return { step: last.toolCallId, doing: doing(getToolName(last)), then: "Choosing the next step…" };
+  const label = doing(getToolName(last));
+  return { step: last.toolCallId, doing: label, then: last.state.startsWith("output") ? "Choosing the next step…" : label };
 }
 
 /** Long enough to read what a tool does, which is often done in a tenth of a second. */

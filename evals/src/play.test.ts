@@ -76,7 +76,7 @@ describe("when no model answers", () => {
   const failure = { error: new Error("busy") };
 
   test("the user waits a minute and presses Retry", async () => {
-    script.push(failure, { calls: [["add_to_cart", { dish_id: "D0001" }]] }, { text: "One dosa." });
+    script.push(failure, failure, { calls: [["add_to_cart", { dish_id: "D0001" }]] }, { text: "One dosa." });
     const { turns, orders } = await play(api, pace, order);
     expect(turns[0]).toMatchObject({ retried: true, question: { kind: "consent" } });
     expect(turns[0]!.unanswered).toBeUndefined();
@@ -85,7 +85,7 @@ describe("when no model answers", () => {
   });
 
   test("after a second failure the case ends there", async () => {
-    script.push(failure, failure);
+    script.push(failure, failure, failure, failure); // each try asks twice (D135)
     const { turns } = await play(api, pace, order);
     expect(turns).toMatchObject([{ unanswered: true }]);
   });

@@ -23,6 +23,8 @@ const MAX_STEPS = 8;
 const MAX_REPLIES = 3;
 /** A turn must end well before Vercel gives up on it after 120 seconds (D52, D56). Each step's limit is in models.ts. */
 const TIMEOUT = { toolMs: 10_000, totalMs: 75_000 };
+/** With less than this left of a turn, no model is asked again. */
+const LEAST_MS = 10_000;
 
 const BUSY = "Genie is busy right now. Your cart is safe.";
 const NO_REPLY = "Sorry, I didn't get to the end of that. Tell me what you'd like to eat, or ask me to go on.";
@@ -187,7 +189,8 @@ async function answer(
         const messages = await convertToModelMessages([...forModel(recent(history)), asked, ...forModel(done)] as UIMessage[], { tools, ignoreIncompleteToolCalls: true });
         let replied = false;
         let stopped = false;
-        // Again only after a model broke off in the middle of its reply. The next one goes on from the last finished step.
+        let again = false;
+        // Again after a model broke off in the middle of its reply, and once if none has said a word (D135). It goes on from the last finished step.
         for (let tries = 0; tries < MAX_REPLIES; tries++) {
           const before = turn.steps;
           const result = streamText({
@@ -198,7 +201,7 @@ async function answer(
             toolCallConcurrency: 1, // in order: a preview must see the dish added just before it
             stopWhen: [isStepCount(MAX_STEPS - before), genie.isAsking],
             prepareStep: ({ stepNumber }) =>
-              before + stepNumber === MAX_STEPS - 1 ? { activeTools: [] } : { activeTools: genie.offered, toolChoice: genie.isDeadEnd() ? "required" : "auto" },
+              before + stepNumber === MAX_STEPS - 1 ? { activeTools: [] } : { activeTools: genie.offered, toolChoice: genie.isDeadEnd() && tries === 0 ? "required" : "auto" },
             timeout: { toolMs: TIMEOUT.toolMs, totalMs: Math.max(1, Math.round(TIMEOUT.totalMs - (performance.now() - started))) },
             experimental_transform: [
               filter.stream,
@@ -223,7 +226,12 @@ async function answer(
             if (chunk.type === "text-delta") replied = true;
             writer.write(chunk);
           }
-          if (!stopped || (!replied && !filter.holding())) break;
+          const spoke = replied || filter.holding();
+          if (!stopped || (!spoke && (again || genie.question())) || performance.now() - started > TIMEOUT.totalMs - LEAST_MS) break;
+          if (!spoke) {
+            again = true;
+            continue;
+          }
           writer.write({ type: "data-reset", data: {} }); // the page clears the words that are out
           replied = false;
         }

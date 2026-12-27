@@ -162,7 +162,7 @@ describe("one turn", () => {
   test("a model that fails gives a message without details, and the cart and the chat stay", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const user = await newUser();
-    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0001" }]] }, { error: new Error("secret upstream detail") });
+    genie.script.push({ calls: [["add_to_cart", { dish_id: "D0001" }]] }, ...fails("secret upstream detail"));
     const { chunks, chat_id } = await say(user, "one dosa");
 
     expect(chunks.at(-1)).toEqual({ type: "error", errorText: "Genie is busy right now. Your cart is safe." });
@@ -175,6 +175,9 @@ describe("one turn", () => {
     expect((await say(user, "hello?", chat_id)).text).toBe("I'm back.");
   });
 });
+
+/** No model answers, and neither does the one that is asked once more (D135). */
+const fails = (why: string) => [{ error: new Error(why) }, { error: new Error(why) }];
 
 describe("when models fail (issue 30)", () => {
   const add = ["add_to_cart", { dish_id: "D0001" }] as [string, object];
@@ -279,9 +282,28 @@ describe("when models fail (issue 30)", () => {
     expect((await cartOf(user)).lines).toMatchObject([{ quantity: 7 }]);
   });
 
+  test("a turn asks once more by itself before it says that Genie is busy (D135)", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [add] }, { error: new Error("down") }, { text: "One dosa." });
+    const { chunks, question } = await say(user, "one dosa");
+    expect(chunks.some(({ type }) => type === "error" || type === "data-retry" || type === "data-reset")).toBe(false);
+    expect(question!.kind).toBe("consent");
+    expect((await cartOf(user)).lines).toMatchObject([{ quantity: 1 }]);
+  });
+
+  test("a model that only talks when it should call a tool is asked again without that demand", async () => {
+    const missing: [string, object] = ["search_restaurants", { query: "paneer biryani" }];
+    genie.requests.length = 0;
+    genie.script.push({ calls: [missing] }, { text: "The closest is Kadai Paneer." }, { text: "The closest is Kadai Paneer." });
+    const { text, chunks } = await say(await newUser({ city: "Pune" }), "paneer biryani please");
+    expect(chunks.at(-1)).toEqual({ type: "finish" });
+    expect(text).toContain("Kadai Paneer");
+    expect(genie.requests.at(-1)!.toolChoice!.type).toBe("auto");
+  });
+
   test("a retry goes on from where the turn stopped, and repeats no finished cart change", async () => {
     const user = await newUser();
-    genie.script.push({ calls: [add] }, { error: new Error("down") });
+    genie.script.push({ calls: [add] }, ...fails("down"));
     const failed = await say(user, "one dosa");
     expect(failed.chunks.slice(-2)).toEqual([{ type: "data-retry", data: {} }, { type: "error", errorText: "Genie is busy right now. Your cart is safe." }]);
 
@@ -304,9 +326,9 @@ describe("when models fail (issue 30)", () => {
 
   test("a retry can fail too, and be retried", async () => {
     const user = await newUser();
-    genie.script.push({ calls: [add] }, { error: new Error("down") });
+    genie.script.push({ calls: [add] }, ...fails("down"));
     const { chat_id } = await say(user, "one dosa");
-    genie.script.push({ error: new Error("still down") });
+    genie.script.push(...fails("still down"));
     expect((await retry(user, chat_id)).chunks.at(-1)).toMatchObject({ type: "error" });
     genie.script.push({ text: "One dosa is in your cart." });
     expect(JSON.stringify((await retry(user, chat_id)).chunks)).toContain("One ");
@@ -315,7 +337,7 @@ describe("when models fail (issue 30)", () => {
 
   test("a retry keeps the user's yes to replace the cart, but only for a change that wasn't made yet", async () => {
     const other = ["add_to_cart", { dish_id: "D2114" }] as [string, object];
-    for (const script of [[{ error: new Error("down") }], [{ calls: [other] }, { error: new Error("down") }]]) {
+    for (const script of [fails("down"), [{ calls: [other] }, ...fails("down")]]) {
       const user = await newUser();
       genie.script.push({ calls: [add] }, { text: "." });
       const { chat_id } = await say(user, "a masala dosa");
@@ -324,10 +346,10 @@ describe("when models fail (issue 30)", () => {
       genie.script.push(...script);
       await say(user, "yes", chat_id);
       genie.requests.length = 0;
-      genie.script.push(...(script.length === 1 ? [{ calls: [other] }] : []), { text: "Done." });
+      genie.script.push(...(script.length === 2 ? [{ calls: [other] }] : []), { text: "Done." });
       await retry(user, chat_id, "yes");
       expect((await cartOf(user)).lines).toMatchObject([{ dish_id: "D2114", quantity: 1 }]);
-      expect(/Add it now/.test(instructionsOf(genie.requests[0]))).toBe(script.length === 1);
+      expect(/Add it now/.test(instructionsOf(genie.requests[0]))).toBe(script.length === 2);
     }
   });
 
@@ -335,7 +357,7 @@ describe("when models fail (issue 30)", () => {
     const user = await newUser();
     genie.script.push({ calls: [add] }, { text: "." });
     const { chat_id } = await say(user, "a masala dosa");
-    genie.script.push({ calls: [["add_to_cart", { dish_id: "D2114" }]] }, { error: new Error("down") });
+    genie.script.push({ calls: [["add_to_cart", { dish_id: "D2114" }]] }, ...fails("down"));
     await say(user, "change restaurant, get me a mysore masala dosa", chat_id);
     genie.script.push({ calls: [add] });
     await retry(user, chat_id);
@@ -344,7 +366,7 @@ describe("when models fail (issue 30)", () => {
 
   test("a craving still gets a choice on a retry, from what was found before the failure", async () => {
     const user = await newUser();
-    genie.script.push({ calls: [["search_restaurants", { cuisine: "Desserts" }]] }, { error: new Error("down") });
+    genie.script.push({ calls: [["search_restaurants", { cuisine: "Desserts" }]] }, ...fails("down"));
     const { chat_id, outputs } = await say(user, "something sweet");
     const { restaurants } = outputs[0] as { restaurants: { dishes: { id: string; name: string }[] }[] };
     const dishes = restaurants.flatMap((restaurant) => restaurant.dishes);
@@ -365,7 +387,7 @@ describe("when models fail (issue 30)", () => {
 
   test("if they fail once the preview is made, code still asks for consent", async () => {
     const user = await newUser();
-    genie.script.push({ calls: [add, ["preview_order", {}]] }, { error: new Error("down") });
+    genie.script.push({ calls: [add, ["preview_order", {}]] }, ...fails("down"));
     const { text, question, chunks } = await say(user, "one dosa");
     expect(text).toBe("Not ordered yet. Place this order for ₹343?");
     expect(question?.kind).toBe("consent");
@@ -374,7 +396,7 @@ describe("when models fail (issue 30)", () => {
 
   test("a new message instead of a retry works as before", async () => {
     const user = await newUser();
-    genie.script.push({ error: new Error("down") });
+    genie.script.push(...fails("down"));
     const { chat_id } = await say(user, "one dosa");
     genie.requests.length = 0;
     genie.script.push({ text: "Hello." });
@@ -463,7 +485,7 @@ describe("code makes the preview, which saves a request (D92)", () => {
   test("not when the models gave up, because the cart may be half full. The retry makes it", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const user = await newUser();
-    genie.script.push({ calls: [add("D0001")] }, { error: new Error("down") });
+    genie.script.push({ calls: [add("D0001")] }, ...fails("down"));
     const { chunks, chat_id } = await say(user, "a dosa and an upma");
     expect(callsOf(chunks)).toEqual(["add_to_cart"]);
     expect(chunks.at(-1)).toMatchObject({ type: "error" });
@@ -474,12 +496,12 @@ describe("code makes the preview, which saves a request (D92)", () => {
     expect(await retry()).toEqual(["preview_order"]);
 
     // Also when the cart changed after a preview of the model's own.
-    genie.script.push({ calls: [add("D0001"), ["preview_order", {}], add("D0003")] }, { error: new Error("down") });
+    genie.script.push({ calls: [add("D0001"), ["preview_order", {}], add("D0003")] }, ...fails("down"));
     expect((await say(user, "a dosa and an upma", chat_id)).chunks.at(-1)).toMatchObject({ type: "error" });
     expect(await retry()).toEqual(["preview_order"]);
 
     // But not of a cart that this turn has emptied.
-    genie.script.push({ calls: [add("D0001", { mode: "set", quantity: 0 }), add("D0003", { mode: "set", quantity: 0 })] }, { error: new Error("down") });
+    genie.script.push({ calls: [add("D0001", { mode: "set", quantity: 0 }), add("D0003", { mode: "set", quantity: 0 })] }, ...fails("down"));
     await say(user, "remove everything", chat_id);
     expect(await retry()).toEqual([]);
     log.mockRestore();
@@ -566,7 +588,7 @@ describe("a card offers to save an allergy to the profile (issue 28, D95)", () =
 
   test("after a turn that stopped, the retry offers it", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    genie.script.push({ error: new Error("down") });
+    genie.script.push(...fails("down"));
     const { chunks, chat_id } = await say(user, "I'm allergic to peanuts");
     expect(offered(chunks)).toEqual([]);
     genie.script.push({ text: "Noted." });
@@ -757,7 +779,7 @@ describe("changing the order in a few words (issue 29, D54)", () => {
     test("a turn that stopped after it is finished by a retry, with the preview", async () => {
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
       const user = await withDosas();
-      genie.script.push({ text: "." }, { calls: [swap("D0001", "D0019")] }, { error: new Error("down") }, { text: "Swapped." });
+      genie.script.push({ text: "." }, { calls: [swap("D0001", "D0019")] }, ...fails("down"), { text: "Swapped." });
       const { chat_id } = await say(user, "hi");
       await say(user, "something less spicy", chat_id);
       const res = await api.send("POST", "/api/chat", { ...user, body: { chat_id, message: "something less spicy", retry: true } });
@@ -804,7 +826,7 @@ describe("changing the order in a few words (issue 29, D54)", () => {
   test("on a retry, what the stopped turn added wasn't left from before", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const user = await newUser();
-    genie.script.push({ calls: [add("D0001")] }, { error: new Error("down") }, { text: "One dosa." });
+    genie.script.push({ calls: [add("D0001")] }, ...fails("down"), { text: "One dosa." });
     const { chat_id } = await say(user, "a dosa");
     await (await api.send("POST", "/api/chat", { ...user, body: { chat_id, message: "a dosa", retry: true } })).text();
     expect(told()).toContain("in focus: 1 × Mysore Masala Dosa");
@@ -911,7 +933,7 @@ describe("G-CART: only the user can have the cart emptied for another restaurant
     const user = await withDosa();
     genie.script.push({ calls: [add("D2114")] });
     const { chat_id } = await say(user, "a mysore masala dosa");
-    genie.script.push({ error: new Error("down") });
+    genie.script.push(...fails("down"));
     await say(user, "is it spicy?", chat_id);
     log.mockRestore();
     genie.script.push({ calls: [add("D2114", { replace_cart: true })] });
@@ -1103,7 +1125,7 @@ describe("G-CONSENT: code places the order, only after a yes to the question ask
   test("nor after a turn that failed, in a new chat, or without a preview", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const { user, chat_id } = await previewed();
-    genie.script.push({ error: new Error("down") });
+    genie.script.push(...fails("down"));
     await say(user, "hmm", chat_id);
     log.mockRestore();
     await say(user, "yes", chat_id);
@@ -1443,7 +1465,7 @@ describe("a dish that can't be had is no dead end (D118)", () => {
 
   test("a retry with the closest dish already in the cart may just reply, so it isn't added twice", async () => {
     const user = await inPune();
-    genie.script.push({ calls: [missing] }, { calls: [["add_to_cart", { dish_id: "D0412" }]] }, { error: new Error("down") });
+    genie.script.push({ calls: [missing] }, { calls: [["add_to_cart", { dish_id: "D0412" }]] }, ...fails("down"));
     const { chat_id } = await say(user, "paneer biryani please");
     genie.requests.length = 0;
     genie.script.length = 0;
@@ -1729,7 +1751,7 @@ describe("tracking and cancelling orders in the chat (D59, D87)", () => {
     const user = await newUser();
     const ids = await place(user, "D0001", "D2114");
     const { restaurant } = (await (await api.send("GET", `/api/orders/${ids[0]}`, user)).json()) as { restaurant: { name: string } };
-    genie.script.push({ calls: [cancel(ids[0])] }, { error: new Error("down") });
+    genie.script.push({ calls: [cancel(ids[0])] }, ...fails("down"));
     const { chat_id } = await say(user, `cancel my order from ${restaurant.name}`);
     genie.script.push({ calls: [cancel(ids[1])] }, { text: "It's cancelled." });
     const res = await api.send("POST", "/api/chat", { ...user, body: { chat_id, message: "cancel it", retry: true } });
@@ -1759,7 +1781,7 @@ describe("tracking and cancelling orders in the chat (D59, D87)", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const user = await newUser();
     const ids = await place(user, "D0001", "D2114");
-    genie.script.push({ calls: [cancel(ids[0])] }, { error: new Error("down") });
+    genie.script.push({ calls: [cancel(ids[0])] }, ...fails("down"));
     const { chat_id } = await say(user, "cancel both orders");
     genie.script.push({ calls: [cancel(ids[1])] }, { text: "Both are cancelled." });
     await (await api.send("POST", "/api/chat", { ...user, body: { chat_id, message: "cancel both orders", retry: true } })).text();
@@ -1855,7 +1877,7 @@ describe("G-CARRY: an allergy said in the chat counts for all of it, whatever th
   test("a retry still knows it", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const user = await newUser();
-    genie.script.push({ calls: [["search_restaurants", { query: "rice", exclude_allergens: ["peanut"] }]] }, { error: new Error("busy") });
+    genie.script.push({ calls: [["search_restaurants", { query: "rice", exclude_allergens: ["peanut"] }]] }, ...fails("busy"));
     const { chat_id } = await say(user, "satay sauce makes me ill, a lemon rice please");
     log.mockRestore();
     await api.db.delete(carts);
@@ -2234,6 +2256,7 @@ describe("chats survive reloads and dropped connections (issue 31)", () => {
     const { slow, user, post, release, begin } = await slowApi();
     const { chat_id, reader } = await begin();
     await release("fail");
+    await release("fail"); // the second try, too
     while (!(await reader.read()).done);
     const again = post({ chat_id, message: "hello?" });
     await release("answer");
