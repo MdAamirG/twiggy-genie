@@ -3,8 +3,10 @@
 import { Minus, Plus, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { DishPhoto } from "@/components/dish-photo";
+import { Minutes } from "@/components/restaurant-facts";
 import { Button } from "@/components/ui/button";
 import { type Cart, rupees } from "@/lib/cart";
+import { baseOf, sizeOf } from "@/lib/dishes";
 
 type Line = Cart["lines"][number];
 /** Missing where the cart is only shown. */
@@ -24,8 +26,12 @@ export function CartPanel({ cart, ...change }: { cart: Cart } & Change) {
     <div className="space-y-4">
       <p className="text-muted-foreground">
         From <span className="font-semibold text-foreground">{cart.restaurant?.name}</span>
-        {cart.eta_min !== undefined && `, about ${cart.eta_min} min`}
       </p>
+      {cart.eta_min !== undefined && (
+        <p className="type-small !mt-1">
+          <Minutes value={cart.eta_min} />
+        </p>
+      )}
       <CartLines cart={cart} photos {...change} />
       {cart.exclusions && cart.exclusions.length > 0 && (
         <p className="type-small flex gap-2 text-muted-foreground">
@@ -48,10 +54,13 @@ export function CartLines({ cart, photos, change, busy }: { cart: Pick<Cart, "li
               {photos && <DishPhoto name={line.name} sizes="48px" className="size-12 rounded-sm" />}
               <div className="min-w-0 flex-1">
                 <div className="flex justify-between gap-3 leading-6 font-semibold">
-                  <span className="min-w-0 break-words">{change ? line.name : `${line.quantity} × ${line.name}`}</span>
+                  <span className="min-w-0 break-words">{change ? baseOf(line.name) : `${line.quantity} × ${baseOf(line.name)}`}</span>
                   <span className="type-figure shrink-0">{rupees(line.line_total)}</span>
                 </div>
-                {line.quantity > 1 && <p className="type-small text-muted-foreground tabular-nums">{rupees(line.price)} each</p>}
+                <p className="type-small text-muted-foreground tabular-nums">
+                  Size: {sizeOf(line.name)}
+                  {line.quantity > 1 && `, ${rupees(line.price)} each`}
+                </p>
                 {line.blocked_reason && <p className="type-small font-medium text-danger">Can&apos;t be ordered: {line.blocked_reason}</p>}
                 {change && <Quantity line={line} change={change} busy={busy} />}
               </div>

@@ -83,6 +83,7 @@ test("real answers have the documented status and fields", async () => {
     ["POST", "/api/eval/token"],
     ["POST", "/api/auth/signup", { name: "Asha", city: "Bengaluru", address: "1 Hill Road", ...account }],
     ["POST", "/api/auth/login", account],
+    ["GET", "/api/session"],
     ["GET", "/api/profile"],
     ["PUT", "/api/profile", { budget: 900 }],
     ["POST", "/api/tokens", { name: "x" }],

@@ -1,4 +1,6 @@
 import { Clock, Star } from "lucide-react";
+import { useSession } from "@/components/session";
+import { arrivalText } from "@/lib/eta";
 
 export type Restaurant = { id: string; name: string; city: string; cuisine: string; rating: number; price_band: number };
 
@@ -16,13 +18,17 @@ export const RestaurantFacts = ({ restaurant: { cuisine, price_band, rating }, e
 
 export const Rating = ({ value }: { value: number }) => (
   <span className="flex items-center gap-1 font-semibold text-foreground tabular-nums">
-    <Star aria-hidden="true" className="size-4 fill-current text-success" />
+    <Star aria-hidden="true" className="size-4 fill-current text-star" />
     <span className="sr-only">Rated</span> {value}
   </span>
 );
 
-export const Minutes = ({ value }: { value: number }) => (
-  <span className="flex items-center gap-1 font-semibold text-foreground tabular-nums">
-    <Clock aria-hidden="true" className="size-4" /> {value} min
-  </span>
-);
+/** The delivery time, as the dataset has it and as it runs in this demo (D129). */
+export const Minutes = ({ value }: { value: number }) => {
+  const { simSpeed } = useSession();
+  return (
+    <span className="flex items-start gap-1 font-medium text-foreground tabular-nums">
+      <Clock aria-hidden="true" className="size-4 shrink-0" /> {arrivalText(value, simSpeed)}
+    </span>
+  );
+};

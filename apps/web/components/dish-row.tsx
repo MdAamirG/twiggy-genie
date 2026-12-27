@@ -1,9 +1,10 @@
 "use client";
 
-import { Clock, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { AddAll } from "@/components/add-all";
 import { DishPhoto } from "@/components/dish-photo";
+import { Minutes } from "@/components/restaurant-facts";
 import { Spice, VegMark, type VegType } from "@/components/veg-mark";
 import { Button } from "@/components/ui/button";
 import { rupees } from "@/lib/cart";
@@ -36,9 +37,7 @@ export function DishRow({ dishes, label, onChoose, avoiding, disabled }: RowProp
             <p className="type-caption flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
               {dish.veg_type && <VegMark type={dish.veg_type} withName />}
               {dish.spice_level !== undefined && <Spice level={dish.spice_level} />}
-              <span className="flex items-center gap-1">
-                <Clock aria-hidden="true" className="size-4" /> {dish.eta_min} min
-              </span>
+              <Minutes value={dish.eta_min} />
             </p>
             <div className="flex items-center justify-between gap-2">
               <span className="type-figure text-lg">{rupees(dish.price)}</span>

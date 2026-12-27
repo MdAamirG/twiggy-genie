@@ -38,6 +38,9 @@ export const profileOutput = z.object({
   budget: z.number().nullable(),
 });
 
+/** For the web app: who is logged in, and how fast the demo runs. */
+export const sessionOutput = z.object({ profile: profileOutput.nullable(), sim_speed: z.number().describe("Delivery minutes that pass in a real one") });
+
 /** A profile as any output may show it. The schema drops every other column, such as the password hash. */
 export const profileOf = (user: User) =>
   profileOutput.parse({ ...user, address: user.address_text, budget: user.default_budget });

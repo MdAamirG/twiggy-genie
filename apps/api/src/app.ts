@@ -198,6 +198,12 @@ export function createApp({ now, origins, model, weather, road, genieDailyLimit,
     return user;
   };
 
+  /** Who is here, for the web app. Being nobody is an answer, not an error, so a visitor's browser logs nothing (D129). */
+  app.get("/api/session", async (c) => {
+    c.header("Cache-Control", "no-store");
+    const user = await sessionUser(c);
+    return c.json({ profile: user ? profileOf(user) : null, sim_speed: settings.simSpeed });
+  });
   app.get("/api/profile", async (c) => c.json(profileOf(await loggedIn(c))));
   app.put("/api/profile", async (c) => c.json(await updateProfile(db, now(), await loggedIn(c), await jsonBody(c))));
 

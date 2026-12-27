@@ -14,6 +14,7 @@ import {
   readChatInput,
   readChatOutput,
   requestOutput,
+  sessionOutput,
   signUpInput,
   orderRouteInput,
   orderRouteOutput,
@@ -56,6 +57,10 @@ const ACCOUNT_ROUTES: Documented[] = [
     ...{ summary: "Log in", description: "Sets a session cookie that lasts 30 days." },
   },
   { method: "POST", path: "/api/auth/logout", tag: "Account", security: [], summary: "End the session", status: 204 },
+  {
+    ...{ method: "GET", path: "/api/session", tag: "Account", security: [], output: sessionOutput },
+    ...{ summary: "Who is logged in", description: "The profile is null when nobody is." },
+  },
   { method: "GET", path: "/api/profile", tag: "Account", security: [SESSION], summary: "Read the profile", output: profileOutput },
   {
     ...{ method: "PUT", path: "/api/profile", tag: "Account", security: [SESSION], input: profileInput, output: profileOutput },

@@ -10,7 +10,7 @@ export { getMenu, getMenuInput, getMenuOutput } from "./menu.ts";
 export { allergiesIn, type Allergies, asksForMilder, asksForUsual, asksToChangeRestaurant, budgetFor, chatAllergies, isNo, isYes, type Language, languageOf, leavesChoice, ordersToCancel, rulesOutPaneer, saidUncheckable, wantsSweets } from "./message.ts";
 export { CITY_CENTRES, type City } from "./places.ts";
 export { placeOrder, placeOrderInput, placeOrderOutput, previewOrder, previewOrderInput, previewOrderOutput } from "./order.ts";
-export { createEvalUser, evalInput, evalOutput, profileInput, profileOf, profileOutput, updateProfile } from "./profile.ts";
+export { createEvalUser, evalInput, evalOutput, profileInput, profileOf, profileOutput, sessionOutput, updateProfile } from "./profile.ts";
 export { groupInput, groupItemInput, groupOutput, joinGroup, placeGroup, placeGroupInput, previewGroup, previewGroupInput, setGroupItem, startGroup, startGroupInput, viewGroup } from "./group.ts";
 export { approveClient, authorizeInput, approveOutput, exchangeCode, exchangeInput, readRequest, registerClient, registerInput, requestOutput } from "./oauth.ts";
 export { createLimiter } from "./limiter.ts";

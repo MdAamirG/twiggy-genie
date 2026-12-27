@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { WhyChips } from "@/components/why-chips";
 import { type Consent, type Preview, rupees } from "@/lib/cart";
+import { arrivalText } from "@/lib/eta";
 import { whyFits } from "@/lib/why";
 
 /** Whether the total is within the user's budget and small enough for a single yes. Core has said so. */
@@ -17,8 +18,8 @@ type CardProps = { preview: Preview; /** The most this order may cost, from the 
 
 /** An order as it would be placed, as a receipt. Takes the buttons as children, so that the chat and the shop share it (D71). */
 export function PreviewCard({ preview, budget, children }: CardProps) {
-  const { profile } = useSession();
-  const why = profile ? whyFits({ profile, avoiding: preview.exclusions, under: isWithinLimits(preview) ? budget : null, minutes: preview.eta_min }) : [];
+  const { profile, simSpeed } = useSession();
+  const why = profile ? whyFits({ profile, avoiding: preview.exclusions, under: isWithinLimits(preview) ? budget : null }) : [];
   return (
     <section aria-label="Order preview" className="receipt max-w-lg animate-rise bg-card">
       <div className="space-y-4 p-6 pb-10">
@@ -32,7 +33,7 @@ export function PreviewCard({ preview, budget, children }: CardProps) {
             <Clock aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
             <dt className="sr-only">Delivery time</dt>
             <dd>
-              About <strong className="type-figure">{preview.eta_min} min</strong>
+              <strong className="font-semibold tabular-nums">{arrivalText(preview.eta_min, simSpeed)}</strong>
             </dd>
           </div>
           <div className="flex items-start gap-3">

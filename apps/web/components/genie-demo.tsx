@@ -71,15 +71,15 @@ export function GenieDemo() {
                 </div>
               </div>
               <div className="mt-3">
-                <WhyChips why={["Veg", "No peanut", "Under ₹300", `${dish.eta_min} min`]} />
+                <WhyChips why={["Veg", "No peanut", "Under ₹300"]} />
               </div>
             </Genie>
           )}
           {step >= 3 && <You key="yes">Haan, kar do</You>}
           {step >= 5 && (
             <Genie key="placed">
-              <p className="flex items-center gap-3 rounded-lg bg-success-soft p-4 font-semibold">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-success text-card">
+              <p className="flex items-center gap-3 rounded-lg bg-secondary p-4 font-semibold">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
                   <Check aria-hidden="true" className="size-5" />
                 </span>
                 Order ho gaya! {rupees(dish.price)}, on its way soon.
