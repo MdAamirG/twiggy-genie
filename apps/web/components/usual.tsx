@@ -10,15 +10,15 @@ import { type Cart, rupees } from "@/lib/cart";
 
 type Usual = Pick<Cart, "lines" | "total"> & { restaurant: { id: string; name: string } };
 
-/** What the user orders again and again, as far as they can order it today. Core decides (D81). */
+/** What the user orders again and again, as far as they can order it today. Core decides (D81). Undefined until it is known, then null if there is none. */
 export function useUsual({ city, diet, allergens }: Profile) {
   const { cart } = useCart();
-  const [usual, setUsual] = useState<Usual>();
+  const [usual, setUsual] = useState<Usual | null>();
   useEffect(() => {
     let current = true;
     void callApi<{ usual?: Usual }>("GET", "/api/usual")
       .catch(() => ({ usual: undefined })) // the page is complete without it
-      .then((next) => current && setUsual(next.usual));
+      .then((next) => current && setUsual(next.usual ?? null));
     return () => {
       current = false;
     };
@@ -26,25 +26,21 @@ export function useUsual({ city, diet, allergens }: Profile) {
   return usual;
 }
 
-export function UsualCard({ profile }: { profile: Profile }) {
-  const usual = useUsual(profile);
-  if (!usual) return null;
-  return (
-    <PromptCard
-      id="usual"
-      tone="card"
-      title={
-        <>
-          Your usual from{" "}
-          <Link href={`/restaurants/${usual.restaurant.id}`} className="rounded-sm text-link underline decoration-2 underline-offset-4">
-            {usual.restaurant.name}
-          </Link>
-        </>
-      }
-      text={usual.lines.map(({ name, quantity }) => `${quantity} × ${name}`).join(", ")}
-      photos={usual.lines.map(({ name }) => name)}
-    >
-      <AddAll lines={usual.lines} label={`Add to cart · ${rupees(usual.total)}`} />
-    </PromptCard>
-  );
-}
+export const UsualCard = ({ usual }: { usual: Usual }) => (
+  <PromptCard
+    id="usual"
+    tone="card"
+    title={
+      <>
+        Your usual from{" "}
+        <Link href={`/restaurants/${usual.restaurant.id}`} className="rounded-sm text-link underline decoration-2 underline-offset-4">
+          {usual.restaurant.name}
+        </Link>
+      </>
+    }
+    text={usual.lines.map(({ name, quantity }) => `${quantity} × ${name}`).join(", ")}
+    photos={usual.lines.map(({ name }) => name)}
+  >
+    <AddAll lines={usual.lines} label={`Add to cart · ${rupees(usual.total)}`} />
+  </PromptCard>
+);

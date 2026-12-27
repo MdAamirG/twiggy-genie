@@ -11,15 +11,15 @@ import { photoOf } from "@/lib/dishes";
 
 type Suggestion = { title: string; dishes: string[]; query: string; message: string };
 
-/** Something safe that suits the hour and the weather. Core decides (D120). */
+/** Something safe that suits the hour and the weather. Core decides (D120). Undefined until it is known, then null if there is none. */
 export function useSuggestion({ city, diet, allergens }: Profile) {
   const { cart } = useCart();
-  const [suggestion, setSuggestion] = useState<Suggestion>();
+  const [suggestion, setSuggestion] = useState<Suggestion | null>();
   useEffect(() => {
     let current = true;
     void callApi<{ suggestion?: Suggestion }>("GET", "/api/suggestion")
       .catch(() => ({ suggestion: undefined })) // the page is complete without it
-      .then((next) => current && setSuggestion(next.suggestion));
+      .then((next) => current && setSuggestion(next.suggestion ?? null));
     return () => {
       current = false;
     };
@@ -27,18 +27,13 @@ export function useSuggestion({ city, diet, allergens }: Profile) {
   return suggestion;
 }
 
-export function SuggestionCard({ profile, onShow }: { profile: Profile; onShow: (query: string) => void }) {
-  const suggestion = useSuggestion(profile);
-  if (!suggestion) return null;
-  const { title, dishes, query } = suggestion;
-  return (
-    <PromptCard id="suggestion" title={title} text={dishes.join(", ")} photos={dishes} tone="highlight">
-      <Button onClick={() => onShow(query)}>
-        Show me <ArrowRight aria-hidden="true" />
-      </Button>
-    </PromptCard>
-  );
-}
+export const SuggestionCard = ({ suggestion: { title, dishes, query }, onShow }: { suggestion: Suggestion; onShow: (query: string) => void }) => (
+  <PromptCard id="suggestion" title={title} text={dishes.join(", ")} photos={dishes} tone="highlight">
+    <Button onClick={() => onShow(query)}>
+      Show me <ArrowRight aria-hidden="true" />
+    </Button>
+  </PromptCard>
+);
 
 type PromptProps = { id: string; title: ReactNode; text: string; photos: string[]; tone: "highlight" | "card"; children: ReactNode };
 

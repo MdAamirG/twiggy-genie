@@ -15,8 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { Chip } from "@/components/ui/chip";
 import { NativeSelectOption } from "@/components/ui/native-select";
 import { Ambient, Card, EmptyState, Loading, Page, Skeleton } from "@/components/ui/surface";
-import { SuggestionCard } from "@/components/suggestion";
-import { UsualCard } from "@/components/usual";
+import { SuggestionCard, useSuggestion } from "@/components/suggestion";
+import { UsualCard, useUsual } from "@/components/usual";
 import { VegMark, type VegType } from "@/components/veg-mark";
 import { ApiError, callApi, type Profile } from "@/lib/api";
 import { rupees } from "@/lib/cart";
@@ -202,12 +202,7 @@ export function Shop({ profile }: { profile: Profile }) {
           )}
         </div>
 
-        {!isAsking && (
-          <div className="mt-6 grid gap-4 empty:hidden lg:grid-cols-2 lg:has-[>:only-child]:grid-cols-1">
-            <SuggestionCard profile={profile} onShow={(query) => ask({ query })} />
-            <UsualCard profile={profile} />
-          </div>
-        )}
+        {!isAsking && <Ideas profile={profile} onShow={(query) => ask({ query })} />}
 
         <section aria-labelledby="results" aria-busy={loading} className="mt-10">
           <h2 id="results" className="type-h2">
@@ -252,6 +247,19 @@ export function Shop({ profile }: { profile: Profile }) {
       </Page>
       <CartBar />
     </>
+  );
+}
+
+/** What suits the hour, and what the user always has. They come together, in a place kept for them, so that the page below doesn't move. */
+function Ideas({ profile, onShow }: { profile: Profile; onShow: (query: string) => void }) {
+  const suggestion = useSuggestion(profile);
+  const usual = useUsual(profile);
+  if (suggestion === undefined || usual === undefined) return <Skeleton className="mt-6 h-48 rounded-xl" />;
+  return (
+    <div className="mt-6 grid gap-4 empty:hidden lg:grid-cols-2 lg:has-[>:only-child]:grid-cols-1">
+      {suggestion && <SuggestionCard suggestion={suggestion} onShow={onShow} />}
+      {usual && <UsualCard usual={usual} />}
+    </div>
   );
 }
 

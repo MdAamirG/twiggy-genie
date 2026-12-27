@@ -300,7 +300,7 @@ export function Conversation({ profile }: { profile: Profile }) {
     avoiding,
     limit: overBudget ?? messages.flatMap(({ parts }) => parts.flatMap((part) => (part.type === "data-question" && part.data.budget ? [part.data.budget] : []))).at(-1) ?? profile.budget,
     dish: [...resultsOf<Preview>(messages, "add_to_cart"), ...resultsOf<Preview>(messages, "swap_dish")].at(-1)?.lines.at(-1)?.name ?? [...foundIn(messages).values()][0]?.name,
-    usual: usual && `${usual.lines.map(({ name, quantity }) => `${quantity} × ${name}`).join(", ")} from ${usual.restaurant.name}`,
+    usual: usual ? `${usual.lines.map(({ name, quantity }) => `${quantity} × ${name}`).join(", ")} from ${usual.restaurant.name}` : undefined,
   };
   const panel = { cart, orders, memory, profile };
 
