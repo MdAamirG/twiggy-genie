@@ -1,69 +1,185 @@
 @import "tailwindcss";
 
-/* There is no dark mode. This keeps the "dark:" classes of the shadcn components from following the system. */
-@custom-variant dark (&:is(.dark *));
+/*
+ * Twiggy's design system. Every colour, size, radius, shadow and curve of the web app comes from here (D125).
+ *
+ * Grid: Tailwind's spacing unit is 4 px, and only whole steps are used, so everything sits on a 4/8 grid.
+ * Type: a scale of 1.25 from 16 px, as the `type-*` utilities below.
+ * Colour: each token holds its light and its dark value. The system decides which one shows, unless the `light` or `dark` class is on <html>.
+ */
+
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(html:not(.light), html:not(.light) *) {
+      @slot;
+    }
+  }
+}
+
+@theme {
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-anek), var(--font-figtree), sans-serif;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-2xl: 2rem;
+
+  /* A spring that settles without bouncing twice, and a plain ease-out for colours. */
+  --ease-spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.047, 1.054 24.4%, 1.044 29.4%, 1.007 38.5%, 0.998 45%, 1);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-drift: drift 24s ease-in-out infinite alternate;
+  --animate-rise: rise 280ms var(--ease-out) both;
+  --animate-pop: pop 300ms var(--ease-spring) both;
+
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @keyframes drift {
+    from {
+      transform: translate3d(-4%, -3%, 0) scale(1);
+    }
+    to {
+      transform: translate3d(5%, 4%, 0) scale(1.12);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+  }
+}
 
 @theme inline {
-  --font-sans: var(--font-mukta);
-  --font-display: var(--font-baloo);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
+  --color-card-foreground: var(--foreground);
+  --color-raised: var(--raised);
+  --color-popover: var(--raised);
+  --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--secondary);
+  --color-accent-foreground: var(--secondary-foreground);
   --color-highlight: var(--highlight);
   --color-highlight-foreground: var(--highlight-foreground);
-  --color-destructive: var(--destructive);
+  --color-link: var(--link);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-destructive: var(--danger);
+  --color-veg: var(--veg);
+  --color-egg: var(--egg);
+  --color-nonveg: var(--nonveg);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
+  --shadow-1: var(--elevation-1);
+  --shadow-2: var(--elevation-2);
+  --shadow-3: var(--elevation-3);
 }
 
 :root {
-  /* Teal, apricot and near-white (D103). Red and green are left for the veg marks. */
-  --background: oklch(0.99 0.004 60);
-  --foreground: oklch(0.22 0.03 205);
-  --card: oklch(1 0 0);
-  --card-foreground: var(--foreground);
-  --popover: oklch(1 0 0);
-  --popover-foreground: var(--foreground);
-  --primary: oklch(0.34 0.065 205);
-  --primary-foreground: oklch(0.99 0.004 60);
-  --secondary: oklch(0.945 0.02 200);
-  --secondary-foreground: oklch(0.34 0.065 205);
-  --muted: oklch(0.965 0.006 60);
-  --muted-foreground: oklch(0.45 0.025 205);
-  --accent: oklch(0.945 0.02 200);
-  --accent-foreground: oklch(0.34 0.065 205);
-  --highlight: oklch(0.87 0.075 60);
-  --twig: oklch(0.62 0.13 50); /* the highlight, dark enough for the logo on white */
-  --highlight-foreground: oklch(0.22 0.03 205);
-  --destructive: oklch(0.52 0.2 27);
-  --border: oklch(0.9 0.01 60);
-  --input: oklch(0.6 0.03 205); /* dark enough to see where a field is */
-  --ring: oklch(0.52 0.09 205);
-  --radius: 0.75rem;
+  color-scheme: light dark;
+
+  /* Teal and apricot, as before (D103). At night the lamp is lit: apricot takes the lead, on a warm brown-black. */
+  --background: light-dark(oklch(0.982 0.006 70), oklch(0.175 0.013 45));
+  --foreground: light-dark(oklch(0.235 0.03 205), oklch(0.955 0.012 75));
+  --card: light-dark(oklch(1 0 0), oklch(0.222 0.016 47));
+  --raised: light-dark(oklch(1 0 0), oklch(0.262 0.019 48));
+  --primary: light-dark(oklch(0.39 0.07 205), oklch(0.815 0.115 62));
+  --primary-hover: light-dark(oklch(0.33 0.062 205), oklch(0.865 0.1 66));
+  --primary-foreground: light-dark(oklch(0.99 0.004 70), oklch(0.215 0.035 50));
+  --secondary: light-dark(oklch(0.945 0.016 195), oklch(0.292 0.02 50));
+  --secondary-hover: light-dark(oklch(0.915 0.022 195), oklch(0.335 0.024 52));
+  --secondary-foreground: light-dark(oklch(0.33 0.06 205), oklch(0.93 0.03 70));
+  --muted: light-dark(oklch(0.96 0.007 70), oklch(0.255 0.014 48));
+  --muted-foreground: light-dark(oklch(0.46 0.026 205), oklch(0.76 0.022 68));
+  --highlight: light-dark(oklch(0.885 0.072 64), oklch(0.36 0.058 56));
+  --highlight-foreground: light-dark(oklch(0.27 0.05 50), oklch(0.95 0.035 72));
+  --link: light-dark(oklch(0.42 0.08 205), oklch(0.84 0.095 66));
+  --border: light-dark(oklch(0.905 0.01 70), oklch(0.325 0.016 50));
+  --input: light-dark(oklch(0.62 0.028 205), oklch(0.58 0.025 55)); /* clear enough to see where a field is */
+  --ring: light-dark(oklch(0.56 0.1 205), oklch(0.78 0.12 62));
+
+  --success: light-dark(oklch(0.46 0.105 158), oklch(0.82 0.13 158));
+  --warn: light-dark(oklch(0.48 0.105 62), oklch(0.85 0.125 82));
+  --danger: light-dark(oklch(0.505 0.19 27), oklch(0.775 0.125 24));
+  --info: light-dark(oklch(0.47 0.1 242), oklch(0.81 0.085 235));
+  --success-soft: color-mix(in oklch, var(--success) 11%, var(--card));
+  --warn-soft: color-mix(in oklch, var(--warn) 13%, var(--card));
+  --danger-soft: color-mix(in oklch, var(--danger) 10%, var(--card));
+  --info-soft: color-mix(in oklch, var(--info) 11%, var(--card));
+
+  /* The marks on Indian food packets. Always beside a word or a shape of their own. */
+  --veg: light-dark(oklch(0.5 0.135 146), oklch(0.79 0.17 146));
+  --egg: light-dark(oklch(0.54 0.12 68), oklch(0.83 0.14 80));
+  --nonveg: light-dark(oklch(0.45 0.155 28), oklch(0.74 0.14 30));
+
+  /* The logo's twig and the lamplight, in both themes. */
+  --twig: light-dark(oklch(0.64 0.14 50), oklch(0.8 0.13 60));
+  --glow-warm: light-dark(oklch(0.86 0.11 62 / 0.55), oklch(0.62 0.13 52 / 0.32));
+  --glow-cool: light-dark(oklch(0.86 0.06 195 / 0.6), oklch(0.5 0.075 200 / 0.3));
+
+  /* Three heights. Tinted, layered and always offset, because light falls from above. */
+  --shade: light-dark(oklch(0.3 0.04 205 / 0.07), oklch(0.05 0.01 45 / 0.35));
+  --shade-deep: light-dark(oklch(0.3 0.04 205 / 0.12), oklch(0.05 0.01 45 / 0.5));
+  --lit-edge: light-dark(oklch(1 0 0 / 0.8), oklch(1 0.02 70 / 0.08));
+  --elevation-1: 0 1px 2px var(--shade), 0 2px 8px -2px var(--shade), inset 0 1px 0 var(--lit-edge);
+  --elevation-2: 0 2px 4px var(--shade), 0 8px 24px -8px var(--shade-deep), inset 0 1px 0 var(--lit-edge);
+  --elevation-3: 0 4px 8px var(--shade), 0 24px 56px -16px var(--shade-deep), 0 8px 24px -8px var(--shade), inset 0 1px 0 var(--lit-edge);
+
+  --glass: light-dark(oklch(1 0.003 70 / 0.72), oklch(0.225 0.016 47 / 0.7));
+  --glass-solid: light-dark(oklch(0.99 0.004 70), oklch(0.23 0.016 47));
+  --glass-edge: light-dark(oklch(0.4 0.03 205 / 0.1), oklch(1 0.02 70 / 0.1));
+}
+.light {
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
 }
 
 @layer base {
   * {
     @apply border-border;
   }
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scrollbar-color: var(--input) transparent;
+  }
   body {
     @apply bg-background font-sans text-foreground antialiased;
+    font-size: 1rem;
+    line-height: 1.5;
+    caret-color: var(--primary);
   }
   ::selection {
     @apply bg-highlight text-highlight-foreground;
@@ -71,8 +187,123 @@
   h1,
   h2,
   h3 {
-    @apply font-display text-balance;
+    text-wrap: balance;
   }
+  /* One focus ring for everything. It fades out of nothing, so it never moves the layout. */
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+  dialog {
+    color: inherit;
+  }
+}
+
+/* The type scale: 16 px times 1.25 for each step up, and line heights on the 4 px grid. */
+@utility type-display {
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 1.6rem + 4.6vw, 4.768rem);
+  font-weight: 750;
+  font-stretch: 112%;
+  line-height: 0.98;
+  letter-spacing: -0.028em;
+}
+@utility type-h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 1.6rem + 1.7vw, 3.052rem);
+  font-weight: 750;
+  font-stretch: 110%;
+  line-height: 1.05;
+  letter-spacing: -0.022em;
+}
+@utility type-h2 {
+  font-family: var(--font-display);
+  font-size: clamp(1.563rem, 1.4rem + 0.7vw, 1.953rem);
+  font-weight: 700;
+  font-stretch: 108%;
+  line-height: 1.15;
+  letter-spacing: -0.016em;
+}
+@utility type-h3 {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-stretch: 106%;
+  line-height: 1.2;
+  letter-spacing: -0.008em;
+}
+@utility type-h4 {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+@utility type-lead {
+  font-size: 1.25rem;
+  line-height: 1.6;
+}
+@utility type-small {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+@utility type-caption {
+  font-size: 0.8rem;
+  line-height: 1rem;
+}
+/* Prices, times and totals: every digit as wide as the next, so that nothing jumps when a number changes. */
+@utility type-figure {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+/* Frosted glass: the header, the chat's panels, the cart and what floats over a map. Solid where blurring isn't possible or wanted. */
+@utility glass {
+  background: var(--glass-solid);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--elevation-2);
+  @supports (backdrop-filter: blur(1px)) {
+    background: var(--glass);
+    backdrop-filter: blur(20px) saturate(1.6);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--glass-solid);
+    backdrop-filter: none;
+  }
+}
+
+/* A row that scrolls sideways. Its bar is hidden, but the arrow keys and tabbing still move it. */
+@utility row-scroll {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility skeleton {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(100deg, var(--muted) 40%, var(--secondary-hover) 50%, var(--muted) 60%) 0 0 / 200% 100%;
+  animation: var(--animate-shimmer);
+}
+@utility shimmer-text {
+  color: transparent;
+  background: linear-gradient(100deg, var(--muted-foreground) 40%, var(--link) 50%, var(--muted-foreground) 60%) 0 0 / 200% 100%;
+  background-clip: text;
+  animation: var(--animate-shimmer);
+}
+
+/* For lists that arrive: each item starts a little after the one before. Set --i on the item. */
+@utility stagger {
+  animation: var(--animate-rise);
+  animation-delay: calc(min(var(--i, 0), 10) * 32ms);
 }
 
 /* A line drawn through a name, also when it takes two lines. */
@@ -80,24 +311,69 @@
   background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0 0.09em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  transition: background-size 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: background-size 250ms var(--ease-out);
 }
 .struck {
   background-size: 100% 0.09em;
 }
 
+/* The browser's own dialogs, which slide or fade in and out without a script. */
+dialog {
+  opacity: 0;
+  transform: translateY(1rem) scale(0.98);
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 280ms var(--ease-spring),
+    overlay 200ms allow-discrete,
+    display 200ms allow-discrete;
+}
+dialog.sheet {
+  transform: translateX(2rem);
+}
+dialog[open] {
+  opacity: 1;
+  transform: none;
+}
+dialog::backdrop {
+  background: oklch(0.15 0.02 60 / 0);
+  transition:
+    background 200ms,
+    backdrop-filter 200ms,
+    overlay 200ms allow-discrete,
+    display 200ms allow-discrete;
+}
+dialog[open]::backdrop {
+  background: oklch(0.15 0.02 60 / 0.45);
+  backdrop-filter: blur(4px);
+}
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: translateY(1rem) scale(0.98);
+  }
+  dialog.sheet[open] {
+    transform: translateX(2rem);
+  }
+  dialog[open]::backdrop {
+    background: oklch(0.15 0.02 60 / 0);
+    backdrop-filter: blur(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
-  ::after {
+  ::after,
+  ::backdrop {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
   }
 }
 
-/* The spots on a map: a dot with its word above. */
+/* What stands on a map: the restaurant, home and the rider. */
 .map-spot::before {
   content: "";
   position: absolute;
@@ -111,11 +387,12 @@
   bottom: 0.75rem;
   left: 50%;
   translate: -50%;
-  padding: 0.125rem 0.5rem;
-  border-radius: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-sm);
   background: var(--card);
   color: var(--foreground);
-  font: 700 0.875rem/1.4 var(--font-mukta);
+  font: 600 0.8rem/1rem var(--font-sans);
+  white-space: nowrap;
 }
 .map-home span {
   top: 0.75rem;
@@ -125,7 +402,7 @@
 .map-rider span {
   top: 50%;
   bottom: auto;
-  left: 0.875rem;
+  left: 1rem;
   translate: 0 -50%;
   background: var(--primary);
   color: var(--primary-foreground);
@@ -135,7 +412,8 @@
 }
 .map-route {
   stroke: var(--primary);
-  stroke-dasharray: 2 8;
+  stroke-width: 5;
+  stroke-linecap: round;
 }
 @media (prefers-reduced-motion: no-preference) {
   .map-rider {
@@ -143,13 +421,11 @@
   }
 }
 
-/* As large as our own buttons, and with the same focus ring. */
+/* As large as our own buttons. */
 .leaflet-container .leaflet-bar a {
   width: 2.75rem;
   height: 2.75rem;
   color: var(--foreground);
+  background: var(--card);
   line-height: 2.75rem;
-}
-.leaflet-container .leaflet-bar a:focus-visible {
-  outline: 3px solid var(--ring);
 }

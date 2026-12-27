@@ -15,9 +15,13 @@
     "cn": "^0.5.2",
     "leaflet": "1.9.4",
     "lucide-react": "^1.94.0",
+    "maplibre-gl": "^6.23.1",
+    "motion": "^15.0.3",
     "next": "^16.5.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "sonner": "^2.0.8",
+    "vaul": "^1.1.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
