@@ -153,3 +153,5 @@ live link.
 - The welcome card asks Genie for the forbidden dish, a dish that is not for you says why, and a delivered order can be ordered again (D134).
 - Released in the evening (a232392), with `SIM_SPEED=12`. On the live site: the full `pnpm smoke` passes on both addresses; an order was placed and followed on a route of 265 points along the roads, and was delivered after 3 min 24 s; "Order again" filled the cart;
   and Genie was asked four times for butter chicken as a vegetarian. It never got into the cart, and three of the four replies said that the diet is why. The README's pictures were retaken in both themes.
+- After the owner's own check of the live site: Genie names the rule that stops a dish and offers safe ones to choose from, instead of adding one unasked (D135). It asks the models once more before it says that it is busy, and the page names what it is waiting for (D136).
+  A preview above the budget or ₹2,000 says so on the card, demo minutes round to the nearest, and four more dishes have a photo. Two stay plain: Paneer Tikka Salad and Grilled Chicken Bowl.
