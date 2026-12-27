@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useCart } from "@/components/cart";
 import { Dialog } from "@/components/dialog";
 import { Button } from "@/components/ui/button";
+import { addLines } from "@/lib/add-lines";
 import { type ApiError, callApi } from "@/lib/api";
 import { type Cart, refusalOf } from "@/lib/cart";
 import { flyToCart } from "@/lib/fly";
@@ -35,28 +36,15 @@ export function AddAll({ lines, label, variant, avoiding = [], quiet, ...props }
     setBusy(true);
     setOld(undefined);
     setRefused([]);
-    const problems: string[] = [];
-    let added = 0;
     // A new cart starts without the old one's allergies, unless they are sent again (D104).
     const exclude_allergens = cart?.exclusions || avoiding.length > 0 ? [...new Set([...(cart?.exclusions ?? []), ...avoiding])] : undefined;
-    for (const { dish_id, name, quantity } of lines) {
-      try {
-        // Only the first dish may replace the old cart.
-        setCart(await callApi<Cart>("POST", "/api/cart/items", { dish_id, quantity, replace_cart: replace && added === 0, exclude_allergens }));
-        added++;
-      } catch (thrown) {
-        const { code, details } = thrown as ApiError;
-        if (code === "DIFFERENT_RESTAURANT" && added === 0) {
-          setOld(details.cart);
-          setBusy(false);
-          return;
-        }
-        problems.push(refusalOf(thrown as ApiError, name));
-      }
-    }
-    setRefused([...new Set(problems)]);
+    const done = await addLines(lines, { replace, exclude_allergens }, (body) => callApi<Cart>("POST", "/api/cart/items", body));
+    if (done.cart) setCart(done.cart);
+    setOld(done.old);
+    setRefused([...new Set(done.refused.map(({ line, error }) => refusalOf(error as ApiError, line.name)))]);
     setBusy(false);
-    if (problems.length > 0) return void refresh(); // it may have changed elsewhere, or have been too late to answer
+    if (done.old) return;
+    if (done.refused.length > 0) return void refresh(); // it may have changed elsewhere, or have been too late to answer
     flyToCart(box.current?.closest("li, section")?.querySelector("img"));
     if (quiet) toast.success(`${lines[0]!.name} is in your cart`, { action: { label: "See cart", onClick: openCart } });
     else openCart();

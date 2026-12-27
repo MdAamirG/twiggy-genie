@@ -4,6 +4,7 @@ import { cn } from "cn";
 import { CloudOff, MapPin, PartyPopper, ReceiptText, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AddAll } from "@/components/add-all";
 import { CartLines } from "@/components/cart-panel";
 import { Dialog } from "@/components/dialog";
 import { Member } from "@/components/session";
@@ -156,6 +157,15 @@ function OrderOf({ id }: { id: string }) {
       {status !== "CANCELLED" && <StageBar order={order} />}
     </div>
   );
+  const again = !active && (
+    <section aria-labelledby="again" className="space-y-3">
+      <h2 id="again" className="type-h3">
+        Hungry again?
+      </h2>
+      <p className="text-muted-foreground">The same dishes go into your cart, each checked again for you.</p>
+      <AddAll lines={order.lines} label="Order again" />
+    </section>
+  );
   return (
     <main className="flex flex-1 flex-col">
       {onMap && (
@@ -166,11 +176,17 @@ function OrderOf({ id }: { id: string }) {
       )}
       <div className="relative mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
         <Ambient />
-        {!onMap && <div className="mb-8 max-w-xl">{headline}</div>}
+        {!onMap && (
+          <div className="mb-8 grid items-start gap-6 md:grid-cols-2">
+            {headline}
+            {again && <Card className="p-6">{again}</Card>}
+          </div>
+        )}
         <div className="grid items-start gap-6 md:grid-cols-2">
           <Card className="space-y-4 p-6">
             <h2 className="type-h3">So far</h2>
             <Log order={order} />
+            {onMap && again && <div className="border-t pt-4">{again}</div>}
             {canCancel(order) && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4">
                 <Button variant="destructive" onClick={() => setAsking(true)}>
