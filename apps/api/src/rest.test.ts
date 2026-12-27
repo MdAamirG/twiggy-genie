@@ -80,14 +80,16 @@ test("search takes no body at all, or every filter the tool has", async () => {
 });
 
 describe("the home page's search", () => {
-  type Found = { restaurants: { id: string }[]; excluded_summary: { count: number }; warnings: string[] };
+  type Found = { restaurants: { id: string; safe_dishes?: number }[]; excluded_summary: { count: number }; warnings: string[] };
+
+  const withoutCounts = (found: Found) => ({ ...found, restaurants: found.restaurants.map(({ safe_dishes: _, ...restaurant }) => restaurant) });
 
   test("lists every restaurant of the city that can deliver, while search_restaurants still stops at 10", async () => {
     const user = shopper({ bearer: await api.evalToken() });
     const all = await user.ok<Found>("POST", "/api/restaurants/search");
     expect(all.restaurants).toHaveLength(18); // of Bengaluru's 20, two aren't taking orders
     const tool = await user.ok<Found>("POST", "/api/search", { limit: 20 });
-    expect(tool.restaurants).toEqual(all.restaurants.slice(0, 10));
+    expect(tool.restaurants).toEqual(withoutCounts(all).restaurants.slice(0, 10));
 
     const client = await api.connect["SDK v2 client"](await api.evalToken());
     const { inputSchema } = (await client.listTools()).tools.find(({ name }) => name === "search_restaurants")!;
@@ -98,12 +100,23 @@ describe("the home page's search", () => {
     );
   });
 
+  test("counts the dishes that are safe for the user, whatever they search for, as the menu marks them", async () => {
+    const user = shopper({ bearer: await api.evalToken({ diet: "jain", allergens: ["peanut"], city: "Bengaluru" }) });
+    const { restaurants } = await user.ok<Found>("POST", "/api/restaurants/search", { max_price: 200 });
+    expect(restaurants.length).toBeGreaterThan(0);
+    for (const { id, safe_dishes } of restaurants) {
+      const { dishes } = await user.ok<{ dishes: { name: string; blocked_reason?: string }[] }>("GET", `/api/restaurants/${id}/menu`);
+      const safe = dishes.filter(({ blocked_reason }) => !blocked_reason).map(({ name }) => name.replace(/ \(.*\)$/, ""));
+      expect(safe_dishes, id).toBe(new Set(safe).size);
+    }
+  });
+
   test("reads a sentence and combines it with the filters, as the tool does", async () => {
     const user = shopper({ bearer: await api.evalToken({ diet: "veg", allergens: ["peanut"], city: "Bengaluru" }) });
     const asked = { query: "something spicy without onion", cuisine: "South Indian", max_price: 300, min_rating: 4 };
     const found = await user.ok<Found>("POST", "/api/restaurants/search", asked);
     expect(found.restaurants.length).toBeGreaterThan(0);
-    expect(found).toEqual(await user.ok("POST", "/api/search", { ...asked, limit: 10 }));
+    expect(withoutCounts(found)).toEqual(await user.ok("POST", "/api/search", { ...asked, limit: 10 }));
     expect(found.warnings).toEqual([`Can't filter out "onion".`]);
     expect(await user.fail("POST", "/api/restaurants/search", { query: "allergic to kiwi" })).toMatchObject({ status: 400, code: "UNKNOWN_ALLERGEN" });
   });

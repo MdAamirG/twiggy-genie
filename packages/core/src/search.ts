@@ -1,4 +1,4 @@
-import { dishes, eq, restaurants } from "@twiggy/db";
+import { dishes, eq, inArray, restaurants } from "@twiggy/db";
 import { z } from "zod";
 import type { Context } from "./context.ts";
 import { ALLERGEN_WORDS, allergensOf, blockedReason, toExclusions } from "./dietary.ts";
@@ -74,9 +74,20 @@ type Filter = { keep: (candidate: Candidate) => boolean; relax?: string };
 
 export const browseInput = searchInput.omit({ limit: true });
 
-/** The same search for the home page, with more results. */
-export const browseRestaurants = (ctx: Context, input: unknown) =>
-  searchRestaurants(ctx, { ...parse(browseInput, input), limit: MAX_ON_HOME_PAGE }, MAX_ON_HOME_PAGE);
+export const browseOutput = searchOutput.extend({
+  restaurants: z.array(
+    searchOutput.shape.restaurants.element.extend({ safe_dishes: z.number().describe("How many of its dishes this user can order, whatever was searched for. Sizes count once") }),
+  ),
+});
+
+/** The same search for the home page, with more results, and how much of each menu the user can have. */
+export async function browseRestaurants(ctx: Context, input: unknown): Promise<z.output<typeof browseOutput>> {
+  const found = await searchRestaurants(ctx, { ...parse(browseInput, input), limit: MAX_ON_HOME_PAGE }, MAX_ON_HOME_PAGE);
+  const eater = await eaterOf(ctx.db, ctx.user);
+  const menus = await ctx.db.select().from(dishes).where(inArray(dishes.restaurant_id, found.restaurants.map(({ id }) => id)));
+  const safeIn = (id: string) => new Set(menus.filter((dish) => dish.restaurant_id === id && !blockedReason(dish, eater)).map(({ name }) => withoutSize(name))).size;
+  return { ...found, restaurants: found.restaurants.map((restaurant) => ({ ...restaurant, safe_dishes: safeIn(restaurant.id) })) };
+}
 
 /** In the hint of an empty search, right before the dishes to go on with. */
 export const CLOSEST = "the closest one here";

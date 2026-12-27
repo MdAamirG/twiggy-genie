@@ -5,15 +5,19 @@ import type { User } from "./tokens.ts";
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-/** Records that a test user is in use, at most once an hour, so that reading a menu isn't a write each time. */
+/** Accounts that Quick start signs up (D125). The .test ending can't be a real address. */
+const GUEST = "guest-%@twiggy.test";
+const isGuest = ({ email }: User) => email !== null && email.startsWith("guest-") && email.endsWith("@twiggy.test");
+
+/** Records that a test user or a guest is in use, at most once an hour, so that reading a menu isn't a write each time. */
 export async function noteActivity(db: Db, now: Date, user: User) {
-  if (user.is_eval && now.getTime() - user.last_active_at.getTime() >= HOUR) {
+  if ((user.is_eval || isGuest(user)) && now.getTime() - user.last_active_at.getTime() >= HOUR) {
     await db.update(users).set({ last_active_at: now }).where(eq(users.id, user.id));
   }
 }
 
 /**
- * Deletes test users who did nothing for 7 days, and the accounts `pnpm smoke` signed up more than 24 hours ago, with
+ * Deletes test users and guests who did nothing for 7 days, and the accounts `pnpm smoke` signed up more than 24 hours ago, with
  * their tokens, carts and orders (D27). Returns how many. The extra hour is for activity that wasn't recorded.
  */
 export async function deleteIdleUsers(db: Db, now: Date) {
@@ -22,7 +26,7 @@ export async function deleteIdleUsers(db: Db, now: Date) {
     .delete(users)
     .where(
       or(
-        and(eq(users.is_eval, true), lt(users.last_active_at, before(7 * DAY + HOUR))),
+        and(or(eq(users.is_eval, true), like(users.email, GUEST)), lt(users.last_active_at, before(7 * DAY + HOUR))),
         and(like(users.email, "smoke-%@twiggy.test"), lt(users.created_at, before(DAY))),
       ),
     )

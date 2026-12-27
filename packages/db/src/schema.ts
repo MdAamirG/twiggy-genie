@@ -1,5 +1,5 @@
 // Keys are snake_case so that rows match the dataset files and the API's JSON without mapping.
-import { bigint, boolean, customType, doublePrecision, index, integer, json, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, doublePrecision, index, integer, jsonb, json, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 /** Text written by a stranger. It can't be used as a string or turned into JSON, so it can't be served by mistake. */
 export class Untrusted {
@@ -239,6 +239,8 @@ export const orders = pgTable(
     travel_minutes: integer().notNull(),
     placed_at: timestamp({ withTimezone: true }).notNull(),
     cancelled_at: timestamp({ withTimezone: true }),
+    /** The rider's way by road, for the map: [lng, lat] each. Empty when there is none, and null until it was asked for (D126). */
+    road: jsonb().$type<[number, number][]>(),
   },
   (t) => [index().on(t.user_id)],
 );

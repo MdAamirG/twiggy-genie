@@ -186,6 +186,41 @@ function routeOf({ order, restaurant }: Loaded, clock: Clock) {
   };
 }
 
+type Spot = { lat: number; lng: number };
+/** Finds the way by road between two places, as [lng, lat] each. Undefined if it can't be had. */
+export type Road = (from: Spot, to: Spot) => Promise<[number, number][] | undefined>;
+
+export const orderRouteInput = z.object({ order_id: idText() });
+export const orderRouteOutput = z.object({
+  path: z.array(z.tuple([z.number(), z.number()])).describe("[lng, lat] of each bend, from the restaurant to near the address. Empty until the rider leaves, and when no road was found"),
+});
+
+/** So that two pages which ask at once share one request. */
+const roadsAsked = new Map<string, Promise<[number, number][]>>();
+/** About 100 m, so that a map service never learns which house it is. */
+const nearby = (degrees: number) => Math.round(degrees * 1000) / 1000;
+
+/** The rider's way by road (D126). It is asked for once per order, when the rider leaves, and kept with the order whatever the answer was. */
+export async function orderRoute(ctx: Context, input: unknown, road: Road): Promise<z.output<typeof orderRouteOutput>> {
+  const { order_id } = parse(orderRouteInput, input);
+  const [row] = await ordersOf(ctx.db, ctx.user, eq(orders.id, order_id));
+  if (!row) throw notFound();
+  const { order, restaurant } = row;
+  if (order.road) return { path: order.road };
+  const { lat, lng } = order;
+  if (lat === null || lng === null || statusOf(timelineOf(order, ctx)) !== "OUT_FOR_DELIVERY") return { path: [] };
+
+  const asked = roadsAsked.get(order_id) ?? ask({ lat: nearby(lat), lng: nearby(lng) });
+  roadsAsked.set(order_id, asked);
+  return { path: await asked.finally(() => roadsAsked.delete(order_id)) };
+
+  async function ask(home: Spot) {
+    const path = (await road({ lat: restaurant.lat, lng: restaurant.lng }, home)) ?? [];
+    await ctx.db.update(orders).set({ road: path }).where(eq(orders.id, order_id));
+    return path;
+  }
+}
+
 /** The dishes of each order, for as many orders as wanted with one query. */
 async function withItems(db: Db, rows: Omit<Loaded, "items">[]): Promise<Loaded[]> {
   const items = rows.length > 0 ? await itemsOf(db, rows.map(({ order }) => order.id)) : [];

@@ -3,6 +3,7 @@ import { cleanUp, ensureDemoUsers, recordInjections } from "@twiggy/core";
 import { openConfiguredDb, seed } from "@twiggy/db";
 import { createApp } from "./app.ts";
 import { modelsFrom, withFallback } from "./models.ts";
+import { osrm } from "./road.ts";
 import { openMeteo } from "./weather.ts";
 
 /** Refuses to start with a bad value, rather than fail on every call later. */
@@ -53,6 +54,7 @@ const app = createApp({
   genieDailyLimit,
   model: withFallback(models),
   weather: openMeteo(() => new Date()),
+  road: osrm(),
 });
 
 serve({ fetch: app.fetch, port }, () => {

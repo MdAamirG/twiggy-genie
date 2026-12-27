@@ -3,6 +3,7 @@ import {
   AppError,
   approveClient,
   type Context,
+  orderRoute,
   createEvalUser,
   createLimiter,
   createToken,
@@ -18,6 +19,7 @@ import {
   signUp,
   suggest,
   toAppError,
+  type Road,
   type Turns,
   updateProfile,
   type User,
@@ -102,9 +104,11 @@ type Options = Pick<Context, "db" | "enforceOpenHours" | "confirmTtlSeconds" | "
   model: () => LanguageModel;
   /** Left out in tests and evals, which then get the suggestion for the hour alone. */
   weather?: (city: User["city"]) => Promise<Weather | undefined>;
+  /** Left out in tests and evals, where the rider goes straight. */
+  road?: Road;
 };
 
-export function createApp({ now, origins, model, weather, genieDailyLimit, ...settings }: Options) {
+export function createApp({ now, origins, model, weather, road, genieDailyLimit, ...settings }: Options) {
   const { db } = settings;
   const app = new Hono();
   const limit = createLimiter(now);
@@ -247,6 +251,11 @@ export function createApp({ now, origins, model, weather, genieDailyLimit, ...se
   app.get("/api/suggestion", async (c) => {
     const user = await shopper(c);
     return c.json(await suggest({ ...settings, user, now: now(), source: "rest" }, await weather?.(user.city)));
+  });
+
+  app.get("/api/orders/:order_id/route", async (c) => {
+    const user = await shopper(c);
+    return c.json(await orderRoute({ ...settings, user, now: now(), source: "rest" }, c.req.param(), road ?? (() => Promise.resolve(undefined))));
   });
 
   app.get("/api/events", async (c) => {

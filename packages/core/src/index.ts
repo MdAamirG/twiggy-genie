@@ -15,11 +15,11 @@ export { groupInput, groupItemInput, groupOutput, joinGroup, placeGroup, placeGr
 export { approveClient, authorizeInput, approveOutput, exchangeCode, exchangeInput, readRequest, registerClient, registerInput, requestOutput } from "./oauth.ts";
 export { createLimiter } from "./limiter.ts";
 export { recordInjections } from "./sanitiser.ts";
-export { browseInput, browseRestaurants, CLOSEST, searchInput, searchOutput, searchRestaurants } from "./search.ts";
+export { browseInput, browseOutput, browseRestaurants, CLOSEST, searchInput, searchOutput, searchRestaurants } from "./search.ts";
 export { suggest, suggestionInput, suggestionOutput, type Weather } from "./suggestion.ts";
 export { usualInput, usualOrder, usualOutput } from "./usual.ts";
 export { watchOrders } from "./watch.ts";
-export { cancelOrder, cancelOrderInput, listOrders, listOrdersInput, listOrdersOutput, liveOrders, trackOrder, trackOrderInput, trackOrderOutput } from "./track.ts";
+export { cancelOrder, cancelOrderInput, listOrders, listOrdersInput, listOrdersOutput, liveOrders, orderRoute, orderRouteInput, orderRouteOutput, type Road, trackOrder, trackOrderInput, trackOrderOutput } from "./track.ts";
 export {
   createToken,
   createTokenInput,

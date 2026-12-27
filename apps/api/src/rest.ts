@@ -1,5 +1,5 @@
 import {
-  browseInput,
+  browseInput, browseOutput,
   browseRestaurants,
   groupInput,
   groupItemInput,
@@ -48,7 +48,7 @@ const PAGE_ROUTES: (Route & Omit<Tool, "annotations">)[] = [
   {
     ...{ method: "POST", path: "/api/restaurants/search", summary: "Search for the home page" },
     description: "The same search as /api/search, but with up to 20 restaurants, which is all of a city.",
-    ...{ input: browseInput, output: searchOutput, run: browseRestaurants },
+    ...{ input: browseInput, output: browseOutput, run: browseRestaurants },
   },
   {
     ...{ method: "GET", path: "/api/usual", summary: "See the user's usual order" },

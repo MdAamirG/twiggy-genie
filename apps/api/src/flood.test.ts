@@ -159,9 +159,23 @@ describe("G-FLOOD: cleanup", () => {
     expect(await remaining()).not.toContain(id);
   });
 
+  test("a guest from Quick start goes after 7 idle days, and stays while they look around", async () => {
+    const created = api.clock.now.getTime();
+    const email = "guest-1@twiggy.test";
+    expect((await signUp(email)).status).toBe(201);
+    const cookie = (await post("/api/auth/login", {}, { email, password: "correct horse" })).headers.get("set-cookie")!.split(";")[0]!;
+    api.clock.now = new Date(created + 6 * DAY);
+    expect((await api.send("GET", "/api/cart", { cookie })).status).toBe(200);
+
+    await deleteIdleUsers(api.db, new Date(created + 13 * DAY));
+    expect(await idOf(email)).toBeDefined();
+    await deleteIdleUsers(api.db, new Date(created + 13 * DAY + HOUR + 1));
+    expect(await idOf(email)).toBeUndefined();
+  });
+
   test("smoke-test accounts go after 24 hours; real accounts and demo users never do", async () => {
     const created = api.clock.now.getTime();
-    const keep = ["asha@example.com", "smoke-1@example.com", "asha@twiggy.test", "xsmoke-1@twiggy.test"];
+    const keep = ["asha@example.com", "guest-1@example.com", "smoke-1@example.com", "asha@twiggy.test", "xsmoke-1@twiggy.test"];
     await ensureDemoUsers(api.db, api.clock.now);
     for (const email of [...keep, "smoke-1@twiggy.test"]) expect((await signUp(email)).status).toBe(201);
 
