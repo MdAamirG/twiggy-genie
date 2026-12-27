@@ -24,9 +24,9 @@ export function StartGroup({ restaurant_id }: { restaurant_id: string }) {
     }
   }
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-      <Button variant="outline" disabled={busy} focusableWhenDisabled onClick={() => void start()}>
-        <Users aria-hidden="true" className="size-5" /> Order with friends
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <Button variant="outline" loading={busy} onClick={() => void start()}>
+        <Users aria-hidden="true" /> Order with friends
       </Button>
       <p className="text-muted-foreground">Share a link, and everyone adds their own dishes.</p>
       <FieldError>{error}</FieldError>

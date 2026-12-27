@@ -2,7 +2,7 @@ import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
-const buttonVariants = cva(
+const variants = cva(
   "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-out select-none active:scale-[0.97] aria-disabled:cursor-default aria-disabled:opacity-60 aria-disabled:active:scale-100 disabled:pointer-events-none disabled:opacity-60 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
   {
     variants: {
@@ -28,7 +28,10 @@ const buttonVariants = cva(
   },
 );
 
-type ButtonProps = ButtonPrimitive.Props & VariantProps<typeof buttonVariants> & { /** Keeps its width and its name, and can't be pressed again. */ loading?: boolean };
+/** A link that looks like a button takes these classes. A variant or `className` wins over what every button has. */
+const buttonVariants = (props?: Parameters<typeof variants>[0]) => cn(variants(props));
+
+type ButtonProps = ButtonPrimitive.Props & VariantProps<typeof variants> & { /** Keeps its width and its name, and can't be pressed again. */ loading?: boolean };
 
 function Button({ className, variant, size, loading, disabled, children, ...props }: ButtonProps) {
   return (
@@ -42,9 +45,7 @@ function Button({ className, variant, size, loading, disabled, children, ...prop
     >
       {loading ? (
         <>
-          <span className="contents opacity-0 [&>*]:opacity-0">
-            <span>{children}</span>
-          </span>
+          <span className="inline-flex items-center gap-2 opacity-0">{children}</span>
           <Dots className="absolute inset-0 m-auto" />
         </>
       ) : (

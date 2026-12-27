@@ -1,4 +1,8 @@
-import { Minus, Plus, Trash2 } from "lucide-react";
+"use client";
+
+import { Minus, Plus, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
+import { AnimatePresence, m } from "motion/react";
+import { DishPhoto } from "@/components/dish-photo";
 import { Button } from "@/components/ui/button";
 import { type Cart, rupees } from "@/lib/cart";
 
@@ -8,16 +12,24 @@ type Change = { change?: (line: Line, quantity: number) => void; busy?: boolean 
 
 /** What is in the cart. Takes only data, so that the chat and the shop share it (D71). */
 export function CartPanel({ cart, ...change }: { cart: Cart } & Change) {
-  if (cart.lines.length === 0) return <p className="text-muted-foreground">Your cart is empty. The dishes you add show here with their prices.</p>;
+  if (cart.lines.length === 0) {
+    return (
+      <div className="flex animate-rise flex-col items-center gap-3 py-8 text-center text-muted-foreground">
+        <ShoppingBag aria-hidden="true" className="size-8" />
+        <p className="max-w-56">Your cart is empty. The dishes you add show here with their prices.</p>
+      </div>
+    );
+  }
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <p className="text-muted-foreground">
-        From {cart.restaurant?.name}
-        {cart.eta_min !== undefined && `, about ${cart.eta_min} minutes`}
+        From <span className="font-semibold text-foreground">{cart.restaurant?.name}</span>
+        {cart.eta_min !== undefined && `, about ${cart.eta_min} min`}
       </p>
-      <CartLines cart={cart} {...change} />
+      <CartLines cart={cart} photos {...change} />
       {cart.exclusions && cart.exclusions.length > 0 && (
-        <p className="text-muted-foreground">
+        <p className="type-small flex gap-2 text-muted-foreground">
+          <ShieldCheck aria-hidden="true" className="size-5 shrink-0 text-success" />
           Also avoiding {cart.exclusions.join(", ").replaceAll("_", " ")}, as said in a chat. This lasts until the cart is empty.
         </p>
       )}
@@ -26,25 +38,33 @@ export function CartPanel({ cart, ...change }: { cart: Cart } & Change) {
 }
 
 /** The dishes with their prices, and the total. */
-export function CartLines({ cart, change, busy }: { cart: Pick<Cart, "lines" | "total"> } & Change) {
+export function CartLines({ cart, photos, change, busy }: { cart: Pick<Cart, "lines" | "total">; photos?: boolean } & Change) {
   return (
     <>
-      <ul className="divide-y divide-current/15">
-        {cart.lines.map((line) => (
-          <li key={line.dish_id} className="py-2">
-            <div className="flex justify-between gap-3 leading-snug font-medium">
-              <span className="min-w-0 break-words">{change ? line.name : `${line.quantity} × ${line.name}`}</span>
-              <span className="shrink-0 tabular-nums">{rupees(line.line_total)}</span>
-            </div>
-            {line.quantity > 1 && <p className="text-sm text-muted-foreground">{rupees(line.price)} each</p>}
-            {line.blocked_reason && <p className="text-sm text-destructive">Can&apos;t be ordered: {line.blocked_reason}</p>}
-            {change && <Quantity line={line} change={change} busy={busy} />}
-          </li>
-        ))}
+      <ul className="divide-y">
+        <AnimatePresence initial={false}>
+          {cart.lines.map((line) => (
+            <m.li key={line.dish_id} layout="position" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} className="flex gap-3 py-3">
+              {photos && <DishPhoto name={line.name} sizes="48px" className="size-12 rounded-sm" />}
+              <div className="min-w-0 flex-1">
+                <div className="flex justify-between gap-3 leading-6 font-semibold">
+                  <span className="min-w-0 break-words">{change ? line.name : `${line.quantity} × ${line.name}`}</span>
+                  <span className="type-figure shrink-0">{rupees(line.line_total)}</span>
+                </div>
+                {line.quantity > 1 && <p className="type-small text-muted-foreground tabular-nums">{rupees(line.price)} each</p>}
+                {line.blocked_reason && <p className="type-small font-medium text-danger">Can&apos;t be ordered: {line.blocked_reason}</p>}
+                {change && <Quantity line={line} change={change} busy={busy} />}
+              </div>
+            </m.li>
+          ))}
+        </AnimatePresence>
       </ul>
-      <p className="flex items-baseline justify-between border-t-2 border-current pt-2 font-display text-2xl font-bold">
-        <span>Total</span>
-        <span className="tabular-nums">{rupees(cart.total)}</span>
+      <p className="flex items-baseline justify-between border-t border-dashed border-input/60 pt-4">
+        <span className="type-h4">Total</span>
+        {/* A new total is a new element, so it pops. */}
+        <span key={cart.total} className="type-figure animate-pop text-[1.953rem] leading-none">
+          {rupees(cart.total)}
+        </span>
       </p>
     </>
   );
@@ -53,24 +73,32 @@ export function CartLines({ cart, change, busy }: { cart: Pick<Cart, "lines" | "
 /** A dish that can no longer be ordered can only be removed. */
 function Quantity({ line, change, busy }: { line: Line; change: NonNullable<Change["change"]>; busy: boolean | undefined }) {
   const { name, quantity, blocked_reason } = line;
-  const shared = { variant: "secondary", disabled: busy, focusableWhenDisabled: true } as const;
   return (
-    <div className="mt-1.5 flex items-center gap-1">
-      {!blocked_reason && (
-        <>
-          <Button {...shared} className="w-11 px-0" aria-label={quantity === 1 ? `Remove ${name}` : `One less ${name}`} onClick={() => change(line, quantity - 1)}>
-            <Minus aria-hidden="true" />
-          </Button>
-          <span className="w-9 text-center font-semibold tabular-nums">
-            <span className="sr-only">Quantity</span> {quantity}
-          </span>
-          <Button {...shared} className="w-11 px-0" aria-label={`One more ${name}`} onClick={() => change(line, quantity + 1)}>
-            <Plus aria-hidden="true" />
-          </Button>
-        </>
-      )}
-      <Button {...shared} variant="ghost" className={blocked_reason ? "-ml-4" : "ml-auto -mr-4"} aria-label={`Remove all ${name}`} onClick={() => change(line, 0)}>
-        <Trash2 aria-hidden="true" /> Remove
+    <div className="mt-2 flex items-center justify-between">
+      {!blocked_reason && <Stepper name={name} quantity={quantity} busy={busy} onSet={(next) => change(line, next)} />}
+      <Button variant="ghost" size="icon" className="text-muted-foreground" disabled={busy} focusableWhenDisabled aria-label={`Remove all ${name}`} onClick={() => change(line, 0)}>
+        <Trash2 aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
+
+/** One less, how many, one more. */
+export function Stepper({ name, quantity, busy, onSet }: { name: string; quantity: number; busy?: boolean; onSet: (quantity: number) => void }) {
+  const shared = { variant: "ghost", size: "icon", disabled: busy, focusableWhenDisabled: true, className: "rounded-sm text-link" } as const;
+  return (
+    <div className="flex w-fit items-center rounded-md border border-input/60 bg-card">
+      <Button {...shared} aria-label={quantity === 1 ? `Remove ${name}` : `One less ${name}`} onClick={() => onSet(quantity - 1)}>
+        <Minus aria-hidden="true" />
+      </Button>
+      <span className="type-figure w-8 text-center">
+        <span className="sr-only">Quantity</span>{" "}
+        <span key={quantity} className="inline-block animate-pop">
+          {quantity}
+        </span>
+      </span>
+      <Button {...shared} aria-label={`One more ${name}`} onClick={() => onSet(quantity + 1)}>
+        <Plus aria-hidden="true" />
       </Button>
     </div>
   );

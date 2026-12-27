@@ -1,9 +1,10 @@
 "use client";
 
+import { CloudOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
+import { EmptyState, Loading, Page, Skeleton } from "@/components/ui/surface";
 import { ApiError, callApi, forgetChat, type Profile } from "@/lib/api";
 
 type Session = {
@@ -58,9 +59,10 @@ export function SessionProvider({ hasCookie, children }: { hasCookie: boolean; c
   return (
     <SessionContext value={{ profile, setProfile, logOut }}>
       {profile === undefined && error ? (
-        <main className="mx-auto max-w-md space-y-4 px-6 py-16">
-          <FieldError>{error}</FieldError>
-          <Button onClick={() => void load()}>Try again</Button>
+        <main className="flex-1">
+          <EmptyState icon={CloudOff} title="Twiggy isn’t answering" actions={<Button onClick={() => void load()}>Try again</Button>}>
+            <span role="alert">{error}</span>
+          </EmptyState>
         </main>
       ) : (
         children
@@ -83,5 +85,15 @@ export function Member({ children }: { children: (profile: Profile) => ReactNode
     sessionStorage.setItem(WANTED_KEY, location.pathname + location.search);
     router.replace("/login");
   }, [profile, router]);
-  return profile ? children(profile) : <p role="status">One moment…</p>;
+  return profile ? (
+    children(profile)
+  ) : (
+    <Page>
+      <Loading label="One moment…" className="space-y-4">
+        <Skeleton className="h-12 w-2/3" />
+        <Skeleton className="h-6 w-1/2" />
+        <Skeleton className="h-64 rounded-lg" />
+      </Loading>
+    </Page>
+  );
 }

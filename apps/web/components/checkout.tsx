@@ -1,5 +1,6 @@
 "use client";
 
+import { MapPin, ShoppingBag } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -9,6 +10,7 @@ import { PlaceOrder, PreviewCard } from "@/components/preview-card";
 import { Member, useSession } from "@/components/session";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
+import { Ambient, Loading, Page, Skeleton } from "@/components/ui/surface";
 import { ApiError, callApi, type Profile } from "@/lib/api";
 import type { Consent, Preview } from "@/lib/cart";
 import { changesBetween, contentOf } from "@/lib/checkout";
@@ -101,13 +103,13 @@ function Checkout({ profile }: { profile: Profile }) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
-      <h1 className="max-w-[14ch] text-5xl leading-[0.95] font-extrabold sm:text-7xl">Check your order</h1>
-      <div className="mt-6 max-w-lg space-y-5">
+    <Page className="max-w-xl">
+      <Ambient />
+      <h1 className="type-h1">Check your order</h1>
+      <div className="mt-6 space-y-6">
         <div role="status">
-          {!preview && !problem && <p>Checking prices and your address…</p>}
           {news.length > 0 && preview && (
-            <div className="space-y-1 border-l-4 border-primary pl-4">
+            <div className="space-y-1 rounded-lg bg-warn-soft p-4">
               {news.map((line) => (
                 <p key={line}>{line}</p>
               ))}
@@ -115,12 +117,20 @@ function Checkout({ profile }: { profile: Profile }) {
             </div>
           )}
         </div>
+        {!preview && !problem && (
+          <Loading label="Checking prices and your address…" className="space-y-4 rounded-lg border bg-card p-6">
+            <Skeleton className="h-6 w-1/2" />
+            <Skeleton className="h-6" />
+            <Skeleton className="h-10 w-1/3" />
+            <Skeleton className="h-14 rounded-md" />
+          </Loading>
+        )}
         {preview && (
-          <PreviewCard preview={preview}>
-            <PlaceOrder key={preview.confirmation_id} preview={preview} budget={profile.budget} busy={busy} onPlace={(consent) => void place(consent)} />
+          <PreviewCard preview={preview} budget={profile.budget}>
+            <PlaceOrder key={preview.confirmation_id} preview={preview} busy={busy} onPlace={(consent) => void place(consent)} />
           </PreviewCard>
         )}
-        <FieldError>{problem && refusalOf(problem)}</FieldError>
+        <FieldError className="rounded-lg bg-danger-soft p-4">{problem && refusalOf(problem)}</FieldError>
         <div className="flex flex-wrap gap-2">
           {problem?.code === "ADDRESS_REQUIRED" && <Button onClick={openAddress}>Add your address</Button>}
           {problem && problem.code === undefined && !preview && <Button onClick={() => void look()}>Try again</Button>}
@@ -130,16 +140,16 @@ function Checkout({ profile }: { profile: Profile }) {
             </Link>
           ) : (
             <Button variant="outline" onClick={openCart}>
-              Change the cart
+              <ShoppingBag aria-hidden="true" /> Change the cart
             </Button>
           )}
           {preview && (
             <Button variant="outline" onClick={openAddress}>
-              Change the address
+              <MapPin aria-hidden="true" /> Change the address
             </Button>
           )}
         </div>
       </div>
-    </main>
+    </Page>
   );
 }

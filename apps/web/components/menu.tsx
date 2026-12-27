@@ -1,21 +1,26 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { cn } from "cn";
+import { ArrowLeft, Plus, ShieldX, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CartBar, useCart } from "@/components/cart";
+import { Stepper } from "@/components/cart-panel";
 import { Dialog } from "@/components/dialog";
 import { DishPhoto, PhotoCredits } from "@/components/dish-photo";
 import { StartGroup } from "@/components/start-group";
 import { Minutes, Rating, type Restaurant, RestaurantFacts } from "@/components/restaurant-facts";
 import { Member } from "@/components/session";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ChoiceChip } from "@/components/ui/chip";
 import { FieldError } from "@/components/ui/field";
-import { VegMark, type VegType } from "@/components/veg-mark";
+import { Ambient, Card, EmptyState, Loading, Page, Skeleton } from "@/components/ui/surface";
+import { Spice, VegMark, type VegType } from "@/components/veg-mark";
 import { ApiError, callApi, type Profile } from "@/lib/api";
 import { type Cart, refusalOf, rupees } from "@/lib/cart";
 import { baseOf, sizeOf } from "@/lib/dishes";
-import { cn } from "cn";
+import { flyToCart } from "@/lib/fly";
 
 export type Dish = {
   id: string;
@@ -62,14 +67,15 @@ function MenuOf({ id, profile }: { id: string; profile: Profile }) {
   const { city, address, diet, allergens } = profile;
   useEffect(() => void load(), [load, city, address, diet, allergens.join(), cart?.exclusions?.join()]);
 
-  async function add(dish: Dish, replace_cart = false) {
+  /** Sets how many of a dish are in the cart. */
+  async function set(dish: Dish, quantity: number, replace_cart = false) {
     if (adding) return;
     setAdding(dish.id);
     setRefused(undefined);
     setReplacing(undefined);
     try {
       // A new cart starts without the old one's allergies, unless they are sent again.
-      setCart(await callApi<Cart>("POST", "/api/cart/items", { dish_id: dish.id, replace_cart, exclude_allergens: cart?.exclusions }));
+      setCart(await callApi<Cart>("POST", "/api/cart/items", { dish_id: dish.id, mode: "set", quantity, replace_cart, exclude_allergens: cart?.exclusions }));
     } catch (thrown) {
       const { code, details } = thrown as ApiError;
       if (code === "DIFFERENT_RESTAURANT") setReplacing({ dish, old: details.cart! });
@@ -84,65 +90,72 @@ function MenuOf({ id, profile }: { id: string; profile: Profile }) {
 
   if (!menu) {
     return (
-      <main className="mx-auto w-full max-w-4xl space-y-4 px-4 py-10 sm:px-6">
-        {!problem && <p role="status">Opening the menu…</p>}
-        {problem && (
-          <>
-            <FieldError>{problem.code === "RESTAURANT_NOT_FOUND" ? "We couldn’t find that restaurant." : problem.message}</FieldError>
-            <div className="flex gap-2">
-              {problem.code !== "RESTAURANT_NOT_FOUND" && <Button onClick={() => void load()}>Try again</Button>}
-              <Link href="/" className={buttonVariants({ variant: "outline" })}>
-                See all restaurants
-              </Link>
-            </div>
-          </>
+      <Page>
+        {problem ? (
+          <EmptyState
+            icon={UtensilsCrossed}
+            title={problem.code === "RESTAURANT_NOT_FOUND" ? "We couldn’t find that restaurant" : "The menu didn’t open"}
+            actions={
+              <>
+                {problem.code !== "RESTAURANT_NOT_FOUND" && <Button onClick={() => void load()}>Try again</Button>}
+                <Link href="/" className={buttonVariants({ variant: "outline" })}>
+                  See all restaurants
+                </Link>
+              </>
+            }
+          >
+            {problem.code !== "RESTAURANT_NOT_FOUND" && problem.message}
+          </EmptyState>
+        ) : (
+          <Loading label="Opening the menu…" className="space-y-4">
+            <Skeleton className="h-6 w-32" />
+            <Skeleton className="h-12 w-2/3" />
+            <Skeleton className="h-6 w-1/2" />
+            <DishPlaceholders />
+          </Loading>
         )}
-      </main>
+      </Page>
     );
   }
 
   const { restaurant, dishes } = menu;
   return (
     <>
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 pt-3 pb-10 sm:px-6 sm:pt-6">
-        <Link href="/" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg pr-2 font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring">
+      <Page>
+        <Ambient />
+        <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-sm pr-2 font-semibold text-link hover:underline">
           <ArrowLeft aria-hidden="true" className="size-4" /> All restaurants
         </Link>
-        <h1 className="mt-1 text-4xl leading-none font-extrabold sm:text-6xl">{restaurant.name}</h1>
-        <div className="mt-2 border-b-4 border-primary pb-3">
-          <RestaurantFacts restaurant={restaurant} />
+        <div className="mt-2 space-y-4">
+          <div className="space-y-2">
+            <h1 className="type-h1">{restaurant.name}</h1>
+            <RestaurantFacts restaurant={restaurant} />
+          </div>
+          {restaurant.is_open && <StartGroup restaurant_id={restaurant.id} />}
+          {!restaurant.is_open && <p className="w-fit rounded-md bg-warn-soft px-4 py-3 font-semibold">{restaurant.name} isn’t taking orders now. You can still read its menu.</p>}
+          {restaurant.city !== city && (
+            <p className="w-fit rounded-md bg-warn-soft px-4 py-3">
+              {restaurant.name} is in {restaurant.city}, and you are in {city}, so delivery takes far longer.
+            </p>
+          )}
         </div>
-        {restaurant.is_open && <StartGroup restaurant_id={restaurant.id} />}
-        {!restaurant.is_open && (
-          <p className="mt-4 rounded-lg bg-highlight/45 px-3 py-2 font-semibold">{restaurant.name} isn’t taking orders now. You can still read its menu.</p>
-        )}
-        {restaurant.city !== city && (
-          <p className="mt-4 rounded-lg bg-highlight/45 px-3 py-2">
-            {restaurant.name} is in {restaurant.city}, and you are in {city}, so delivery takes far longer.
-          </p>
-        )}
-        <ul>
-          {cardsOf(dishes).map((versions) => (
-            <DishCard
-              key={baseOf(versions[0]!.name)}
-              versions={versions}
-              inCart={(dish) => cart?.lines.find(({ dish_id }) => dish_id === dish.id)?.quantity ?? 0}
-              canOrder={restaurant.is_open}
-              adding={adding}
-              refused={refused}
-              onAdd={(dish) => void add(dish)}
-            />
-          ))}
-        </ul>
+        <DishList
+          dishes={dishes}
+          inCart={(dish) => cart?.lines.find(({ dish_id }) => dish_id === dish.id)?.quantity ?? 0}
+          canOrder={restaurant.is_open}
+          adding={adding}
+          refused={refused}
+          onSet={(dish, quantity) => void set(dish, quantity)}
+        />
         <PhotoCredits />
-      </main>
+      </Page>
       <CartBar />
       <Dialog title="Start a new cart?" open={replacing !== undefined} onClose={() => setReplacing(undefined)}>
-        <p className="text-lg">
+        <p>
           An order comes from one restaurant. Adding {replacing?.dish.name} removes {replacing?.old.dishes} from {replacing?.old.restaurant}.
         </p>
-        <div className="mt-5 flex flex-wrap gap-2">
-          <Button onClick={() => void add(replacing!.dish, true)}>Start a new cart</Button>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Button onClick={() => void set(replacing!.dish, 1, true)}>Start a new cart</Button>
           <Button variant="outline" onClick={() => setReplacing(undefined)}>
             Keep my cart
           </Button>
@@ -152,63 +165,151 @@ function MenuOf({ id, profile }: { id: string; profile: Profile }) {
   );
 }
 
-type DishCardProps = {
-  versions: Dish[];
+type DishListProps = {
+  /** The food goes to someone else, so the time to this person's own address says nothing. */
+  elsewhere?: boolean;
+  dishes: Dish[];
+  /** How many of a dish this user has. */
   inCart: (dish: Dish) => number;
-  /** Which cart that is. */
-  where?: string;
   canOrder: boolean;
   adding: string | undefined;
   refused: { dish: string; why: string } | undefined;
-  onAdd: (dish: Dish) => void;
+  onSet: (dish: Dish, quantity: number) => void;
 };
 
-/** Versions of a dish never differ in what is in it, so that is said once. */
-export function DishCard({ versions, inCart, where = "in cart", canOrder, adding, refused, onAdd }: DishCardProps) {
-  const { name, veg_type, jain_friendly, allergens, blocked_reason } = versions[0]!;
+const SECTIONS = [
+  { id: "veg", name: "Vegetarian" },
+  { id: "egg", name: "With egg" },
+  { id: "nonveg", name: "Non-vegetarian" },
+  { id: "blocked", name: "Not for you" },
+];
+const sectionOf = ({ blocked_reason, veg_type }: Dish) => (blocked_reason ? "blocked" : veg_type);
+
+/** A menu in sections, with links to them that stay in reach. */
+export function DishList({ dishes, ...card }: DishListProps) {
+  const cards = cardsOf(dishes);
+  const sections = SECTIONS.map((section) => ({ ...section, cards: cards.filter(([first]) => sectionOf(first!) === section.id) })).filter(({ cards }) => cards.length > 0);
   return (
-    <li className="border-b py-6 last:border-b-0">
-      <div className="flex items-start gap-4 sm:gap-5">
-        <DishPhoto name={name} className={cn("size-24 sm:size-32", blocked_reason && "opacity-60 grayscale")} />
-        <div className="min-w-0">
-          <h2 className="text-2xl leading-tight font-bold sm:text-3xl">
-            <span className={blocked_reason ? "strike struck text-muted-foreground" : undefined}>{baseOf(name)}</span>
-          </h2>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground">
-            <VegMark type={veg_type} withName />
-            {jain_friendly && <span>Jain</span>}
-            <span>{allergens.length > 0 ? `Contains ${allergens.join(", ").replaceAll("_", " ")}` : "No listed allergens"}</span>
-          </p>
-          {blocked_reason && <p className="mt-1 font-semibold">Not for you: {blocked_reason}</p>}
-        </div>
-      </div>
-      <ul className={cn("mt-2", blocked_reason && "**:text-muted-foreground")}>
-        {versions.map((dish) => (
-          <li key={dish.id} className="py-1.5">
-            <div className="flex items-center gap-3">
-              <div className="grid min-w-0 flex-1 gap-x-6 sm:grid-cols-[7rem_4.5rem_minmax(0,1fr)] sm:items-center">
-                <p className="flex gap-3 text-lg font-semibold sm:contents">
-                  <span>{sizeOf(dish.name)}</span>
-                  <span className="tabular-nums">{rupees(dish.price)}</span>
-                  {inCart(dish) > 0 && <span className="text-primary sm:hidden">{inCart(dish)} {where}</span>}
-                </p>
-                <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
-                  <Rating value={dish.rating} />
-                  <Minutes value={dish.eta_min} />
-                  <span>Spice {dish.spice_level} of 5</span>
-                </p>
-              </div>
-              {inCart(dish) > 0 && <span className="shrink-0 font-semibold text-primary max-sm:hidden">{inCart(dish)} {where}</span>}
-              {!blocked_reason && canOrder && (
-                <Button variant="secondary" aria-label={`Add ${baseOf(dish.name)}, ${sizeOf(dish.name)}, ${rupees(dish.price)}`} disabled={adding === dish.id} focusableWhenDisabled onClick={() => onAdd(dish)}>
-                  Add
-                </Button>
-              )}
-            </div>
-            {refused?.dish === dish.id && <FieldError className="pt-1">{refused.why}</FieldError>}
-          </li>
+    <>
+      <nav aria-label="Menu sections" className="row-scroll glass sticky top-20 z-20 mt-6 w-fit max-w-full gap-1 rounded-full p-1">
+        {sections.map(({ id, name, cards }) => (
+          <a key={id} href={`#${id}`} className="type-small flex h-11 shrink-0 items-center gap-2 rounded-full px-4 font-semibold transition-colors hover:bg-secondary">
+            {id === "blocked" ? <ShieldX aria-hidden="true" className="size-4 text-danger" /> : <VegMark type={id as VegType} />}
+            {name}
+            <span className="font-medium text-muted-foreground tabular-nums">{cards.length}</span>
+          </a>
         ))}
-      </ul>
+      </nav>
+      {sections.map(({ id, name, cards }) => (
+        <section key={id} aria-labelledby={id} className="mt-8">
+          <h2 id={id} tabIndex={-1} className="type-h2 scroll-mt-40">
+            {name}
+          </h2>
+          {id === "blocked" && <p className="mt-1 text-muted-foreground">Twiggy won’t put these in your cart, whoever asks.</p>}
+          <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-6">
+            {cards.map((versions, index) => (
+              <DishCard key={baseOf(versions[0]!.name)} versions={versions} index={index} {...card} />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}
+
+/** Versions of a dish never differ in what is in it, so that is said once. A size is chosen first, then added. */
+function DishCard({ versions, index, inCart, canOrder, adding, refused, elsewhere, onSet }: Omit<DishListProps, "dishes"> & { versions: Dish[]; index: number }) {
+  const [chosen, setChosen] = useState(() => (versions.find((dish) => inCart(dish) > 0) ?? versions[0]!).id);
+  const dish = versions.find(({ id }) => id === chosen) ?? versions[0]!;
+  const { name, veg_type, jain_friendly, allergens, blocked_reason } = dish;
+  const base = baseOf(name);
+  const quantity = inCart(dish);
+  const group = useId();
+  const photo = useRef<HTMLLIElement>(null);
+  const others = versions.filter((version) => version.id !== dish.id && inCart(version) > 0);
+  function add() {
+    onSet(dish, 1);
+    flyToCart(photo.current?.querySelector("img"));
+  }
+  return (
+    <li ref={photo} style={{ "--i": index }} className="stagger">
+      <Card className={cn("flex h-full flex-col overflow-hidden", blocked_reason && "shadow-none")}>
+        <div className="relative">
+          <DishPhoto name={name} sizes="(max-width: 640px) 100vw, 320px" first={index < 3 && !blocked_reason} className={cn("h-48 w-full rounded-none", blocked_reason && "opacity-45 grayscale")} />
+          {blocked_reason && (
+            <Badge tone="photo" className="type-small absolute top-3 left-3 px-3 text-danger">
+              <ShieldX aria-hidden="true" className="size-4" /> Not for you: {blocked_reason}
+            </Badge>
+          )}
+        </div>
+        <div className="flex flex-1 flex-col gap-3 p-4">
+          <div className="space-y-1">
+            <h3 className="type-h3">
+              <span className={blocked_reason ? "strike struck text-muted-foreground" : undefined}>{base}</span>
+            </h3>
+            <p className="type-small flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+              <VegMark type={veg_type} withName />
+              {jain_friendly && <span>Jain</span>}
+              <Spice level={dish.spice_level} />
+              <Rating value={dish.rating} />
+              {!elsewhere && <Minutes value={dish.eta_min} />}
+            </p>
+          </div>
+          <ul aria-label="Allergens" className="flex flex-wrap gap-1">
+            {allergens.length === 0 && (
+              <li>
+                <Badge>No listed allergens</Badge>
+              </li>
+            )}
+            {allergens.map((allergen) => (
+              <li key={allergen}>
+                <Badge tone={blocked_reason?.includes(allergen.replaceAll("_", " ")) ? "danger" : "neutral"}>Contains {allergen.replaceAll("_", " ")}</Badge>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-auto space-y-3 pt-1">
+            {versions.length > 1 && !blocked_reason && (
+              <fieldset>
+                <legend className="sr-only">Size of {base}</legend>
+                <div className="flex flex-wrap gap-2">
+                  {versions.map((version) => (
+                    <ChoiceChip key={version.id} type="radio" name={group} value={version.id} checked={version.id === dish.id} onChange={() => setChosen(version.id)} className="type-small h-9 px-3">
+                      {sizeOf(version.name)} <span className="font-medium tabular-nums opacity-80">{rupees(version.price)}</span>
+                    </ChoiceChip>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            <div className="flex min-h-11 items-center justify-between gap-3">
+              <span className={cn("type-figure text-xl", blocked_reason && "text-muted-foreground")}>{rupees(dish.price)}</span>
+              {!blocked_reason &&
+                canOrder &&
+                (quantity > 0 ? (
+                  <Stepper name={`${base}, ${sizeOf(name)}`} quantity={quantity} busy={adding !== undefined} onSet={(next) => onSet(dish, next)} />
+                ) : (
+                  <Button aria-label={`Add ${base}, ${sizeOf(name)}, ${rupees(dish.price)}`} loading={adding === dish.id} onClick={add}>
+                    <Plus aria-hidden="true" /> Add
+                  </Button>
+                ))}
+            </div>
+            {others.length > 0 && <p className="type-small text-muted-foreground">Also yours: {others.map((version) => `${inCart(version)} × ${sizeOf(version.name)}`).join(", ")}</p>}
+            {refused?.dish === dish.id && <FieldError className="type-small">{refused.why}</FieldError>}
+          </div>
+        </div>
+      </Card>
     </li>
   );
 }
+
+export const DishPlaceholders = () => (
+  <div className="grid gap-6 pt-8 sm:grid-cols-2 lg:grid-cols-3">
+    {[0, 1, 2, 3, 4, 5].map((card) => (
+      <Card key={card} className="space-y-4 overflow-hidden pb-6">
+        <Skeleton className="h-48 rounded-none" />
+        <Skeleton className="mx-4 h-6 w-1/2" />
+        <Skeleton className="mx-4 h-4 w-3/4" />
+        <Skeleton className="mx-4 h-11 w-1/3" />
+      </Card>
+    ))}
+  </div>
+);

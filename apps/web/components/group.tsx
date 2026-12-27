@@ -1,20 +1,25 @@
 "use client";
 
-import { Check, Link2, Minus, Plus, Trash2 } from "lucide-react";
+import { cn } from "cn";
+import { Check, Clock, Crown, Link2, Trash2, UsersRound } from "lucide-react";
+import { m } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useAddressForm } from "@/components/address";
+import { Stepper } from "@/components/cart-panel";
 import { PhotoCredits } from "@/components/dish-photo";
-import { cardsOf, type Dish, DishCard, type Menu } from "@/components/menu";
+import { type Dish, DishList, DishPlaceholders, type Menu } from "@/components/menu";
 import { PlaceOrder, PreviewCard } from "@/components/preview-card";
 import { RestaurantFacts, type Restaurant } from "@/components/restaurant-facts";
 import { Member, useSession } from "@/components/session";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
+import { Ambient, Card, EmptyState, Loading, Page, Skeleton } from "@/components/ui/surface";
+import { Badge } from "@/components/ui/badge";
 import { ApiError, callApi, type Profile } from "@/lib/api";
 import { type Consent, type Preview, refusalOf, rupees } from "@/lib/cart";
-import { baseOf } from "@/lib/dishes";
 
 type Line = {
   member_id: string;
@@ -51,6 +56,13 @@ function paceOf(group: Group | undefined) {
   return arrival && Date.now() < Date.parse(arrival) ? LOOK_AFTER_ORDER_MS : undefined;
 }
 const clock = (time: string) => new Date(time).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
+/** What the others did since the last look, in a line each. */
+function newsIn(before: Group, now: Group) {
+  const joined = now.members.filter(({ member_id, is_you }) => !is_you && !before.members.some((member) => member.member_id === member_id)).map(({ name }) => `${name} joined`);
+  const had = (line: Line) => before.lines.find(({ member_id, dish_id }) => member_id === line.member_id && dish_id === line.dish_id)?.quantity ?? 0;
+  const added = now.lines.filter((line) => !line.is_yours && line.quantity > had(line)).map(({ added_by, name }) => `${added_by} added ${name}`);
+  return [...joined, ...added];
+}
 /** What a preview was about. */
 const contentOf = ({ lines }: Group) => JSON.stringify(lines.map(({ member_id, dish_id, quantity, blocked_reason }) => [member_id, dish_id, quantity, blocked_reason]));
 
@@ -65,6 +77,11 @@ function GroupOf({ id, profile }: { id: string; profile: Profile }) {
   const [busy, setBusy] = useState(false);
   /** Numbers the calls, so that an older answer can't replace a newer one. */
   const calls = useRef({ begun: 0, shown: 0 });
+  const seen = useRef<Group>(undefined);
+  useEffect(() => {
+    if (seen.current?.joined && group) for (const line of newsIn(seen.current, group)) toast(line);
+    seen.current = group;
+  }, [group]);
 
   const ask = useCallback(
     async (method: "GET" | "POST", to: string, body?: object) => {
@@ -103,31 +120,75 @@ function GroupOf({ id, profile }: { id: string; profile: Profile }) {
   }
 
   if (!group) {
-    return (
-      <main className="mx-auto w-full max-w-4xl space-y-4 px-4 py-10 sm:px-6">
-        {problem ? <FieldError>{problem.message}</FieldError> : <p role="status">Opening the group order…</p>}
-        {problem && (
-          <Link href="/" className={buttonVariants({ variant: "outline" })}>
-            See all restaurants
-          </Link>
-        )}
+    return problem ? (
+      <main className="flex-1">
+        <EmptyState
+          icon={UsersRound}
+          title={missing ? "This group order isn’t here" : "The group order didn’t open"}
+          actions={
+            <Link href="/" className={buttonVariants({ variant: "outline" })}>
+              See all restaurants
+            </Link>
+          }
+        >
+          {problem.message}
+        </EmptyState>
       </main>
+    ) : (
+      <Page wide>
+        <Loading label="Opening the group order…" className="space-y-4">
+          <Skeleton className="h-12 w-2/3 max-w-lg" />
+          <Skeleton className="h-6 w-1/2 max-w-sm" />
+          <DishPlaceholders />
+        </Loading>
+      </Page>
     );
   }
-  const { restaurant, host, status, joined, is_host, order } = group;
+  const { restaurant, host, status, joined, is_host, order, members } = group;
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
-      <h1 className="max-w-[18ch] text-4xl leading-none font-extrabold sm:text-6xl">{is_host ? "Your group order" : `${host}’s group order`}</h1>
-      <div className="mt-2 border-b-4 border-primary pb-3">
-        <p className="text-xl font-semibold">From {restaurant.name}</p>
-        <RestaurantFacts restaurant={restaurant} />
+    <Page wide>
+      <Ambient />
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+        <div className="space-y-2">
+          <h1 className="type-h1">{is_host ? "Your group order" : `${host}’s group order`}</h1>
+          <p className="type-h4">From {restaurant.name}</p>
+          <RestaurantFacts restaurant={restaurant} />
+        </div>
+        {joined && (
+          <div className="flex items-center gap-3">
+            <ul aria-label="Who is in" className="flex -space-x-2">
+              {members.map((member, index) => (
+                <m.li key={member.member_id} layout initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }}>
+                  <Avatar name={member.name} index={index} />
+                </m.li>
+              ))}
+            </ul>
+            {status === "open" && (
+              <span className="type-small flex items-center gap-2 font-semibold text-success">
+                <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-success" /> Live
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
-      {status === "expired" && <p className="mt-5 text-lg">This group order has expired. Nothing was ordered. Start a new one from any restaurant’s menu.</p>}
+      {status === "expired" && (
+        <EmptyState
+          icon={Clock}
+          title="This group order has expired"
+          actions={
+            <Link href="/" className={buttonVariants()}>
+              See restaurants
+            </Link>
+          }
+        >
+          Nothing was ordered. Start a new one from any restaurant’s menu.
+        </EmptyState>
+      )}
       {status === "ordered" && (
-        <div role="status" className="mt-5 space-y-3 rounded-xl bg-highlight/45 p-4 sm:p-5">
-          <p className="text-2xl font-bold">{is_host ? "You have ordered" : `${host} has ordered`}</p>
-          {order && <p className="text-lg">{order.expected_delivery_at ? `The food arrives at about ${clock(order.expected_delivery_at)}.` : "The order was cancelled since."}</p>}
+        <div role="status" className="mt-6 max-w-xl animate-rise space-y-4 rounded-xl bg-success-soft p-6">
+          <p className="type-h2">{is_host ? "You have ordered" : `${host} has ordered`}</p>
+          {order && <p>{order.expected_delivery_at ? `The food arrives at about ${clock(order.expected_delivery_at)}.` : "The order was cancelled since."}</p>}
           {order?.order_id && (
             <Link href={`/orders/${order.order_id}`} className={buttonVariants()}>
               Follow the order
@@ -136,37 +197,50 @@ function GroupOf({ id, profile }: { id: string; profile: Profile }) {
         </div>
       )}
       {status === "open" && !joined && (
-        <div className="mt-6 max-w-[52ch] space-y-4">
-          <p className="text-lg">
+        <Card className="mt-8 max-w-xl space-y-4 p-6">
+          <p>
             Join to add your own dishes. Each one is checked against your diet and allergies, not {host}’s. The others see your name and what you add, but not your allergies.
           </p>
-          <Button className="h-13 px-8 text-lg" disabled={busy} focusableWhenDisabled onClick={() => void join()}>
+          <Button size="xl" loading={busy} onClick={() => void join()}>
             Join the order
           </Button>
           <FieldError>{problem?.message}</FieldError>
-        </div>
+        </Card>
       )}
       {joined && (
-        <div className="mt-6 grid gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <div className="space-y-5 lg:sticky lg:top-20 lg:order-2 lg:h-fit lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:p-1">
+        <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="space-y-6 lg:sticky lg:top-24 lg:order-2 lg:h-fit lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:p-1">
             {status === "open" && <Invite expires_at={group.expires_at} />}
             <Basket group={group} ask={ask} />
             {status === "open" && is_host && <HostOrder path={path} group={group} profile={profile} />}
-            {status === "open" && !is_host && <p className="text-muted-foreground">{host} checks the order and places it, for one address.</p>}
+            {status === "open" && !is_host && (
+              <p className="type-small flex gap-2 text-muted-foreground">
+                <Crown aria-hidden="true" className="size-5 shrink-0" /> Only {host} can check the order and place it, for one address.
+              </p>
+            )}
             {problem && <FieldError>{problem.message}</FieldError>}
           </div>
           {status === "open" && <GroupMenu group={group} profile={profile} ask={ask} />}
         </div>
       )}
-    </main>
+    </Page>
   );
 }
+
+const AVATARS = ["bg-primary text-primary-foreground", "bg-highlight text-highlight-foreground", "bg-info-soft text-info", "bg-success-soft text-success", "bg-warn-soft text-warn"];
+const Avatar = ({ name, index }: { name: string; index: number }) => (
+  <span className={cn("grid size-10 shrink-0 place-items-center rounded-full border-2 border-card font-bold", AVATARS[index % AVATARS.length])}>
+    <span aria-hidden="true">{name.replace("Demo: ", "").trim()[0]?.toUpperCase() ?? "?"}</span>
+    <span className="sr-only">{name}</span>
+  </span>
+);
 
 function Invite({ expires_at }: { expires_at: string }) {
   const [copied, setCopied] = useState<boolean>();
   return (
     <div className="space-y-2">
       <Button
+        variant="outline"
         className="w-full"
         onClick={() =>
           void navigator.clipboard.writeText(location.href).then(
@@ -175,9 +249,9 @@ function Invite({ expires_at }: { expires_at: string }) {
           )
         }
       >
-        {copied ? <Check aria-hidden="true" className="size-5" /> : <Link2 aria-hidden="true" className="size-5" />} {copied ? "Link copied" : "Copy the link for friends"}
+        {copied ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />} {copied ? "Link copied" : "Copy the link for friends"}
       </Button>
-      <p role="status" className="text-sm text-muted-foreground">
+      <p role="status" className="type-small text-muted-foreground">
         {copied === false ? "Your browser didn’t allow that. Copy the address of this page instead." : `Anyone with the link can join until ${clock(expires_at)}. Each person needs their own login.`}
       </p>
     </div>
@@ -197,61 +271,69 @@ function Basket({ group: { members, lines, total, is_host, status }, ask }: { gr
     await ask("POST", "/items", { dish_id, quantity, member_id }).catch((thrown: ApiError) => setError(refusalOf(thrown, name)));
     setBusy(false);
   }
-  const shared = { variant: "secondary", disabled: busy, focusableWhenDisabled: true } as const;
   return (
-    <section aria-labelledby="group-lines">
-      <h2 id="group-lines" className="border-b-4 border-primary pb-1 text-2xl font-bold">
-        {members.length === 1 ? "Only you so far" : `${members.length} people`}
-      </h2>
-      <ul>
-        {members.map(({ member_id, name, is_you, is_host: hosts }) => {
-          const own = lines.filter((line) => line.member_id === member_id);
-          return (
-            <li key={member_id} className="border-b py-3">
-              <h3 className="text-lg font-bold break-words">
-                {name} <span className="font-sans text-base font-normal text-muted-foreground">{[is_you && "you", hosts && "host"].filter(Boolean).join(", ")}</span>
-              </h3>
-              {own.length === 0 && <p className="text-muted-foreground">Nothing yet</p>}
-              <ul>
-                {own.map((line) => (
-                  <li key={line.dish_id} className="py-1">
-                    <div className="flex justify-between gap-3">
-                      <span className="min-w-0">
-                        {line.quantity} × {line.name}
-                      </span>
-                      <span className="tabular-nums">{rupees(line.line_total)}</span>
-                    </div>
-                    {line.blocked_reason && <p className="text-sm text-destructive">Can’t be ordered: {line.blocked_reason}</p>}
-                    {status === "open" && (line.is_yours || is_host) && (
-                      <div className="mt-1 flex items-center gap-1">
-                        {line.is_yours && !line.blocked_reason && (
-                          <>
-                            <Button {...shared} className="w-11 px-0" aria-label={line.quantity === 1 ? `Remove ${line.name}` : `One less ${line.name}`} onClick={() => void change(line, line.quantity - 1)}>
-                              <Minus aria-hidden="true" />
-                            </Button>
-                            <Button {...shared} className="w-11 px-0" aria-label={`One more ${line.name}`} onClick={() => void change(line, line.quantity + 1)}>
-                              <Plus aria-hidden="true" />
-                            </Button>
-                          </>
-                        )}
-                        <Button {...shared} variant="ghost" className="-mr-4 ml-auto" aria-label={`Remove ${line.name}${line.is_yours ? "" : `, added by ${line.added_by}`}`} onClick={() => void change(line, 0)}>
-                          <Trash2 aria-hidden="true" /> Remove
-                        </Button>
+    <Card className="p-6">
+      <section aria-labelledby="group-lines">
+        <h2 id="group-lines" className="type-h3">
+          {members.length === 1 ? "Only you so far" : `${members.length} people`}
+        </h2>
+        <ul className="divide-y">
+          {members.map(({ member_id, name, is_you, is_host: hosts }, index) => {
+            const own = lines.filter((line) => line.member_id === member_id);
+            return (
+              <li key={member_id} className="py-4">
+                <div className="flex items-center gap-3">
+                  <Avatar name={name} index={index} />
+                  <h3 className="type-h4 min-w-0 flex-1 break-words">{is_you ? `${name} (you)` : name}</h3>
+                  {hosts && (
+                    <Badge>
+                      <Crown aria-hidden="true" /> Host
+                    </Badge>
+                  )}
+                </div>
+                {own.length === 0 && <p className="type-small mt-1 pl-13 text-muted-foreground">Nothing yet</p>}
+                <ul className="pl-13">
+                  {own.map((line) => (
+                    <m.li key={line.dish_id} layout="position" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} className="pt-3">
+                      <div className="flex justify-between gap-3 font-semibold">
+                        <span className="min-w-0">
+                          {line.quantity} × {line.name}
+                        </span>
+                        <span className="type-figure">{rupees(line.line_total)}</span>
                       </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="flex items-baseline justify-between pt-3 font-display text-2xl font-bold">
-        <span>Total</span>
-        <span className="tabular-nums">{rupees(total)}</span>
-      </p>
-      <FieldError>{error}</FieldError>
-    </section>
+                      {line.blocked_reason && <p className="type-small text-danger">Can’t be ordered: {line.blocked_reason}</p>}
+                      {status === "open" && (line.is_yours || is_host) && (
+                        <div className="mt-2 flex items-center justify-between">
+                          {line.is_yours && !line.blocked_reason && <Stepper name={line.name} quantity={line.quantity} busy={busy} onSet={(next) => void change(line, next)} />}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="ml-auto text-muted-foreground"
+                            disabled={busy}
+                            focusableWhenDisabled
+                            aria-label={`Remove ${line.name}${line.is_yours ? "" : `, added by ${line.added_by}`}`}
+                            onClick={() => void change(line, 0)}
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </Button>
+                        </div>
+                      )}
+                    </m.li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="flex items-baseline justify-between border-t border-dashed border-input/60 pt-4">
+          <span className="type-h4">Total</span>
+          <span key={total} className="type-figure animate-pop text-3xl leading-none">
+            {rupees(total)}
+          </span>
+        </p>
+        <FieldError>{error}</FieldError>
+      </section>
+    </Card>
   );
 }
 
@@ -305,16 +387,16 @@ function HostOrder({ path, group, profile }: { path: string; group: Group; profi
 
   return (
     <div className="space-y-4">
-      <p role="status" className={note ? "border-l-4 border-primary pl-3" : undefined}>
+      <p role="status" className={note ? "rounded-md bg-warn-soft px-4 py-3" : "sr-only"}>
         {note}
       </p>
       {preview ? (
-        <PreviewCard preview={preview.shown}>
-          <PlaceOrder key={preview.shown.confirmation_id} preview={preview.shown} budget={profile.budget} busy={busy} onPlace={(consent) => void place(consent)} />
+        <PreviewCard preview={preview.shown} budget={profile.budget}>
+          <PlaceOrder key={preview.shown.confirmation_id} preview={preview.shown} busy={busy} onPlace={(consent) => void place(consent)} />
         </PreviewCard>
       ) : (
         group.lines.length > 0 && (
-          <Button className="h-13 w-full text-lg" disabled={busy} focusableWhenDisabled onClick={() => void look()}>
+          <Button size="xl" className="w-full" loading={busy} onClick={() => void look()}>
             Check the order
           </Button>
         )
@@ -323,7 +405,7 @@ function HostOrder({ path, group, profile }: { path: string; group: Group; profi
   );
 }
 
-function GroupMenu({ group: { restaurant, lines }, profile: { diet, allergens }, ask }: { group: Group; profile: Profile; ask: Ask }) {
+function GroupMenu({ group: { restaurant, lines, is_host }, profile: { diet, allergens }, ask }: { group: Group; profile: Profile; ask: Ask }) {
   const [menu, setMenu] = useState<Menu>();
   const [failure, setFailure] = useState<string>();
   const [attempt, setAttempt] = useState(0);
@@ -342,46 +424,33 @@ function GroupMenu({ group: { restaurant, lines }, profile: { diet, allergens },
   }, [restaurant.id, diet, allergens.join(), attempt]);
   const yours = (dish: Dish) => lines.find((line) => line.is_yours && line.dish_id === dish.id)?.quantity ?? 0;
 
-  async function add(dish: Dish) {
+  async function set(dish: Dish, quantity: number) {
     if (adding) return;
     setAdding(dish.id);
     setRefused(undefined);
-    await ask("POST", "/items", { dish_id: dish.id, quantity: yours(dish) + 1 }).catch((thrown: ApiError) => setRefused({ dish: dish.id, why: refusalOf(thrown, dish.name) }));
+    await ask("POST", "/items", { dish_id: dish.id, quantity }).catch((thrown: ApiError) => setRefused({ dish: dish.id, why: refusalOf(thrown, dish.name) }));
     setAdding(undefined);
   }
 
   return (
     <section aria-labelledby="group-menu" className="min-w-0">
-      <h2 id="group-menu" className="border-b-4 border-primary pb-1 text-2xl font-bold">
+      <h2 id="group-menu" className="type-h2">
         Add your dishes
       </h2>
       {!menu && !failure && (
-        <p role="status" className="py-4">
-          Opening the menu…
-        </p>
+        <Loading label="Opening the menu…">
+          <DishPlaceholders />
+        </Loading>
       )}
       {failure && (
-        <div className="space-y-3 py-4">
+        <div className="space-y-4 py-4">
           <FieldError>{failure}</FieldError>
           <Button variant="outline" onClick={() => setAttempt(attempt + 1)}>
             Try again
           </Button>
         </div>
       )}
-      <ul>
-        {cardsOf(menu?.dishes ?? []).map((versions) => (
-          <DishCard
-            key={baseOf(versions[0]!.name)}
-            versions={versions}
-            inCart={yours}
-            where="for you"
-            canOrder={restaurant.is_open}
-            adding={adding}
-            refused={refused}
-            onAdd={(dish) => void add(dish)}
-          />
-        ))}
-      </ul>
+      {menu && <DishList dishes={menu.dishes} inCart={yours} elsewhere={!is_host} canOrder={restaurant.is_open} adding={adding} refused={refused} onSet={(dish, quantity) => void set(dish, quantity)} />}
       <PhotoCredits />
     </section>
   );

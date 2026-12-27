@@ -44,7 +44,7 @@ export function Header() {
   const items = cart?.lines.reduce((sum, { quantity }) => sum + quantity, 0) ?? 0;
 
   return (
-    <header className="glass sticky top-0 z-40 border-x-0 border-t-0 shadow-1">
+    <header className="glass sticky top-0 z-40 border-0! border-b!">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-1 px-4 sm:gap-2 sm:px-6">
         <Link href="/" aria-label="Twiggy, home" className="mr-1 flex h-11 shrink-0 items-center gap-2 rounded-sm text-primary">
           <Lamp className="h-8" />
@@ -124,7 +124,7 @@ export function TabBar() {
   const isCurrent = useIsCurrent();
   if (!profile) return null;
   return (
-    <nav aria-label="Pages" className="glass sticky bottom-0 z-40 border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)] sm:hidden">
+    <nav aria-label="Pages" className="glass sticky bottom-0 z-40 border-0! border-t! pb-[env(safe-area-inset-bottom)] sm:hidden">
       <ul className="mx-auto grid max-w-md grid-cols-4 px-2">
         {TABS.map(({ href, label, icon: Icon }) => {
           const current = isCurrent(href);

@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { cn } from "cn";
+import { ArrowRight } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useCart } from "@/components/cart";
+import { DishPhoto } from "@/components/dish-photo";
 import { Button } from "@/components/ui/button";
 import { callApi, type Profile } from "@/lib/api";
+import { photoOf } from "@/lib/dishes";
 
 type Suggestion = { title: string; dishes: string[]; query: string; message: string };
 
@@ -28,14 +32,35 @@ export function SuggestionCard({ profile, onShow }: { profile: Profile; onShow: 
   if (!suggestion) return null;
   const { title, dishes, query } = suggestion;
   return (
-    <section aria-labelledby="suggestion" className="mt-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-3 rounded-xl bg-secondary p-4 sm:p-5">
-      <div className="min-w-0">
-        <h2 id="suggestion" className="text-2xl leading-tight font-bold">
-          {title}
-        </h2>
-        <p className="mt-1 text-lg">{dishes.join(", ")}</p>
-      </div>
-      <Button onClick={() => onShow(query)}>Show me</Button>
-    </section>
+    <PromptCard id="suggestion" title={title} text={dishes.join(", ")} photos={dishes} tone="highlight">
+      <Button onClick={() => onShow(query)}>
+        Show me <ArrowRight aria-hidden="true" />
+      </Button>
+    </PromptCard>
   );
 }
+
+type PromptProps = { id: string; title: ReactNode; text: string; photos: string[]; tone: "highlight" | "card"; children: ReactNode };
+
+/** An idea with the food beside it: what suits the hour, or what the user always has. */
+export const PromptCard = ({ id, title, text, photos, tone, children }: PromptProps) => (
+  <section aria-labelledby={id} className={cn("relative flex min-h-48 animate-rise items-center gap-4 overflow-hidden rounded-xl p-6 shadow-2", tone === "highlight" ? "bg-highlight text-highlight-foreground" : "border bg-card")}>
+    <div className="min-w-0 flex-1 space-y-4">
+      <div className="space-y-1">
+        <h2 id={id} className="type-h2">
+          {title}
+        </h2>
+        <p>{text}</p>
+      </div>
+      {children}
+    </div>
+    <div className="flex shrink-0 -space-x-12 max-sm:-mr-12">
+      {photos
+        .filter((name) => photoOf(name))
+        .slice(0, 2)
+        .map((name, index) => (
+          <DishPhoto key={name} name={name} sizes="144px" className={cn("size-24 rounded-full border-4 border-card shadow-2 sm:size-36", index === 1 && "max-sm:hidden")} />
+        ))}
+    </div>
+  </section>
+);

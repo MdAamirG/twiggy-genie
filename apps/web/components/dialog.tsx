@@ -1,14 +1,14 @@
 "use client";
 
+import { cn } from "cn";
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { cn } from "cn";
 
-type DialogProps = { title: string; open: boolean; onClose: () => void; className?: string; children: ReactNode };
+type DialogProps = { title: string; open: boolean; onClose: () => void; /** Slides in from the side and is as high as the window. */ sheet?: boolean; children: ReactNode };
 
 /** The browser's own dialog: it holds the focus, closes with Escape, and gives the focus back. */
-export function Dialog({ title, open, onClose, className, children }: DialogProps) {
+export function Dialog({ title, open, onClose, sheet, children }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
@@ -20,20 +20,24 @@ export function Dialog({ title, open, onClose, className, children }: DialogProp
       ref={dialog}
       aria-labelledby={id}
       onClose={onClose}
-      className={cn("m-auto w-[min(30rem,calc(100%-2rem))] rounded-xl bg-card p-5 text-foreground backdrop:bg-foreground/50 sm:p-7", className)}
+      onClick={({ target }) => target === dialog.current && onClose()} // on the backdrop: the content fills the rest
+      className={cn(
+        "glass text-foreground shadow-3",
+        sheet ? "sheet mr-0 ml-auto h-dvh max-h-none w-[min(28rem,100%)] rounded-none sm:rounded-l-xl" : "m-auto w-[min(30rem,calc(100%-2rem))] rounded-xl",
+      )}
     >
       {open && (
-        <>
-          <div className="mb-5 flex items-start justify-between gap-4">
-            <h2 id={id} className="text-3xl leading-tight font-extrabold">
+        <div className="min-h-full p-6">
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <h2 id={id} className="type-h2">
               {title}
             </h2>
-            <Button variant="ghost" className="-mt-1 -mr-2 px-3" aria-label="Close" onClick={onClose}>
-              <X aria-hidden="true" className="size-5" />
+            <Button variant="ghost" size="icon" className="-mt-1 -mr-2" aria-label="Close" onClick={onClose}>
+              <X aria-hidden="true" />
             </Button>
           </div>
           {children}
-        </>
+        </div>
       )}
     </dialog>
   );

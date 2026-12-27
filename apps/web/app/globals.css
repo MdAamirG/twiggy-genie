@@ -38,6 +38,41 @@
   --animate-rise: rise 280ms var(--ease-out) both;
   --animate-pop: pop 300ms var(--ease-spring) both;
 
+  /* The landing page's wall of dishes, and the rider on the map. */
+  --animate-wall: wall 48s ease-in-out infinite alternate;
+  --animate-bob: bob 420ms ease-in-out infinite alternate;
+  --animate-ping-once: ripple 1.4s var(--ease-out) 3;
+
+  --animate-wave: wave 700ms ease-in-out infinite alternate;
+
+  @keyframes wave {
+    from {
+      transform: scaleY(0.35);
+    }
+  }
+  @keyframes wall {
+    from {
+      transform: translateY(-3%);
+    }
+    to {
+      transform: translateY(-22%);
+    }
+  }
+  @keyframes bob {
+    to {
+      transform: translateY(-2px);
+    }
+  }
+  @keyframes ripple {
+    from {
+      opacity: 0.9;
+      transform: scale(0.3);
+    }
+    to {
+      opacity: 0;
+      transform: scale(3);
+    }
+  }
   @keyframes shimmer {
     to {
       background-position: -200% 0;
@@ -152,9 +187,9 @@
   --shade: light-dark(oklch(0.3 0.04 205 / 0.07), oklch(0.05 0.01 45 / 0.35));
   --shade-deep: light-dark(oklch(0.3 0.04 205 / 0.12), oklch(0.05 0.01 45 / 0.5));
   --lit-edge: light-dark(oklch(1 0 0 / 0.8), oklch(1 0.02 70 / 0.08));
-  --elevation-1: 0 1px 2px var(--shade), 0 2px 8px -2px var(--shade), inset 0 1px 0 var(--lit-edge);
-  --elevation-2: 0 2px 4px var(--shade), 0 8px 24px -8px var(--shade-deep), inset 0 1px 0 var(--lit-edge);
-  --elevation-3: 0 4px 8px var(--shade), 0 24px 56px -16px var(--shade-deep), 0 8px 24px -8px var(--shade), inset 0 1px 0 var(--lit-edge);
+  --elevation-1: 0 1px 2px var(--shade), 0 2px 8px -2px var(--shade);
+  --elevation-2: 0 2px 4px var(--shade), 0 8px 24px -8px var(--shade-deep);
+  --elevation-3: 0 4px 8px var(--shade), 0 24px 56px -16px var(--shade-deep), 0 8px 24px -8px var(--shade);
 
   --glass: light-dark(oklch(1 0.003 70 / 0.72), oklch(0.225 0.016 47 / 0.7));
   --glass-solid: light-dark(oklch(0.99 0.004 70), oklch(0.23 0.016 47));
@@ -180,6 +215,7 @@
     font-size: 1rem;
     line-height: 1.5;
     caret-color: var(--primary);
+    overflow-x: clip; /* the glow behind a page is as wide as the window, which counts a scrollbar too */
   }
   ::selection {
     @apply bg-highlight text-highlight-foreground;
@@ -265,7 +301,7 @@
 @utility glass {
   background: var(--glass-solid);
   border: 1px solid var(--glass-edge);
-  box-shadow: var(--elevation-2);
+  box-shadow: var(--elevation-2), inset 0 1px 0 var(--lit-edge);
   @supports (backdrop-filter: blur(1px)) {
     background: var(--glass);
     backdrop-filter: blur(20px) saturate(1.6);
@@ -298,6 +334,12 @@
   background: linear-gradient(100deg, var(--muted-foreground) 40%, var(--link) 50%, var(--muted-foreground) 60%) 0 0 / 200% 100%;
   background-clip: text;
   animation: var(--animate-shimmer);
+}
+
+/* Torn off at the bottom, like a bill. The shadow follows the teeth, which box-shadow can't. */
+@utility receipt {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 16px 8px repeat-x, linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat;
 }
 
 /* For lists that arrive: each item starts a little after the one before. Set --i on the item. */
@@ -419,6 +461,65 @@ dialog[open]::backdrop {
   .map-rider {
     transition: transform 1s linear;
   }
+}
+
+/* The three-dimensional map (D126). */
+:root {
+  --map: min(40rem, 72dvh);
+}
+.rider > div {
+  background: url("/rider/sheet.webp") no-repeat;
+  filter: drop-shadow(0 6px 6px oklch(0.15 0.02 60 / 0.35));
+}
+.rider.riding > div {
+  animation: var(--animate-bob);
+}
+.pin {
+  width: 2.5rem;
+  height: 3rem;
+}
+.pin::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 3px solid var(--card);
+  border-radius: 50% 50% 50% 0;
+  rotate: -45deg;
+  background: var(--primary);
+  box-shadow: var(--elevation-2);
+}
+.pin span {
+  position: absolute;
+  top: 0.625rem;
+  left: 0.625rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--primary-foreground);
+  mask: var(--icon) center / contain no-repeat;
+}
+.pin-home::before {
+  background: var(--danger);
+}
+.pin-home span {
+  background: var(--card);
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5 2.5 11H5v10h5v-6h4v6h5V11h2.5z'/%3E%3C/svg%3E");
+}
+.pin-restaurant span {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 2v7a3 3 0 0 0 6 0V2M7 2v20M20 15V2a5 5 0 0 0-5 5v8zm0 0v7'/%3E%3C/svg%3E");
+}
+/* A ring runs out from the door when the food is there. */
+.pin-home.arrived::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1.25rem;
+  height: 2.5rem;
+  border: 3px solid var(--danger);
+  border-radius: 50%;
+  opacity: 0;
+  animation: var(--animate-ping-once);
 }
 
 /* As large as our own buttons. */

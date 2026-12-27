@@ -2,7 +2,7 @@
 
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { setDark, useDark } from "@/lib/theme";
+import { setDark, useDark } from "@/lib/use-dark";
 
 export function ThemeToggle({ className }: { className?: string }) {
   const dark = useDark();

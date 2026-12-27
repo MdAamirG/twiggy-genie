@@ -1,15 +1,20 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { cn } from "cn";
+import { ChevronDown, Search, SearchX, ShieldCheck, Star, X } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CartBar } from "@/components/cart";
 import { DishPhoto, PhotoCredits } from "@/components/dish-photo";
-import { type Restaurant, RestaurantFacts } from "@/components/restaurant-facts";
+import { SEARCH_ID } from "@/components/header";
+import type { Restaurant } from "@/components/restaurant-facts";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Badge } from "@/components/ui/badge";
+import { Chip } from "@/components/ui/chip";
+import { NativeSelectOption } from "@/components/ui/native-select";
+import { Ambient, Card, EmptyState, Loading, Page, Skeleton } from "@/components/ui/surface";
 import { SuggestionCard } from "@/components/suggestion";
 import { UsualCard } from "@/components/usual";
 import { VegMark, type VegType } from "@/components/veg-mark";
@@ -20,6 +25,8 @@ import { CUISINES } from "@/lib/options";
 
 type Result = Restaurant & {
   eta_min: number;
+  /** How many of its dishes this user can order. Missing from an older API. */
+  safe_dishes?: number;
   dishes: { id: string; name: string; price: number; veg_type: VegType }[];
 };
 type Found = {
@@ -38,6 +45,18 @@ const FILTERS = {
 type Filter = keyof typeof FILTERS;
 
 type Asked = { query: string; cuisine?: string; veg_only: boolean } & Partial<Record<Filter, string>>;
+/** A dish that stands for each cuisine. None has meat, so that they suit everyone, but for the seafood. */
+const CUISINE_DISH: Record<string, string> = {
+  "South Indian": "Masala Dosa",
+  "North Indian": "Paneer Butter Masala",
+  Chinese: "Veg Hakka Noodles",
+  "Street Food": "Pani Puri",
+  Healthy: "Quinoa Salad",
+  Seafood: "Fish Fry",
+  Biryani: "Veg Dum Biryani",
+  Desserts: "Gulab Jamun",
+};
+
 const NOTHING: Asked = { query: "", veg_only: false };
 /** Kept while the page stays loaded, so that coming back from a menu shows the same search. Not in the address, because it may name an allergy. */
 let lastAsked = NOTHING;
@@ -78,6 +97,11 @@ export function Shop({ profile }: { profile: Profile }) {
     };
   }, [asked, city, address, diet, allergens.join()]);
 
+  // The header's search leads here from other pages.
+  useEffect(() => {
+    if (location.hash === `#${SEARCH_ID}`) box.current?.focus();
+  }, []);
+
   function ask(change: Partial<Asked>) {
     lastAsked = { ...asked, query: typed.trim(), ...change };
     setTyped(lastAsked.query);
@@ -92,93 +116,132 @@ export function Shop({ profile }: { profile: Profile }) {
   const { found, error } = answer ?? {};
   return (
     <>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
-        <h1 className="text-4xl leading-none font-extrabold sm:text-5xl">What are you hungry for?</h1>
+      <Page wide>
+        <Ambient />
+        <h1 className="type-h1">What are you hungry for?</h1>
         <form
           role="search"
-          className="mt-5 flex gap-2"
+          className="mt-6 flex max-w-2xl gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             ask({});
           }}
         >
-          <Input ref={box} type="search" enterKeyHint="search" aria-label="Search dishes and restaurants" placeholder="Something spicy, no peanuts" value={typed} onChange={({ target }) => setTyped(target.value)} />
-          <Button type="submit" className="h-12 px-4 sm:px-6">
-            <Search aria-hidden="true" className="size-5 sm:hidden" />
-            <span className="max-sm:sr-only">Search</span>
+          <div className="relative flex-1">
+            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              ref={box}
+              id={SEARCH_ID}
+              type="search"
+              enterKeyHint="search"
+              aria-label="Search dishes and restaurants"
+              placeholder="Something spicy, no peanuts"
+              className="h-14 rounded-xl pl-12 shadow-1"
+              value={typed}
+              onChange={({ target }) => setTyped(target.value)}
+            />
+          </div>
+          <Button type="submit" size="xl" className="rounded-xl px-6 max-sm:sr-only">
+            Search
           </Button>
         </form>
 
-        <Scroller label="Cuisines" className="mt-4">
-          {CUISINES.map((cuisine) => (
-            <Button
-              key={cuisine}
-              variant={asked.cuisine === cuisine ? "default" : "secondary"}
-              aria-pressed={asked.cuisine === cuisine}
-              onClick={() => ask({ cuisine: asked.cuisine === cuisine ? undefined : cuisine })}
-            >
-              {cuisine}
-            </Button>
-          ))}
-        </Scroller>
-        <Scroller label="Filters" className="mt-2">
-          <label className="flex h-12 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-3 has-focus-visible:ring-3 has-focus-visible:ring-ring">
-            <input type="checkbox" className="size-4.5 accent-primary outline-none" checked={asked.veg_only} onChange={({ target }) => ask({ veg_only: target.checked })} />
-            Veg only
-          </label>
-          {Object.entries(FILTERS).map(([filter, { name, options }]) => (
-            <NativeSelect key={filter} className="shrink-0" aria-label={name} value={asked[filter as Filter] ?? ""} onChange={({ target }) => ask({ [filter]: target.value || undefined })}>
-              <NativeSelectOption value="">Any {name.toLowerCase()}</NativeSelectOption>
-              {Object.keys(options).map((option) => (
-                <NativeSelectOption key={option}>{option}</NativeSelectOption>
-              ))}
-            </NativeSelect>
-          ))}
+        <div role="group" aria-label="Cuisines" className="row-scroll -mx-4 mt-6 gap-2 px-4 py-2 sm:-mx-6 sm:gap-4 sm:px-6 lg:gap-8">
+          {CUISINES.map((cuisine) => {
+            const on = asked.cuisine === cuisine;
+            return (
+              <button
+                key={cuisine}
+                type="button"
+                aria-pressed={on}
+                onClick={() => ask({ cuisine: on ? undefined : cuisine })}
+                className="group type-small flex w-24 shrink-0 cursor-pointer flex-col items-center gap-2 rounded-lg p-1 font-semibold transition-transform active:scale-[0.97]"
+              >
+                <DishPhoto
+                  name={CUISINE_DISH[cuisine]}
+                  sizes="80px"
+                  first
+                  className={cn("size-20 rounded-full border-4 shadow-1 transition-[border-color,transform] duration-300 ease-spring group-hover:scale-105", on ? "border-primary" : "border-card")}
+                />
+                <span className={cn("rounded-full px-2", on && "bg-primary text-primary-foreground")}>{cuisine}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div role="group" aria-label="Filters" className="row-scroll -mx-4 mt-2 gap-2 px-4 py-2 sm:-mx-6 sm:flex-wrap sm:px-6">
+          <Chip pressed={asked.veg_only} onClick={() => ask({ veg_only: !asked.veg_only })}>
+            <VegMark type="veg" /> Veg only
+          </Chip>
+          {Object.entries(FILTERS).map(([filter, { name, options }]) => {
+            const on = asked[filter as Filter];
+            return (
+              <span key={filter} className="relative shrink-0">
+                <select
+                  aria-label={name}
+                  value={on ?? ""}
+                  onChange={({ target }) => ask({ [filter]: target.value || undefined })}
+                  className={cn(
+                    "field-sizing-content h-11 cursor-pointer appearance-none rounded-full border pr-10 pl-4 font-semibold transition-colors",
+                    on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-input hover:bg-secondary",
+                  )}
+                >
+                  <NativeSelectOption value="">Any {name.toLowerCase()}</NativeSelectOption>
+                  {Object.keys(options).map((option) => (
+                    <NativeSelectOption key={option}>{option}</NativeSelectOption>
+                  ))}
+                </select>
+                <ChevronDown aria-hidden="true" className={cn("pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2", on && "text-primary-foreground")} />
+              </span>
+            );
+          })}
           {isAsking && (
-            <Button variant="link" className="h-12 px-2" onClick={clear}>
-              Clear all
+            <Button variant="ghost" className="rounded-full" onClick={clear}>
+              <X aria-hidden="true" /> Clear all
             </Button>
           )}
-        </Scroller>
+        </div>
 
         {!isAsking && (
-          <>
+          <div className="mt-6 grid gap-4 empty:hidden lg:grid-cols-2 lg:has-[>:only-child]:grid-cols-1">
             <SuggestionCard profile={profile} onShow={(query) => ask({ query })} />
             <UsualCard profile={profile} />
-          </>
+          </div>
         )}
 
-        <section aria-labelledby="results" aria-busy={loading} className="mt-8">
-          <h2 id="results" className="border-b-4 border-primary pb-1 text-2xl font-bold">
-            <span role="status">{loading ? (answer ? "Searching…" : "One moment…") : found ? titleOf(found.restaurants.length, city) : "No results"}</span>
+        <section aria-labelledby="results" aria-busy={loading} className="mt-10">
+          <h2 id="results" className="type-h2">
+            <span role="status">{loading ? (answer ? "Searching…" : "Finding restaurants near you…") : found ? titleOf(found.restaurants.length, city) : "No results"}</span>
           </h2>
-          {error && <FieldError className="py-4">{error}</FieldError>}
+          {error && <FieldError className="mt-4 max-w-xl rounded-lg bg-danger-soft p-4">{error}</FieldError>}
+          {!answer && <Placeholder />}
           {found && (
-            <div className={loading ? "opacity-60" : undefined}>
+            <div className={cn("transition-opacity duration-200", loading && "opacity-50")}>
               {found.warnings.map((warning) => (
-                <p key={warning} className="mt-3 rounded-lg bg-highlight/45 px-3 py-2">
+                <p key={warning} className="mt-4 w-fit rounded-md bg-warn-soft px-4 py-3">
                   {warning}
                 </p>
               ))}
               {found.excluded_summary.count > 0 && <LeftOut {...found.excluded_summary} />}
               {found.restaurants.length === 0 ? (
-                <div className="space-y-4 py-6">
-                  <p className="max-w-[52ch] text-lg">
-                    {found.excluded_summary.count > 0
-                      ? "There are dishes like that, but none of them is safe for you."
-                      : "Nothing here matches all of that. Try fewer filters, another dish or a cuisine."}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {isAsking && <Button onClick={clear}>Show all restaurants</Button>}
-                    <Link href="/chat" className={buttonVariants({ variant: "outline" })}>
-                      Ask Genie
-                    </Link>
-                  </div>
-                </div>
+                <EmptyState
+                  icon={SearchX}
+                  title={found.excluded_summary.count > 0 ? "None of these is safe for you" : "Nothing matches all of that"}
+                  actions={
+                    <>
+                      {isAsking && <Button onClick={clear}>Show all restaurants</Button>}
+                      <Link href="/chat" className={buttonVariants({ variant: "outline" })}>
+                        Ask Genie
+                      </Link>
+                    </>
+                  }
+                >
+                  {found.excluded_summary.count > 0 ? "There are dishes like that, but each breaks your diet or allergies." : "Try fewer filters, another dish or a cuisine."}
+                </EmptyState>
               ) : (
-                <ul className="grid gap-x-12 md:grid-cols-2">
-                  {found.restaurants.map((restaurant) => (
-                    <RestaurantRow key={restaurant.id} {...restaurant} />
+                <ul className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {found.restaurants.map((restaurant, index) => (
+                    <RestaurantCard key={restaurant.id} restaurant={restaurant} index={index} />
                   ))}
                 </ul>
               )}
@@ -186,7 +249,7 @@ export function Shop({ profile }: { profile: Profile }) {
           )}
         </section>
         <PhotoCredits />
-      </main>
+      </Page>
       <CartBar />
     </>
   );
@@ -195,50 +258,91 @@ export function Shop({ profile }: { profile: Profile }) {
 const titleOf = (count: number, city: string) =>
   count === 0 ? `Nothing found in ${city}` : `${count} ${count === 1 ? "restaurant delivers" : "restaurants deliver"} to you in ${city}`;
 
-/** One line that scrolls sideways on a phone. The padding leaves room for the focus rings. */
-const Scroller = ({ label, className, children }: { label: string; className: string; children: ReactNode }) => (
-  <div role="group" aria-label={label} className={`-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:-mx-1 sm:flex-wrap sm:px-1 ${className}`}>
-    {children}
-  </div>
-);
-
 const LeftOut = ({ count, reasons }: Found["excluded_summary"]) => (
-  <details className="mt-1">
-    <summary className="flex min-h-11 w-fit cursor-pointer items-center rounded-lg pr-2 font-medium text-primary underline decoration-1 underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring">
+  <details className="group mt-2">
+    <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-sm pr-2 font-medium text-muted-foreground transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
+      <ShieldCheck aria-hidden="true" className="size-5 text-success" />
       {count} {count === 1 ? "dish isn’t" : "dishes aren’t"} safe for you. See why
+      <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
     </summary>
-    <ul className="pb-3">
+    <ul className="max-w-md animate-rise rounded-lg border bg-card p-4">
       {reasons.map(({ reason, count }) => (
         <li key={reason} className="flex gap-3">
-          <span className="w-10 text-right font-semibold tabular-nums">{count}</span> {reason}
+          <span className="type-figure w-12 text-right">{count}</span> {reason}
         </li>
       ))}
     </ul>
   </details>
 );
 
-const RestaurantRow = (restaurant: Result) => (
-  <li className="relative border-b py-5 hover:border-primary">
-    <div className="flex items-start justify-between gap-4">
-      <div className="min-w-0">
-        <h3 className="text-2xl leading-tight font-bold">
-          <Link href={`/restaurants/${restaurant.id}`} className="outline-none after:absolute after:inset-x-0 after:inset-y-1 after:rounded-lg hover:underline hover:decoration-2 hover:underline-offset-4 focus-visible:after:ring-3 focus-visible:after:ring-ring">
-            {restaurant.name}
-          </Link>
-        </h3>
-        <RestaurantFacts restaurant={restaurant} eta_min={restaurant.eta_min} />
-      </div>
-      {/* Of the first dish listed that has one. */}
-      <DishPhoto name={(restaurant.dishes.find(({ name }) => photoOf(name)) ?? restaurant.dishes[0])?.name} className="size-20" />
-    </div>
-    <ul className="mt-2.5 space-y-1">
-      {restaurant.dishes.map((dish) => (
-        <li key={dish.id} className="flex items-center gap-2">
-          <VegMark type={dish.veg_type} />
-          <span className="min-w-0 flex-1">{dish.name}</span>
-          <span className="tabular-nums">{rupees(dish.price)}</span>
-        </li>
-      ))}
-    </ul>
-  </li>
+/** The whole card is a link to the menu, with one name for screen readers. */
+const RestaurantCard = ({ restaurant: { id, name, cuisine, price_band, rating, eta_min, safe_dishes, dishes }, index }: { restaurant: Result; index: number }) => {
+  const [large, ...small] = [...dishes.filter((dish) => photoOf(dish.name)), ...dishes.filter((dish) => !photoOf(dish.name))];
+  return (
+    <li style={{ "--i": index }} className="stagger">
+      <Card className="group relative flex h-full flex-col overflow-hidden transition-[box-shadow,transform] duration-300 ease-out hover:-translate-y-1 hover:shadow-3">
+        <div className="flex h-44 gap-0.5 overflow-hidden">
+          <DishPhoto name={large?.name} sizes="280px" first={index < 3} className="h-full min-w-0 flex-2 rounded-none transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
+          {small.length > 0 && (
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              {small.slice(0, 2).map((dish) => (
+                <DishPhoto key={dish.id} name={dish.name} sizes="140px" className="min-h-0 w-full flex-1 rounded-none" />
+              ))}
+            </div>
+          )}
+        </div>
+        <Badge tone="photo" className="type-small absolute top-3 left-3 px-3 font-bold tabular-nums">
+          {eta_min} min
+        </Badge>
+        <div className="flex flex-1 flex-col gap-3 p-4">
+          <div>
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="type-h3">
+                <Link href={`/restaurants/${id}`} className="after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring">
+                  {name}
+                </Link>
+              </h3>
+              <Badge tone="success" className="tabular-nums">
+                <Star aria-hidden="true" className="fill-current" />
+                <span className="sr-only">Rated</span> {rating}
+              </Badge>
+            </div>
+            <p className="text-muted-foreground">
+              {cuisine} · <span aria-hidden="true">{"₹".repeat(price_band)}</span>
+              <span className="sr-only">Price level {price_band} of 3</span>
+            </p>
+          </div>
+          <ul className="flex-1 space-y-1">
+            {dishes.map((dish) => (
+              <li key={dish.id} className="flex items-center gap-2">
+                <VegMark type={dish.veg_type} />
+                <span className="min-w-0 flex-1">{dish.name}</span>
+                <span className="type-figure font-semibold">{rupees(dish.price)}</span>
+              </li>
+            ))}
+          </ul>
+          {safe_dishes !== undefined && (
+            <p className="type-small flex items-center gap-2 border-t pt-3 font-semibold text-success">
+              <ShieldCheck aria-hidden="true" className="size-4" /> {safe_dishes} safe {safe_dishes === 1 ? "dish" : "dishes"} for you
+            </p>
+          )}
+        </div>
+      </Card>
+    </li>
+  );
+};
+
+/** As high as the cards that take its place, so that nothing jumps. */
+export const Placeholder = () => (
+  <Loading label="One moment…" className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    {[0, 1, 2, 3, 4, 5].map((card) => (
+      <Card key={card} className="space-y-4 overflow-hidden pb-6">
+        <Skeleton className="h-44 rounded-none" />
+        <Skeleton className="mx-4 h-6 w-1/2" />
+        <Skeleton className="mx-4 h-4 w-3/4" />
+        <Skeleton className="mx-4 h-4 w-2/3" />
+        <Skeleton className="mx-4 h-4 w-3/5" />
+      </Card>
+    ))}
+  </Loading>
 );

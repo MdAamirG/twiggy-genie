@@ -33,7 +33,7 @@ export const EmptyState = ({ icon: Icon, title, children, actions }: { icon: Luc
 
 /** Lamplight behind a page: two soft glows that drift slowly, and stand still for people who asked for less movement. */
 export const Ambient = ({ className }: { className?: string }) => (
-  <div aria-hidden="true" className={cn("pointer-events-none absolute inset-x-0 top-0 -z-10 h-[40rem] overflow-hidden", className)}>
+  <div aria-hidden="true" className={cn("pointer-events-none absolute top-0 left-1/2 -z-10 h-160 w-screen -translate-x-1/2 overflow-hidden mask-b-from-60%", className)}>
     <div className="absolute -top-48 -right-32 size-[40rem] animate-drift rounded-full bg-[radial-gradient(closest-side,var(--glow-warm),transparent)]" />
     <div className="absolute -top-32 -left-48 size-[36rem] animate-drift rounded-full bg-[radial-gradient(closest-side,var(--glow-cool),transparent)] [animation-delay:-12s] [animation-direction:alternate-reverse]" />
   </div>

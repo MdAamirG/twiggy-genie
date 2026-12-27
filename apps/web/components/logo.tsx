@@ -8,3 +8,10 @@ export const Lamp = ({ className }: { className?: string }) => (
     <path d="M42 10c-5 1-8-1-9-5 5-1 8 1 9 5ZM42 9c0-4 2-6 5-7 1 4-1 7-5 7Z" fill="var(--twig)" />
   </svg>
 );
+
+/** Genie's face in the chat. */
+export const GenieAvatar = () => (
+  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full border bg-highlight text-highlight-foreground">
+    <Lamp className="h-5" />
+  </span>
+);

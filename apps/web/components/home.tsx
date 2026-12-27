@@ -2,7 +2,8 @@
 
 import { Landing } from "@/components/landing";
 import { useSession } from "@/components/session";
-import { Shop } from "@/components/shop";
+import { Placeholder, Shop } from "@/components/shop";
+import { Page, Skeleton } from "@/components/ui/surface";
 
 /** The landing page for visitors, the shop for users (D72). */
 export function Home() {
@@ -10,8 +11,10 @@ export function Home() {
   if (profile === null) return <Landing />;
   if (profile) return <Shop profile={profile} />;
   return (
-    <p role="status" className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
-      One moment…
-    </p>
+    <Page wide>
+      <Skeleton className="h-12 max-w-md" />
+      <Skeleton className="mt-6 h-14 max-w-2xl rounded-xl" />
+      <Placeholder />
+    </Page>
   );
 }

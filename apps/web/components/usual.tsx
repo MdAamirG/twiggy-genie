@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AddAll } from "@/components/add-all";
 import { useCart } from "@/components/cart";
+import { PromptCard } from "@/components/suggestion";
 import { callApi, type Profile } from "@/lib/api";
 import { type Cart, rupees } from "@/lib/cart";
 
@@ -29,19 +30,21 @@ export function UsualCard({ profile }: { profile: Profile }) {
   const usual = useUsual(profile);
   if (!usual) return null;
   return (
-    <section aria-labelledby="usual" className="mt-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-3 rounded-xl bg-highlight/45 p-4 sm:p-5">
-      <div className="min-w-0">
-        <h2 id="usual" className="text-2xl leading-tight font-bold">
+    <PromptCard
+      id="usual"
+      tone="card"
+      title={
+        <>
           Your usual from{" "}
-          <Link href={`/restaurants/${usual.restaurant.id}`} className="rounded-lg text-primary underline decoration-2 underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring">
+          <Link href={`/restaurants/${usual.restaurant.id}`} className="rounded-sm text-link underline decoration-2 underline-offset-4">
             {usual.restaurant.name}
           </Link>
-        </h2>
-        <p className="mt-1 text-lg">
-          {usual.lines.map(({ name, quantity }) => `${quantity} × ${name}`).join(", ")}
-        </p>
-      </div>
+        </>
+      }
+      text={usual.lines.map(({ name, quantity }) => `${quantity} × ${name}`).join(", ")}
+      photos={usual.lines.map(({ name }) => name)}
+    >
       <AddAll lines={usual.lines} label={`Add to cart · ${rupees(usual.total)}`} />
-    </section>
+    </PromptCard>
   );
 }

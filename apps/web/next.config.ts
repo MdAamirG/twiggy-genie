@@ -15,6 +15,8 @@ const config: NextConfig = {
   // Or `next dev` writes an AGENTS.md here.
   agentRules: false,
   experimental: { agentUpgrade: false },
+  // The dish photos are 320 px wide at most.
+  images: { imageSizes: [48, 64, 96, 128, 192, 256, 320], deviceSizes: [320, 640], qualities: [75] },
   rewrites: () => Promise.resolve(process.env.VERCEL ? [] : localRewrites),
 };
 

@@ -7,6 +7,7 @@ import { Dialog } from "@/components/dialog";
 import { useSession } from "@/components/session";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
+import { Loading, Skeleton } from "@/components/ui/surface";
 import { type ApiError, callApi } from "@/lib/api";
 import { type Cart, countOf, refusalOf, rupees } from "@/lib/cart";
 
@@ -57,7 +58,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   return (
     <CartContext value={{ cart, setCart, refresh, openCart }}>
       {children}
-      <Dialog title="Your cart" open={open} onClose={() => setOpen(false)} className="mr-0 h-dvh max-h-none w-[min(28rem,100%)] rounded-none sm:rounded-l-xl">
+      <Dialog title="Your cart" open={open} onClose={() => setOpen(false)} sheet>
         <CartDrawer onLeave={() => setOpen(false)} />
       </Dialog>
     </CartContext>
@@ -68,19 +69,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
 export function CartBar() {
   const { cart, openCart } = useCart();
   return (
-    <div className="sticky bottom-0 z-10">
+    <div className="pointer-events-none sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 sm:bottom-0">
       <span role="status" className="sr-only">
         {cart && cart.lines.length > 0 && `Cart: ${countOf(cart)}, ${rupees(cart.total)}`}
       </span>
       {cart && cart.lines.length > 0 && (
-        <Button
-          className="mx-auto mb-4 flex h-auto w-[calc(100%-2rem)] max-w-2xl justify-between gap-4 rounded-xl px-4 py-3 text-lg hover:bg-[color-mix(in_oklch,var(--primary),white_12%)]"
-          onClick={openCart}
-        >
-          <span className="min-w-0 truncate">
-            <span className="font-semibold underline underline-offset-4">See cart</span>: {countOf(cart)} from {cart.restaurant?.name}
+        <Button className="pointer-events-auto mx-auto mb-4 flex h-16 w-[calc(100%-2rem)] max-w-xl animate-rise justify-between gap-4 rounded-xl px-6 shadow-3 lg:hidden" onClick={openCart}>
+          <span className="min-w-0 truncate text-left">
+            See cart
+            <span className="type-small block truncate font-normal">
+              {countOf(cart)} from {cart.restaurant?.name}
+            </span>
           </span>
-          <strong className="font-display text-2xl leading-none tabular-nums">{rupees(cart.total)}</strong>
+          <span key={cart.total} className="type-figure animate-pop text-xl">
+            {rupees(cart.total)}
+          </span>
         </Button>
       )}
     </div>
@@ -110,15 +113,20 @@ function CartDrawer({ onLeave }: { onLeave: () => void }) {
   }
 
   return (
-    <div ref={top} tabIndex={-1} className="space-y-5 outline-none">
-      {cart ? <CartPanel cart={cart} change={(line, quantity) => void change(line, quantity)} busy={busy} /> : <p role="status">Opening your cart…</p>}
+    <div ref={top} tabIndex={-1} className="space-y-6">
+      {cart ? <CartPanel cart={cart} change={(line, quantity) => void change(line, quantity)} busy={busy} /> : (
+        <Loading label="Opening your cart…" className="space-y-4">
+          <Skeleton className="h-12" />
+          <Skeleton className="h-12" />
+        </Loading>
+      )}
       <FieldError>{error}</FieldError>
       {cart && cart.lines.length > 0 && (
         <div className="space-y-2">
-          <Link href="/checkout" className={buttonVariants({ className: "h-13 w-full text-lg" })} onClick={onLeave}>
+          <Link href="/checkout" className={buttonVariants({ size: "xl", className: "w-full" })} onClick={onLeave}>
             Check out
           </Link>
-          <p className="text-muted-foreground">You see the exact order before anything is placed.</p>
+          <p className="type-small text-center text-muted-foreground">You see the exact order before anything is placed.</p>
         </div>
       )}
     </div>
