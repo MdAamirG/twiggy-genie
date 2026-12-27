@@ -176,7 +176,7 @@ export const IDEAS = "row-scroll -mx-4 grid grid-flow-col grid-rows-2 auto-cols-
 
 export const Welcome = () => (
   <div className="space-y-2 sm:space-y-3">
-    <Lamp className="h-16 text-link max-sm:hidden" />
+    <Lamp className="h-16 text-link max-sm:hidden [@media(max-height:50rem)]:hidden" />
     <h2 className="type-h1">What shall we eat?</h2>
     <p className="max-w-[44ch] text-muted-foreground sm:text-xl sm:leading-8">Say it in English or Hinglish. You always see the exact order before it is placed.</p>
   </div>
