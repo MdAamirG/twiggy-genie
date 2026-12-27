@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, Square, Volume2, VolumeX } from "lucide-react";
+import { Mic, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { canListen, canSpeak, hush, listen, speak, SPOKEN, type Spoken } from "@/lib/speech";
@@ -60,15 +60,16 @@ export function MicButton({ disabled, onWords, onSay, onProblem }: Voice) {
     <>
       <Button
         type="button"
-        variant={listening ? "highlight" : "outline"}
-        className="h-12 w-12 px-0"
+        variant={listening ? "default" : "ghost"}
+        size="icon"
+        className="rounded-full"
         aria-label={listening ? "Stop listening" : "Speak to Genie"}
         aria-pressed={listening}
         disabled={disabled && !listening}
         focusableWhenDisabled
         onClick={() => (listening ? current.current?.stop() : start())}
       >
-        {listening ? <Square aria-hidden="true" className="size-5 fill-current" /> : <Mic aria-hidden="true" className="size-5" />}
+        {listening ? <Waveform /> : <Mic aria-hidden="true" />}
       </Button>
       <span role="status" className="sr-only">
         {listening && "Listening"}
@@ -76,6 +77,15 @@ export function MicButton({ disabled, onWords, onSay, onProblem }: Voice) {
     </>
   );
 }
+
+/** Bars that move while the microphone is open. A picture of listening, not of how loud it is. */
+const Waveform = () => (
+  <span aria-hidden="true" className="flex h-5 items-center gap-0.5">
+    {[0.5, 0.9, 0.65, 1, 0.55].map((height, index) => (
+      <span key={index} style={{ height: `${height * 100}%`, animationDelay: `${index * -170}ms` }} className="w-0.5 animate-wave rounded-full bg-current" />
+    ))}
+  </span>
+);
 
 const spokenLanguage = (): Spoken => (localStorage.getItem(LANGUAGE_KEY) === "hi-IN" ? "hi-IN" : "en-IN");
 
@@ -87,12 +97,12 @@ export function VoiceOptions({ aloud, onAloud }: { aloud: boolean; onAloud: (alo
   useEffect(() => setLanguage(spokenLanguage()), []);
   if (!hears && !speaks) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm">
+    <div className="type-small flex flex-wrap items-center gap-x-1">
       {hears && (
-        <label className="flex min-h-11 items-center gap-1.5">
-          <span className="text-muted-foreground">I speak</span>
+        <label className="flex h-9 items-center gap-1 rounded-sm px-2 text-muted-foreground">
+          <span>I speak</span>
           <select
-            className="h-9 cursor-pointer rounded-lg bg-transparent font-medium underline decoration-1 underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+            className="h-9 cursor-pointer rounded-sm bg-transparent font-semibold text-foreground"
             value={language}
             onChange={({ target }) => {
               localStorage.setItem(LANGUAGE_KEY, target.value);
@@ -100,7 +110,7 @@ export function VoiceOptions({ aloud, onAloud }: { aloud: boolean; onAloud: (alo
             }}
           >
             {Object.entries(SPOKEN).map(([code, name]) => (
-              <option key={code} value={code}>
+              <option key={code} value={code} className="bg-[Canvas] text-[CanvasText]">
                 {name}
               </option>
             ))}
@@ -108,9 +118,9 @@ export function VoiceOptions({ aloud, onAloud }: { aloud: boolean; onAloud: (alo
         </label>
       )}
       {speaks && (
-        <Button type="button" variant="ghost" className="-mr-2 px-2 text-sm" aria-pressed={aloud} onClick={() => onAloud(!aloud)}>
+        <Button type="button" variant="ghost" size="sm" className="px-2 font-medium text-muted-foreground" aria-pressed={aloud} onClick={() => onAloud(!aloud)}>
           {aloud ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
-          Read replies aloud: {aloud ? "on" : "off"}
+          Read aloud: {aloud ? "on" : "off"}
         </Button>
       )}
     </div>

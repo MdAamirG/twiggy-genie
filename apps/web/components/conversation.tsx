@@ -2,39 +2,54 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, getToolName, isTextUIPart, isToolUIPart, type UIMessage } from "ai";
-import { ArrowRight, ChevronRight } from "lucide-react";
-import { Fragment, type ReactNode, type SubmitEvent, useEffect, useRef, useState } from "react";
+import { ArrowUp, Bike, CloudSun, Flame, History, type LucideIcon, RotateCcw, SquarePen, Timer, UtensilsCrossed } from "lucide-react";
+import { Fragment, type KeyboardEvent, type SubmitEvent, useEffect, useRef, useState } from "react";
 import { AllergyCard } from "@/components/allergy-card";
 import { useCart } from "@/components/cart";
-import { CartPanel } from "@/components/cart-panel";
-import { OrderStatus, useActiveOrders } from "@/components/order-status";
-import { PreviewCard } from "@/components/preview-card";
+import { DishRow, type FoundDish } from "@/components/dish-row";
+import { GenieAvatar, Lamp } from "@/components/logo";
+import { useActiveOrders } from "@/components/order-status";
+import { type Placed, PlacedCard } from "@/components/placed-card";
+import { PreviewCard, SecondYes, SIMULATED } from "@/components/preview-card";
 import { useSession } from "@/components/session";
+import { type Memory, PanelDrawer, SidePanel } from "@/components/side-panel";
+import { Steps } from "@/components/steps";
 import { useSuggestion } from "@/components/suggestion";
+import { Trace, type Turn } from "@/components/trace";
 import { useUsual } from "@/components/usual";
-import { ToolCard } from "@/components/tool-card";
 import { MicButton, useReadAloud, VoiceOptions } from "@/components/voice";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Ambient } from "@/components/ui/surface";
+import { WhyChips } from "@/components/why-chips";
 import { ApiError, callApi, CHAT_KEY, errorFrom, forgetChat, type Profile } from "@/lib/api";
-import { countOf, type Preview, rupees } from "@/lib/cart";
-import { STATUS_NAMES } from "@/lib/order";
+import { type Preview, rupees } from "@/lib/cart";
+import { whyFits } from "@/lib/why";
 
 /** What Genie asked, with a button for each answer. A tap sends the button's message, as if it had been typed. */
 type Question = {
+  kind: string;
   /** Missing while an older API is still live, in the minute after a release. */
   options?: { label: string; detail?: string; message: string }[];
   /** Only for a question that places an order. */
   confirmation_id?: string;
   expires_at?: string;
+  total?: number;
+  /** The user's limit for this order. */
+  budget?: number;
+  /** This is the second question about a high total. */
+  acknowledged?: boolean;
 };
-type Message = UIMessage<{ chat_id: string }, { question: Question; allergies: { allergens: string[] }; retry: object; reset: object }>;
+type Message = UIMessage<{ chat_id: string; turn?: Turn }, { question: Question; allergies: { allergens: string[] }; retry: object; reset: object }>;
 
 type Saved = { running: boolean; messages: Message[] };
 
 /** Each finds something safe for all three demo users: Mumbai has no sweets and no dosa that a Jain user can eat. */
-const EXAMPLES = ["Something spicy under ₹300", "Ek plate rice mangwa do", "Whatever delivers fastest"];
+const EXAMPLES: [LucideIcon, string][] = [
+  [Flame, "Something spicy under ₹300"],
+  [UtensilsCrossed, "Ek plate rice mangwa do"],
+  [Timer, "Whatever delivers fastest"],
+];
 
 /** What Genie keeps to, from the profile. */
 const DISHES: Record<string, string> = { veg: "Vegetarian dishes only", jain: "Jain dishes only", eggetarian: "Vegetarian dishes and eggs only", nonveg: "Any kind of dish" };
@@ -71,56 +86,89 @@ const chatIdOf = (messages: Message[]) => messages.findLast((message) => message
 const cartChanges = (messages: Message[]) =>
   messages.flatMap((message) => message.parts).filter((part) => isToolUIPart(part) && part.state === "output-available" && ["add_to_cart", "swap_dish", "place_order"].includes(getToolName(part))).length;
 
-/** The preview a question is about, if Genie showed it in the same message. */
-const previewOf = (message: Message, { confirmation_id }: Question) =>
-  message.parts.flatMap((part) => (isToolUIPart(part) && getToolName(part) === "preview_order" && part.state === "output-available" ? [part.output as Preview] : []))
-    .find((preview) => confirmation_id && preview.confirmation_id === confirmation_id);
+/** The results of a tool in some messages, without those it refused. */
+const resultsOf = <Output extends object>(messages: Message[], tool: string) =>
+  messages.flatMap(({ parts }) =>
+    parts.flatMap((part) => (isToolUIPart(part) && getToolName(part) === tool && part.state === "output-available" && !("error" in (part.output as object)) ? [part.output as Output] : [])),
+  );
 
-/** The answers to a question as buttons. They switch off when the preview they would order has expired. */
-function Answers({ question, disabled, onAnswer }: { question: Question; disabled: boolean; onAnswer: (message: string) => void }) {
-  const { expires_at, options = [] } = question; // none: the answer is typed
+/** Every dish that Genie's searches in these messages found, by its id. */
+const foundIn = (messages: Message[]) =>
+  new Map(
+    resultsOf<{ restaurants: { name: string; dishes: Omit<FoundDish, "restaurant">[] }[] }>(messages, "search_restaurants").flatMap(({ restaurants }) =>
+      restaurants.flatMap(({ name, dishes }) => dishes.map((dish) => [dish.id, { ...dish, restaurant: name }] as const)),
+    ),
+  );
+
+/** The most that one dish may cost, if the latest search was told. */
+const priceLimitIn = ({ parts }: Message) =>
+  parts.flatMap((part) => (isToolUIPart(part) && getToolName(part) === "search_restaurants" ? [(part.input as { max_price?: number } | undefined)?.max_price] : [])).at(-1);
+
+/** Allergies said in this chat. The server sends them once, when it first hears of them. */
+const avoidingIn = (messages: Message[]) => messages.flatMap(({ parts }) => parts.flatMap((part) => (part.type === "data-allergies" ? part.data.allergens : [])));
+
+/** Enough to choose from without a long scroll. */
+const MOST_CARDS = 8;
+const TOUCHES_CART = ["add_to_cart", "swap_dish", "preview_order", "place_order"];
+
+/** What to show as photo cards for a message: the dishes Genie offered, or else what its search found, if nothing came of that yet. */
+function cardsOf(message: Message, messages: Message[]) {
+  const offered = resultsOf<{ offered: FoundDish[] }>([message], "offer_dishes").at(-1)?.offered;
+  if (offered) {
+    const found = foundIn(messages);
+    return offered.map((dish) => ({ ...found.get(dish.id), ...dish }));
+  }
+  const settled = message.parts.some((part) => (part.type === "data-question" && part.data.kind !== "open") || (isToolUIPart(part) && TOUCHES_CART.includes(getToolName(part))));
+  return settled ? [] : [...foundIn([message]).values()].slice(0, MOST_CARDS);
+}
+
+/** Turns true when a preview runs out. */
+function useExpired(expires_at: string | undefined) {
   const [expired, setExpired] = useState(false);
   useEffect(() => {
     if (!expires_at) return;
     const timer = setTimeout(() => setExpired(true), new Date(expires_at).getTime() - Date.now());
     return () => clearTimeout(timer);
   }, [expires_at]);
+  return expired;
+}
+
+type AnswersProps = { question: Question; disabled: boolean; onAnswer: (message: string) => void };
+
+/** The answers to a question as buttons. Without any, the answer is typed. */
+const Answers = ({ question: { options = [] }, disabled, onAnswer }: AnswersProps) => (
+  <div className="flex flex-wrap gap-2">
+    {options.map((option) => (
+      <Button key={option.message} variant="outline" className="h-auto min-h-11 flex-col items-start gap-0 py-2 text-left whitespace-normal" disabled={disabled} onClick={() => onAnswer(option.message)}>
+        <span>{option.label}</span>
+        {option.detail && <span className="type-small font-normal text-muted-foreground">{option.detail}</span>}
+      </Button>
+    ))}
+  </div>
+);
+
+/** The one button that orders. It switches off when its preview has expired. */
+function Consent({ question, disabled, onAnswer }: AnswersProps) {
+  const { expires_at, options: [option] = [], total, acknowledged } = question;
+  const expired = useExpired(expires_at);
+  if (!option) return null;
+  const amount = total === undefined ? "" : rupees(total);
+  const label = option.label === "Yes, place it" ? "Place order" : option.label;
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => (
-          <Button
-            key={option.message}
-            variant={expires_at ? "default" : "outline"}
-            className="h-auto min-h-11 flex-col items-start py-2 text-left whitespace-normal"
-            disabled={disabled || expired}
-            onClick={() => onAnswer(option.message)}
-          >
-            <span>{option.label}</span>
-            {option.detail && <span className="text-sm font-normal">{option.detail}</span>}
-          </Button>
-        ))}
-      </div>
-      {expired && <p className="text-sm text-muted-foreground">This preview has expired. Say yes to get a new one.</p>}
+    <div className="w-full space-y-3">
+      <Button size={acknowledged ? "lg" : "xl"} variant={acknowledged ? "warn" : "default"} className={acknowledged ? undefined : "w-full"} disabled={disabled || expired} onClick={() => onAnswer(option.message)}>
+        {label.includes(amount) ? label : `${label} · ${amount}`}
+      </Button>
+      <p className="type-small text-muted-foreground">{expired ? "This preview has expired. Say yes to get a new one." : SIMULATED}</p>
     </div>
   );
 }
-
-/** Something that phones show folded, above the message box. */
-const Fold = ({ summary, children }: { summary: ReactNode; children: ReactNode }) => (
-  <details className="group rounded-lg bg-secondary lg:hidden">
-    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-lg px-3 py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-      <ChevronRight aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-90" />
-      {summary}
-    </summary>
-    <div className="max-h-[40dvh] overflow-auto px-3 pb-3">{children}</div>
-  </details>
-);
 
 export function Conversation({ profile }: { profile: Profile }) {
   const { setProfile } = useSession();
   const end = useRef<HTMLDivElement>(null);
   const endOfLog = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const [text, setText] = useState("");
   const sent = useRef("");
   /** Whether the chat is still to be fetched from the server, or Genie is finishing a reply there that this page can't stream. */
@@ -208,7 +256,8 @@ export function Conversation({ profile }: { profile: Profile }) {
     news.map(
       ({ after, text }, index) =>
         after === count && (
-          <p key={index} className="border-l-4 border-primary pl-3 font-semibold">
+          <p key={index} className="mx-auto flex w-fit animate-rise items-center gap-2 rounded-full bg-info-soft px-4 py-2 font-semibold text-info">
+            <Bike aria-hidden="true" className="size-5 shrink-0" />
             {text}
           </p>
         ),
@@ -235,26 +284,112 @@ export function Conversation({ profile }: { profile: Profile }) {
         ? "Genie was too busy to finish this. Your cart is safe."
         : messages.at(-1)?.role === "user" && "Genie's reply to this was lost. Check your cart, then send it again."));
 
-  const summary = cart && (cart.lines.length > 0 ? `Cart: ${countOf(cart)}, ${rupees(cart.total)}` : "Cart: empty");
+  const avoiding = [...new Set([...avoidingIn(messages), ...(cart?.exclusions ?? [])])].filter((key) => !profile.allergens.includes(key));
+  const budgetOf = ({ budget }: Question) => budget ?? profile.budget;
+  /** A limit that was said in this chat, which core names once a total is above it. */
+  const overBudget = Number(/budget of ₹([\d,]+)/.exec(resultsOf<Preview>(messages, "preview_order").at(-1)?.acknowledgement_reasons?.join() ?? "")?.[1]?.replaceAll(",", "")) || undefined;
+  const memory: Memory = {
+    avoiding,
+    limit: overBudget ?? messages.flatMap(({ parts }) => parts.flatMap((part) => (part.type === "data-question" && part.data.budget ? [part.data.budget] : []))).at(-1) ?? profile.budget,
+    dish: [...resultsOf<Preview>(messages, "add_to_cart"), ...resultsOf<Preview>(messages, "swap_dish")].at(-1)?.lines.at(-1)?.name ?? [...foundIn(messages).values()][0]?.name,
+    usual: usual && `${usual.lines.map(({ name, quantity }) => `${quantity} × ${name}`).join(", ")} from ${usual.restaurant.name}`,
+  };
+  const panel = { cart, orders, memory, profile };
+
+  const ideas: { icon: LucideIcon; label: string; message: string }[] = [
+    ...(usual ? [{ icon: History, label: `Your usual from ${usual.restaurant.name}?`, message: `My usual from ${usual.restaurant.name}, please` }] : []),
+    ...(suggestion ? [{ icon: CloudSun, label: suggestion.title, message: suggestion.message }] : []),
+    ...EXAMPLES.map(([icon, example]) => ({ icon, label: example, message: example })),
+  ];
+
+  /** Everything Genie said, did and asked in one message. */
+  function replyOf(message: Message) {
+    const isLatest = message === latest;
+    const calls = message.parts.flatMap((part) => (isToolUIPart(part) ? [{ name: getToolName(part), call: part }] : []));
+    const asked = message.parts.find((part) => part.type === "data-question")?.data;
+    const cards = isLatest && streaming ? [] : cardsOf(message, messages);
+    const choosing = asked?.kind === "choice" && isLatest;
+    const row = cards.length > 0 && (
+      <div className="space-y-3">
+        <WhyChips why={whyFits({ profile, avoiding, under: priceLimitIn(message) })} label="Why these fit you" />
+        <DishRow
+          dishes={cards}
+          label={choosing ? "Dishes to choose from" : "Dishes Genie found"}
+          avoiding={avoiding}
+          disabled={busy}
+          onChoose={choosing ? (index) => send(asked.options![index]!.message) : undefined}
+        />
+      </div>
+    );
+    function ask(question: Question) {
+      if (question.kind === "choice" && row) return row;
+      const answers = { question, disabled: busy, onAnswer: (answer: string) => send(answer, question.confirmation_id) };
+      const isAsked = ({ confirmation_id }: Preview) => confirmation_id === question.confirmation_id;
+      const preview = resultsOf<Preview>([message], "preview_order").find(isAsked);
+      // Only the latest question can be answered.
+      const consent = isLatest && question.confirmation_id && <Consent key={question.confirmation_id} {...answers} />;
+      if (question.acknowledged && question.total !== undefined && consent) {
+        return (
+          <SecondYes total={question.total} reasons={resultsOf<Preview>(messages, "preview_order").find(isAsked)?.acknowledgement_reasons}>
+            {consent}
+          </SecondYes>
+        );
+      }
+      if (preview) {
+        return (
+          <PreviewCard preview={preview} budget={budgetOf(question)}>
+            {consent}
+          </PreviewCard>
+        );
+      }
+      return consent || (isLatest && <Answers {...answers} />);
+    }
+    return (
+      <>
+        {message.parts.map((part, index) => {
+          if (part.type === "data-question") return <Fragment key={index}>{ask(part.data)}</Fragment>;
+          if (part.type === "data-allergies") return <AllergyCard key={index} allergens={part.data.allergens} profile={profile} onSaved={setProfile} />;
+          // One timeline for all steps, where the first of them was.
+          if (isToolUIPart(part)) return part.toolCallId === calls[0]!.call.toolCallId && <Steps key="steps" calls={calls} running={busy && isLatest} />;
+          if (!isTextUIPart(part) || !part.text || brokeOff(message.parts, index)) return null;
+          return (
+            <p key={index} className="max-w-[60ch] leading-7 break-words whitespace-pre-wrap">
+              {part.text}
+            </p>
+          );
+        })}
+        {asked?.kind !== "choice" && row}
+        {resultsOf<Placed>([message], "place_order").map((order) => (
+          <PlacedCard key={order.order_id} order={order} />
+        ))}
+        {message.metadata?.turn && <Trace turn={message.metadata.turn} calls={calls.length} />}
+      </>
+    );
+  }
+
   return (
-    <div className="grid flex-1 gap-x-14 lg:grid-cols-[minmax(0,1fr)_19rem]">
+    <div className="grid flex-1 gap-x-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <Ambient />
       <div className="flex min-w-0 flex-col gap-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-4xl leading-none font-extrabold">Ask Genie</h1>
-            <p className="mt-1 text-muted-foreground">{rulesOf(profile)}</p>
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <GenieAvatar />
+            <div>
+              <h1 className="type-h3">Genie</h1>
+              <p className="type-small text-muted-foreground">{rulesOf(profile)}</p>
+            </div>
           </div>
           {(messages.length > 0 || fetching) && (
             // Works while the old chat can't be reached, too.
             <Button
-              variant="outline"
+              variant="ghost"
               disabled={streaming}
               onClick={() => {
                 startAfresh();
                 endOfLog.current?.focus({ preventScroll: true }); // this button vanishes, too
               }}
             >
-              New chat
+              <SquarePen aria-hidden="true" /> New chat
             </Button>
           )}
         </div>
@@ -265,136 +400,109 @@ export function Conversation({ profile }: { profile: Profile }) {
           aria-busy={busy}
           className="flex flex-1 flex-col gap-6"
           onClick={({ target }) => {
-            // The chat's buttons vanish once used, which would send a keyboard user back to the top of the page.
-            if ((target as Element).closest("button")) endOfLog.current?.focus({ preventScroll: true });
+            // The chat's buttons vanish once used, which would send a keyboard user back to the top of the page. "Add" on a dish stays.
+            const button = (target as Element).closest("button");
+            if (button && !button.closest("[data-stays]")) endOfLog.current?.focus({ preventScroll: true });
           }}
         >
           {messages.length === 0 && !fetching && (
-            <div>
-              <p className="border-b-4 border-primary pb-2 text-lg">Say it in English or Hinglish. For example:</p>
-              {[
-                ...(usual ? [{ label: `Your usual from ${usual.restaurant.name}?`, message: `My usual from ${usual.restaurant.name}, please` }] : []),
-                ...(suggestion ? [{ label: suggestion.title, message: suggestion.message }] : []),
-                ...EXAMPLES.map((example) => ({ label: example, message: example })),
-              ].map(({ label, message }) => (
-                <Button
-                  key={label}
-                  variant="ghost"
-                  className="h-auto w-full justify-between rounded-none border-b-border px-0 py-3 text-left font-display text-2xl leading-tight font-bold whitespace-normal text-primary sm:text-3xl"
-                  onClick={() => send(message)}
-                >
-                  {label}
-                  <ArrowRight aria-hidden="true" className="size-6" />
-                </Button>
-              ))}
+            <div className="my-auto space-y-8 py-4">
+              <div className="space-y-3">
+                <Lamp className="h-16 animate-pop text-primary" />
+                <h2 className="type-h1">What shall we eat?</h2>
+                <p className="type-lead max-w-[44ch] text-muted-foreground">Say it in English or Hinglish. You always see the exact order before it is placed.</p>
+              </div>
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {ideas.map(({ icon: Icon, label, message }, index) => (
+                  <li key={label} style={{ "--i": index }} className="stagger">
+                    <button
+                      type="button"
+                      className="flex h-full min-h-16 w-full cursor-pointer items-center gap-4 rounded-lg border bg-card/80 p-4 text-left font-semibold shadow-1 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-input hover:shadow-2 active:translate-y-0"
+                      onClick={() => send(message)}
+                    >
+                      <Icon aria-hidden="true" className="size-5 shrink-0 text-(--twig)" />
+                      {label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           {newsAfter(0)}
           {messages.map((message, at) => (
             <Fragment key={message.id}>
-              <div className="space-y-3">
-                <span className="sr-only">{message.role === "user" ? "You:" : "Genie:"}</span>
-                {message.role === "user" ? (
-                  <p className="ml-auto w-fit max-w-[85%] rounded-xl bg-primary px-4 py-2 text-lg break-words whitespace-pre-wrap text-primary-foreground">
-                    {textOf(message)}
-                  </p>
-                ) : (
-                  message.parts.map((part, index) => {
-                    if (part.type === "data-question") {
-                      const question = part.data;
-                      const preview = previewOf(message, question);
-                      // Only the latest question can be answered.
-                      const answers = message === messages.at(-1) && (
-                        <Answers key={question.confirmation_id} question={question} disabled={busy} onAnswer={(answer) => send(answer, question.confirmation_id)} />
-                      );
-                      return preview ? (
-                        <PreviewCard key={index} preview={preview}>
-                          {answers}
-                        </PreviewCard>
-                      ) : (
-                        <div key={index}>{answers}</div>
-                      );
-                    }
-                    if (part.type === "data-allergies") return <AllergyCard key={index} allergens={part.data.allergens} profile={profile} onSaved={setProfile} />;
-                    if (isToolUIPart(part)) return <ToolCard key={part.toolCallId} name={getToolName(part)} call={part} running={busy} />;
-                    if (!isTextUIPart(part) || !part.text || brokeOff(message.parts, index)) return null;
-                    return (
-                      <p key={index} className="max-w-[60ch] text-lg break-words whitespace-pre-wrap">
-                        {part.text}
-                      </p>
-                    );
-                  })
-                )}
-              </div>
+              {message.role === "user" ? (
+                <p className="ml-auto w-fit max-w-[85%] animate-rise rounded-lg rounded-br-sm bg-primary px-4 py-3 break-words whitespace-pre-wrap text-primary-foreground shadow-1">
+                  <span className="sr-only">You: </span>
+                  {textOf(message)}
+                </p>
+              ) : (
+                <div className="min-w-0 space-y-4">
+                  <span className="sr-only">Genie:</span>
+                  {replyOf(message)}
+                </div>
+              )}
               {newsAfter(at + 1)}
             </Fragment>
           ))}
           {busy && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {fetching && messages.length === 0 ? "Opening your chat…" : "Genie is working on it…"}
+            <p role="status" className="flex animate-rise items-center gap-3 font-medium">
+              <Lamp className="h-5 animate-pulse text-primary" />
+              <span className="shimmer-text">{fetching && messages.length === 0 ? "Opening your chat…" : "Genie is working on it…"}</span>
             </p>
           )}
-          <FieldError>{problem}</FieldError>
-          {canRetry && (
-            // Without a message of its own, the reply goes on where it stopped.
-            <Button variant="outline" className="h-11 self-start" onClick={() => void sendMessage(undefined, { body: { retry: true } })}>
-              Retry
-            </Button>
+          {problem && (
+            <div className="max-w-xl animate-rise space-y-3 rounded-lg border border-danger/40 bg-danger-soft p-4">
+              <FieldError>{problem}</FieldError>
+              {canRetry && (
+                // Without a message of its own, the reply goes on where it stopped.
+                <Button variant="outline" onClick={() => void sendMessage(undefined, { body: { retry: true } })}>
+                  <RotateCcw aria-hidden="true" /> Retry
+                </Button>
+              )}
+            </div>
           )}
-          <div ref={endOfLog} tabIndex={-1} className="outline-none" />
+          <div ref={endOfLog} tabIndex={-1} />
         </div>
-        <div className="sticky bottom-0 space-y-2 bg-background py-4">
-          {orders[0] && (
-            <Fold summary={orders.length > 1 ? `Orders: ${orders.length}, latest: ${STATUS_NAMES[orders[0].status]}` : `Order: ${STATUS_NAMES[orders[0].status]}`}>
-              <OrderStatus orders={orders} />
-            </Fold>
-          )}
-          {cart && (
-            <Fold summary={summary}>
-              <CartPanel cart={cart} />
-            </Fold>
-          )}
-          <FieldError>{voiceProblem}</FieldError>
+        <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 space-y-2 pb-2 sm:bottom-0 sm:pb-4">
+          <PanelDrawer {...panel} />
+          {voiceProblem && <FieldError className="rounded-md bg-card px-4 py-2 shadow-1">{voiceProblem}</FieldError>}
           <form
-            className="flex gap-2"
+            ref={form}
+            className="glass rounded-xl p-2 transition-shadow has-[textarea:focus-visible]:border-ring"
             onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
               event.preventDefault();
               send(text);
             }}
           >
-            <MicButton disabled={busy} onWords={setText} onSay={send} onProblem={setVoiceProblem} />
-            <Input
-              aria-label="Message to Genie"
-              placeholder="What would you like to eat?"
-              autoComplete="off"
-              maxLength={2000}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-            />
-            <Button type="submit" className="h-12 px-6" disabled={busy} focusableWhenDisabled>
-              Send
-            </Button>
+            <div className="flex items-end gap-1">
+              <MicButton disabled={busy} onWords={setText} onSay={send} onProblem={setVoiceProblem} />
+              <textarea
+                aria-label="Message to Genie"
+                placeholder="What would you like to eat?"
+                rows={1}
+                maxLength={2000}
+                enterKeyHint="send"
+                className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 leading-6 placeholder:text-muted-foreground focus-visible:outline-none"
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                onKeyDown={(event: KeyboardEvent) => {
+                  // Enter also picks a word in an input method, such as Hindi's.
+                  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  form.current?.requestSubmit();
+                }}
+              />
+              <Button type="submit" size="icon" className="rounded-full" aria-label="Send" disabled={busy} focusableWhenDisabled>
+                <ArrowUp aria-hidden="true" />
+              </Button>
+            </div>
+            <VoiceOptions aloud={aloud} onAloud={setAloud} />
           </form>
-          <VoiceOptions aloud={aloud} onAloud={setAloud} />
         </div>
-        <div ref={end} />
+        <div ref={end} className="max-sm:scroll-mb-16" />
       </div>
-      {(cart || orders.length > 0) && (
-        <aside aria-label="Your orders and cart" className="sticky top-24 hidden h-fit max-h-[calc(100dvh-7rem)] space-y-8 overflow-y-auto lg:block">
-          {orders.length > 0 && (
-            <section>
-              <h2 className="mb-3 border-b-4 border-primary pb-1 text-xl font-bold">{orders.length > 1 ? "Your orders" : "Your order"}</h2>
-              <OrderStatus orders={orders} />
-            </section>
-          )}
-          {cart && (
-            <section>
-              <h2 className="mb-3 border-b-4 border-primary pb-1 text-xl font-bold">Your cart</h2>
-              <CartPanel cart={cart} />
-            </section>
-          )}
-        </aside>
-      )}
+      <SidePanel {...panel} />
     </div>
   );
 }
