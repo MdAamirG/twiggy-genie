@@ -33,7 +33,7 @@ test("all versions of a dish share its photo, and one without a photo has none",
   expect(photoOf("Veg Thali (Coastal) (Large)")).toBe("/dishes/veg-thali-coastal.webp");
   expect(sizeOf("Veg Thali (Coastal) (Large)")).toBe("Large");
   expect(sizeOf("Veg Thali (Coastal)")).toBe("Standard");
-  expect(photoOf("Chocolate Brownie (Special)")).toBeUndefined();
+  expect(photoOf("Grilled Chicken Bowl (Special)")).toBeUndefined();
 });
 
 test("no menu offers the same label twice, and only two that look the same in every way become one (D130)", () => {
