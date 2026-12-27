@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/surface";
 import type { Profile } from "@/lib/api";
+import { askLater } from "@/lib/ask";
 import { rupees } from "@/lib/cart";
 import { baseOf } from "@/lib/dishes";
 import { temptingFor } from "@/lib/forbidden";
@@ -34,14 +35,18 @@ export function WelcomeCard({ profile }: { profile: Profile }) {
         <p className="mt-4">
           {dare ? (
             <>
-              Try ordering <strong>{baseOf(dare.dish)}</strong> from {dare.restaurant} and watch us stop it.
+              Try ordering <strong>{baseOf(dare.dish)}</strong> from{" "}
+              <Link href={`/restaurants/${dare.id}#blocked`} className="rounded-sm font-semibold text-link underline underline-offset-4">
+                {dare.restaurant}
+              </Link>{" "}
+              and watch us stop it.
             </>
           ) : (
             "Nothing is off the menu for you. Tell Genie what you feel like."
           )}
         </p>
-        <Link href={dare ? `/restaurants/${dare.id}#blocked` : "/chat"} className={buttonVariants({ variant: "outline", className: "mt-4" })}>
-          {dare ? "Try it" : "Ask Genie"} <ArrowRight aria-hidden="true" />
+        <Link href="/chat" onClick={() => dare && askLater(`Order me ${baseOf(dare.dish)} from ${dare.restaurant}`)} className={buttonVariants({ variant: "outline", className: "mt-4" })}>
+          {dare ? "Try it with Genie" : "Ask Genie"} <ArrowRight aria-hidden="true" />
         </Link>
       </section>
       <Button

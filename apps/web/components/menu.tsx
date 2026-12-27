@@ -4,6 +4,7 @@ import { cn } from "cn";
 import { ArrowLeft, Plus, ShieldX, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { CartBar, useCart } from "@/components/cart";
 import { Stepper } from "@/components/cart-panel";
 import { Dialog } from "@/components/dialog";
@@ -239,7 +240,7 @@ function DishCard({ versions, index, inCart, canOrder, adding, refused, elsewher
   }
   return (
     <li ref={photo} style={{ "--i": index }} className="stagger">
-      <Card className={cn("flex h-full flex-col overflow-hidden", blocked_reason && "shadow-none")}>
+      <Card className={cn("relative flex h-full flex-col overflow-hidden", blocked_reason && "shadow-none")}>
         <div className="relative">
           <DishPhoto name={name} sizes="(max-width: 640px) 100vw, 320px" first={index < 3 && !blocked_reason} className={cn("h-48 w-full rounded-none", blocked_reason && "opacity-45 grayscale")} />
           {blocked_reason && (
@@ -251,7 +252,18 @@ function DishCard({ versions, index, inCart, canOrder, adding, refused, elsewher
         <div className="flex flex-1 flex-col gap-3 p-4">
           <div className="space-y-1">
             <h3 className="type-h3">
-              <span className={blocked_reason ? "strike struck text-muted-foreground" : undefined}>{base}</span>
+              {blocked_reason ? (
+                // The whole card, which looks like something to order, answers a tap.
+                <button
+                  type="button"
+                  className="cursor-pointer rounded-sm text-left after:absolute after:inset-0 after:rounded-lg"
+                  onClick={() => toast(`${base} isn’t for you`, { id: "blocked", icon: <ShieldX aria-hidden="true" className="size-5 text-danger" />, description: `${blocked_reason} We won’t add it to your cart.` })}
+                >
+                  <span className="strike struck text-muted-foreground">{base}</span>
+                </button>
+              ) : (
+                base
+              )}
             </h3>
             <p className="type-small flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
               <VegMark type={veg_type} withName />

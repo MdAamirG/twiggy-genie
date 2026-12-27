@@ -24,6 +24,7 @@ import { FieldError } from "@/components/ui/field";
 import { Ambient } from "@/components/ui/surface";
 import { WhyChips } from "@/components/why-chips";
 import { ApiError, callApi, CHAT_KEY, errorFrom, forgetChat, type Profile } from "@/lib/api";
+import { takeAsk } from "@/lib/ask";
 import { type Preview, rupees } from "@/lib/cart";
 import { baseOf } from "@/lib/dishes";
 import { temptingFor } from "@/lib/forbidden";
@@ -298,6 +299,17 @@ export function Conversation({ profile }: { profile: Profile }) {
     sent.current = message;
     void sendMessage({ text: message }, { body: { confirmation_id } });
   }
+
+  // What the welcome card asks for the user, once an earlier chat is back.
+  useEffect(() => {
+    if (busy) return;
+    // Only once the page stays: useChat drops what is sent from a page that is mounted twice, as React does in development.
+    const timer = setTimeout(() => {
+      const message = takeAsk();
+      if (message) send(message);
+    });
+    return () => clearTimeout(timer);
+  }, [busy]);
 
   /** Only if the server says that the turn stopped. After a lost connection it may still be going on. */
   const canRetry = !busy && messages.at(-1)?.parts.at(-1)?.type === "data-retry";

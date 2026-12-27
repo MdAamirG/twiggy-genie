@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
@@ -18,6 +19,8 @@ type CartState = {
   setCart: (cart: Cart) => void;
   refresh: () => Promise<void>;
   openCart: () => void;
+  /** Whether the drawer with the cart is open. */
+  isOpen: boolean;
 };
 const CartContext = createContext<CartState | undefined>(undefined);
 export const useCart = () => useContext(CartContext)!;
@@ -57,7 +60,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   return (
-    <CartContext value={{ cart, setCart, refresh, openCart }}>
+    <CartContext value={{ cart, setCart, refresh, openCart, isOpen: open }}>
       {children}
       <Dialog title="Your cart" open={open} onClose={() => setOpen(false)} sheet>
         <CartDrawer onLeave={() => setOpen(false)} />
@@ -68,9 +71,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
 /** What is in the cart, at the bottom of the shop's pages and above the tab bar of a phone. */
 export function CartBar() {
-  const { cart, openCart } = useCart();
+  const { cart, openCart, isOpen } = useCart();
   return (
-    <div className="pointer-events-none sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 sm:bottom-0">
+    // Only unseen behind the drawer, not gone: it keeps its place, and gets the focus back.
+    <div className={cn("pointer-events-none sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 sm:bottom-0", isOpen && "opacity-0")}>
       <span role="status" className="sr-only">
         {cart && cart.lines.length > 0 && `Cart: ${countOf(cart)}, ${rupees(cart.total)}`}
       </span>
