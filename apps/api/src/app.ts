@@ -267,9 +267,9 @@ export function createApp({ now, origins, model, weather, road, genieDailyLimit,
   const turns: Turns = new Map();
   app.post("/api/chat", async (c) => {
     const user = await shopper(c);
-    // A hundred visitors' worth would be the models' whole quota many times over (D68).
-    limitIp(c, "genie", 10, { shared: 3 });
-    limitIp(c, "genie", genieDailyLimit, { count: limitDay, shared: 3 });
+    // Everyone who comes through Vercel shares this, so 25 visitors can each use up their own day (D127).
+    limitIp(c, "genie", 10, { shared: 25 });
+    limitIp(c, "genie", genieDailyLimit, { count: limitDay, shared: 25 });
     // Genie shops through our own /mcp with the user's own token, like any other assistant (D3).
     const token = bearerToken(c) ?? getCookie(c, SESSION_COOKIE)!;
     const mcp: typeof fetch = async (url, init) => app.request(url, init);

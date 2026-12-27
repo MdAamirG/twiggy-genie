@@ -243,18 +243,25 @@ describe("G-FLOOD: messages to Genie", () => {
     await askTimes(40, () => throughVercel("7.0.3.2"));
   });
 
-  test("a forged address gets no further than 3 visitors would", async () => {
+  test("a forged address gets no further than 25 visitors would", async () => {
     api.clock.now = new Date("2027-01-12T12:00:00+05:30");
-    await askTimes(120, (n) => forged("7.0.4.1", `9.8.7.${n}`));
+    await askTimes(1000, (n) => forged("7.0.4.1", `9.${n % 250}.7.1`));
     api.clock.now = new Date(api.clock.now.getTime() + MINUTE);
     expect((await ask(forged("7.0.4.1", "9.8.8.1"))).status).toBe(429);
     expect((await ask(direct("7.0.4.2"))).status).toBe(400);
   });
 
-  test("nor faster than 3 would", async () => {
+  test("nor faster than 25 would", async () => {
     api.clock.now = new Date("2027-01-14T12:00:00+05:30");
-    for (let n = 0; n < 30; n++) expect((await ask(forged("7.0.5.1", `9.8.6.${n}`))).status).toBe(400);
-    expect((await ask(forged("7.0.5.1", "9.8.6.200"))).status).toBe(429);
+    for (let n = 0; n < 250; n++) expect((await ask(forged("7.0.5.1", `9.8.6.${n}`))).status).toBe(400);
+    expect((await ask(forged("7.0.5.1", "9.8.5.1"))).status).toBe(429);
+  });
+
+  test("a busy day through Vercel locks out nobody else", async () => {
+    api.clock.now = new Date("2027-01-16T12:00:00+05:30");
+    for (let visitor = 1; visitor <= 24; visitor++) await askTimes(40, () => throughVercel(`7.0.8.${visitor}`));
+    api.clock.now = new Date(api.clock.now.getTime() + MINUTE);
+    expect((await ask(throughVercel("7.0.8.25"))).status).toBe(400);
   });
 
   test("the daily limit is a setting", async () => {
