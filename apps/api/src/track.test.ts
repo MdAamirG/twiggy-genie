@@ -1,4 +1,4 @@
-import { auditLog, eq, users } from "@twiggy/db";
+import { and, auditLog, dishes, eq, users } from "@twiggy/db";
 import { userForToken } from "@twiggy/core";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { startApi } from "./testing.ts";
@@ -6,7 +6,8 @@ import { startApi } from "./testing.ts";
 const api = await startApi();
 const fast = await startApi({ simSpeed: 3 });
 const slow = await startApi({ simSpeed: 0.5 });
-afterAll(() => Promise.all([api.stop(), fast.stop(), slow.stop()]));
+const demo = await startApi({ simSpeed: 12 }); // as in production
+afterAll(() => Promise.all([api.stop(), fast.stop(), slow.stop(), demo.stop()]));
 
 type Order = {
   order_id: string;
@@ -17,18 +18,20 @@ type Order = {
   address: string;
   eta_minutes_remaining?: number;
   expected_delivery_at?: string;
-  timeline: { status: string; minute: number; reached: boolean; at?: string }[];
+  timeline: { status: string; minute: number; reached: boolean; at?: string; expected_at?: string }[];
   simulation_note?: string;
   other_active_orders?: { order_id: string; restaurant: string; status: string }[];
 };
 
 const NOON = new Date("2026-12-22T12:00:00+05:30");
 const after = (minutes: number) => new Date(NOON.getTime() + minutes * 60_000);
+const afterSeconds = (seconds: number) => after(seconds / 60);
 const DOSA = "D0001"; // from R001, shown as 40 minutes: 10 to cook and 30 to hand over and ride
 
 beforeEach(() => {
   api.clock.now = NOON;
   fast.clock.now = NOON;
+  demo.clock.now = NOON;
 });
 
 async function customer(on = api) {
@@ -69,10 +72,10 @@ describe("tracking", () => {
       expected_delivery_at: "2026-12-22T12:40:00+05:30",
       timeline: [
         { status: "PLACED", minute: 0, reached: true, at: NOON.toISOString() },
-        { status: "ACCEPTED", minute: 1, reached: false },
-        { status: "PREPARING", minute: 2, reached: false },
-        { status: "OUT_FOR_DELIVERY", minute: 12, reached: false },
-        { status: "DELIVERED", minute: 40, reached: false },
+        { status: "ACCEPTED", minute: 1, reached: false, expected_at: after(1).toISOString() },
+        { status: "PREPARING", minute: 2, reached: false, expected_at: after(2).toISOString() },
+        { status: "OUT_FOR_DELIVERY", minute: 12, reached: false, expected_at: after(12).toISOString() },
+        { status: "DELIVERED", minute: 40, reached: false, expected_at: after(40).toISOString() },
       ],
     });
   });
@@ -97,7 +100,7 @@ describe("tracking", () => {
   });
 
   test.each([DOSA, "D0002", "D0025"])("%s: the minutes left at placement are those the preview showed, at any speed", async (dish) => {
-    for (const on of [api, fast]) {
+    for (const on of [api, fast, demo]) {
       const eta = await (await customer(on)).previewEta(dish);
       const user = await customer(on);
       const order_id = await user.order(dish);
@@ -285,6 +288,64 @@ describe("other active orders", () => {
   });
 });
 
+/** D0001 at 12×: 10 seconds until cooking starts, 90 of cooking instead of 50, and 140 to hand over and ride. */
+describe("fast deliveries, with time to cancel (D124)", () => {
+  test("cooking lasts 90 real seconds, and the rest runs at SIM_SPEED", async () => {
+    const user = await customer(demo);
+    const order_id = await user.order();
+    const placed = await user.track(order_id);
+    expect(placed.timeline.map((stage) => stage.minute)).toEqual([0, 1, 2, 12, 40]); // the ETA rule stays as it is
+    const times = [0, 5, 10, 100, 240].map((seconds) => afterSeconds(seconds).toISOString());
+    expect(placed.timeline.map(({ at, expected_at }) => at ?? expected_at)).toEqual(times);
+
+    demo.clock.now = afterSeconds(240);
+    const delivered = await user.track(order_id);
+    expect(delivered).toMatchObject({ status: "DELIVERED", eta_minutes_remaining: 0 });
+    expect(delivered.timeline.map(({ at }) => at)).toEqual(times);
+  });
+
+  test.each([
+    [9.999, "ACCEPTED", 39],
+    [10, "PREPARING", 38],
+    [55, "PREPARING", 33],
+    [99.999, "PREPARING", 29],
+    [100, "OUT_FOR_DELIVERY", 28],
+    [239.999, "OUT_FOR_DELIVERY", 1],
+    [240, "DELIVERED", 0],
+  ])("%d seconds in, it is %s with %d minutes left", async (seconds, status, left) => {
+    const user = await customer(demo);
+    const order_id = await user.order();
+    demo.clock.now = afterSeconds(seconds);
+    expect(await user.track(order_id)).toMatchObject({ status, eta_minutes_remaining: left });
+  });
+
+  test("it can be cancelled until those 90 seconds are over", async () => {
+    const user = await customer(demo);
+    const order_id = await user.order();
+    demo.clock.now = afterSeconds(100);
+    expect(await user.refusedCancel({ order_id })).toMatchObject({ code: "CANNOT_CANCEL", details: { status: "OUT_FOR_DELIVERY" } });
+    demo.clock.now = afterSeconds(99.999);
+    expect((await user.cancel(order_id)).timeline.at(-1)).toMatchObject({ status: "CANCELLED", minute: 11 });
+  });
+
+  test("a dish that takes longer to cook isn't slowed down", async () => {
+    const user = await customer(demo);
+    const [slowest] = await demo.db.select().from(dishes).where(and(eq(dishes.restaurant_id, "R001"), eq(dishes.id, "D0005")));
+    await demo.db.update(dishes).set({ prep_minutes: 30 }).where(eq(dishes.id, "D0005"));
+    const { timeline } = await user.track(await user.order("D0005"));
+    await demo.db.update(dishes).set({ prep_minutes: slowest!.prep_minutes }).where(eq(dishes.id, "D0005"));
+    expect(timeline[3]).toMatchObject({ status: "OUT_FOR_DELIVERY", expected_at: afterSeconds((32 * 60) / 12).toISOString() });
+  });
+
+  test("the note says that cooking runs slower, only when it does", async () => {
+    const [quick, medium] = [await customer(demo), await customer(fast)];
+    const [at12, at3] = [await quick.track(await quick.order()), await medium.track(await medium.order())];
+    expect(at12.simulation_note).toContain("12× faster than real time");
+    expect(at12.simulation_note).toContain("90 real seconds");
+    expect(at3.simulation_note).not.toContain("90 real seconds");
+  });
+});
+
 describe("placing and tracking say when the order really arrives", () => {
   type Placed = { order_id: string; placed_at: string; eta_min: number; expected_delivery_at: string; simulation_note?: string };
   async function place(on: typeof api) {
@@ -299,6 +360,7 @@ describe("placing and tracking say when the order really arrives", () => {
     ["real time", api, "2026-12-22T12:40:00+05:30"],
     ["3 times faster", fast, "2026-12-22T12:13:20+05:30"],
     ["half as fast", slow, "2026-12-22T13:20:00+05:30"],
+    ["12 times faster, with 90 seconds of cooking", demo, "2026-12-22T12:04:00+05:30"],
   ])("%s, in IST, and it is delivered exactly then", async (_name, on, expected) => {
     const { placed, track } = await place(on);
     expect(placed).toMatchObject({ eta_min: 40, expected_delivery_at: expected });

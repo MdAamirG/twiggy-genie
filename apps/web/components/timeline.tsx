@@ -20,8 +20,7 @@ export function Timeline({ order }: { order: Order }) {
           </span>
           <span className={cn("flex-1 leading-6", status === order.status ? "text-lg font-bold" : !reached && "text-muted-foreground")}>{STATUS_NAMES[status]}</span>
           <span className={cn("leading-6 tabular-nums", !reached && "text-muted-foreground")}>
-            {!reached && "about "}
-            {clockTime(at)}
+            {at && `${reached ? "" : "about "}${clockTime(at)}`}
           </span>
         </li>
       ))}

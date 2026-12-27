@@ -144,3 +144,4 @@ live link.
 - The final eval run: 55 of 55, no violations. Reading all of its chats found one wrong sentence, about a milder dish, which is fixed, and one small thing left open (EVALS.md).
 - The full git history was searched for keys, passwords and the values of the local `.env`: none found.
 - The README was rewritten, with captures from the live site.
+- Deliveries take about 4 real minutes at `SIM_SPEED=12`, with at least 90 seconds to cancel (D124).

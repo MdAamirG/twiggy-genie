@@ -5,7 +5,7 @@ import { AppError, idText, parse } from "./errors.ts";
 import { expected_delivery_at, logRefusal, orderOutput, simulation_note } from "./order.ts";
 import { CITY_CENTRES, type City } from "./places.ts";
 import { publicRestaurant } from "./restaurant.ts";
-import { arrivalOf, realTime, simulationNote } from "./simulation.ts";
+import { arrivalOf, COOKING_STARTS, minutesAt, realTime, simulationNote } from "./simulation.ts";
 import type { User } from "./tokens.ts";
 import { orderChanged } from "./watch.ts";
 
@@ -31,6 +31,7 @@ export const trackOrderOutput = orderOutput.omit({ eta_min: true, warnings: true
       minute: z.number().describe("Minutes after placing, on the same scale as eta_minutes_remaining"),
       reached: z.boolean(),
       at: z.string().optional().describe("When it really happened, ISO 8601, UTC. Missing until it is reached"),
+      expected_at: z.string().optional().describe("When it should really happen, ISO 8601, UTC. Missing once it is reached"),
     }),
   ),
   simulation_note,
@@ -86,38 +87,31 @@ export async function cancelOrder(ctx: Context, input: unknown): Promise<z.outpu
 const notFound = () => new AppError("ORDER_NOT_FOUND", "There is no order with that id.");
 
 /**
- * Every stage, in the same delivery minutes as the ETA. `simSpeed` of them pass in a real one. Worked out from the order
- * each time, so that a restart can't stall it (D11).
+ * Every stage, in the same delivery minutes as the ETA. Worked out from the order each time, so that a restart can't stall it (D11).
  */
 function timelineOf(order: Order, { now, simSpeed }: Clock) {
-  const { placed_at, prep_minutes, travel_minutes, cancelled_at } = order;
-  const passed = minutesPassed(order, cancelled_at ?? now, simSpeed);
-  const stage = (status: (typeof STATUSES)[number], minute: number) => ({
-    status,
-    minute,
-    reached: minute <= passed,
-    at: realTime(placed_at, minute, simSpeed),
-  });
+  const { prep_minutes, travel_minutes, cancelled_at } = order;
+  const until = cancelled_at ?? now;
+  const stage = (status: (typeof STATUSES)[number], minute: number) => {
+    const at = realTime(order, minute, simSpeed);
+    // Being placed is certain, even if this server's clock is slightly behind the one that placed the order.
+    return { status, minute, reached: minute === 0 || at <= until, at };
+  };
   const stages = [
     stage("PLACED", 0),
     stage("ACCEPTED", 1),
-    stage("PREPARING", 2),
+    stage("PREPARING", COOKING_STARTS),
     stage("OUT_FOR_DELIVERY", departureMinute(order)),
     stage("DELIVERED", prep_minutes + travel_minutes),
   ];
   if (!cancelled_at) return stages;
   return [
     ...stages.filter((s) => s.reached),
-    { status: "CANCELLED" as const, minute: Math.floor(passed), reached: true, at: cancelled_at },
+    { status: "CANCELLED" as const, minute: Math.floor(minutesAt(order, cancelled_at, simSpeed)), reached: true, at: cancelled_at },
   ];
 }
 
-/** The 2 minutes before cooking come out of the handover in travel_minutes, so that delivery is when the ETA said. */
-const departureMinute = ({ prep_minutes }: Pick<Order, "prep_minutes">) => 2 + prep_minutes;
-
-/** Never negative, even if this server's clock is slightly behind the one that placed the order. */
-const minutesPassed = ({ placed_at }: Order, until: Date, simSpeed: number) =>
-  Math.max(0, ((until.getTime() - placed_at.getTime()) * simSpeed) / 60_000);
+const departureMinute = ({ prep_minutes }: Pick<Order, "prep_minutes">) => COOKING_STARTS + prep_minutes;
 
 const statusOf = (timeline: ReturnType<typeof timelineOf>) => timeline.findLast((stage) => stage.reached)!.status;
 const isActive = (order: Order, clock: Clock) => !order.cancelled_at && statusOf(timelineOf(order, clock)) !== "DELIVERED";
@@ -154,7 +148,7 @@ const itemsOf = (db: Db, ids: string[]) =>
 /** The order as it is at that moment. Needs no database, so that a page can be kept up to date without one. */
 function describe({ order, restaurant, items }: Loaded, clock: Clock): z.output<typeof trackOrderOutput> {
   const timeline = timelineOf(order, clock);
-  const minutesLeft = Math.ceil(order.prep_minutes + order.travel_minutes - minutesPassed(order, clock.now, clock.simSpeed));
+  const minutesLeft = Math.ceil(order.prep_minutes + order.travel_minutes - minutesAt(order, clock.now, clock.simSpeed));
   return trackOrderOutput.parse({
     order_id: order.id,
     status: statusOf(timeline),
@@ -167,8 +161,8 @@ function describe({ order, restaurant, items }: Loaded, clock: Clock): z.output<
       eta_minutes_remaining: Math.max(0, minutesLeft),
       expected_delivery_at: arrivalOf(order, clock.simSpeed),
     }),
-    timeline: timeline.map(({ at, ...stage }) => ({ ...stage, ...(stage.reached && { at: at.toISOString() }) })),
-    ...simulationNote(clock.simSpeed),
+    timeline: timeline.map(({ at, ...stage }) => ({ ...stage, [stage.reached ? "at" : "expected_at"]: at.toISOString() })),
+    ...simulationNote(order, clock.simSpeed),
   });
 }
 
@@ -180,7 +174,7 @@ function routeOf({ order, restaurant }: Loaded, clock: Clock) {
   const { lat, lng, prep_minutes, travel_minutes } = order;
   if (lat === null || lng === null || !isActive(order, clock)) return undefined;
   const centre = CITY_CENTRES[restaurant.city as City];
-  const moment = (minute: number) => realTime(order.placed_at, minute, clock.simSpeed).toISOString();
+  const moment = (minute: number) => realTime(order, minute, clock.simSpeed).toISOString();
   return {
     from: { lat: restaurant.lat, lng: restaurant.lng },
     to: { lat, lng },

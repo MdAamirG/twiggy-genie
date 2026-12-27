@@ -215,7 +215,7 @@ export async function place(ctx: Context, input: unknown, basket: Basket): Promi
         status: "PLACED",
         placed_at: now.toISOString(),
         expected_delivery_at: arrivalOf(order, ctx.simSpeed),
-        ...simulationNote(ctx.simSpeed),
+        ...simulationNote(order, ctx.simSpeed),
         address: order.address_text,
         warnings: [...cart.warnings, ...endedWarning(cart.exclusions)],
       });

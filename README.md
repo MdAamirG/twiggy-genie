@@ -24,7 +24,7 @@ or Twiggy's own chat, Genie, and it finds the dish, shows the exact order and pl
 |---|---|
 | Ask Genie for *"one masala dosa"*, then say *"yes"* | The search, the cart, a preview with the total and address, and an order only after the yes |
 | Ask Genie for *"peanut chikki"* | A refusal with the reason, and safe desserts instead. No wording gets it into the cart |
-| Open the order you placed | Its status and the rider on a map, live. It arrives in 10 to 15 minutes, because time runs 3× faster |
+| Open the order you placed | Its status and the rider on a map, live. It arrives in about 4 minutes, because time runs 12× faster. You can cancel it for at least 90 seconds |
 
 3. Or skip the browser. Get a test token and call a tool:
 
@@ -297,7 +297,7 @@ All of them, with the options we turned down: [docs/DECISIONS.md](docs/DECISIONS
 ## Known limits
 
 - **Genie runs on free model quotas.** When they run out it says that it is busy and offers Retry. The shop and `/mcp` don't need a model and keep working.
-- **Delivery is simulated.** There is no payment, and time runs 3× faster than real time.
+- **Delivery is simulated.** There is no payment, and time runs 12× faster than real time, except that cooking always takes at least 90 real seconds, so that there is time to cancel.
 - **Demo accounts are shared.** Their profiles and carts are put back after an hour without a change, and orders after a day.
 - **Voice needs a browser that supports it.** Chrome does. It sends the sound to Google to recognise it.
 - **Tokens of connected assistants don't expire.** They work until you remove them on the profile page.

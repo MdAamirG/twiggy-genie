@@ -203,8 +203,8 @@ else the centre of their city (eval users only have a city).
 
 Status is a pure function of time since `placed_at` (scaled by `SIM_SPEED`):
 PLACED → ACCEPTED (+1 min) → PREPARING (+2) → OUT_FOR_DELIVERY (+2 + prep) → DELIVERED (+prep + travel, which is the ETA).
-These are delivery minutes, like every ETA. At `SIM_SPEED=3`, as in production, 3 pass in a real one, so a typical order is
-delivered in about 15 real minutes (D44).
+These are delivery minutes, like every ETA. At `SIM_SPEED=12`, as in production, 12 pass in a real one, except that PREPARING lasts at
+least 90 real seconds, so that there is time to cancel. A typical order is delivered in about 4 real minutes (D44, D124).
 `GET /api/events` pushes each transition to the pages (D78). Timers in the API work out when the next one comes, without the database.
 
 ### 5.5 Opening hours

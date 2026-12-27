@@ -368,8 +368,8 @@ Each entry: context, options considered, decision, trade-off. Newest at the bott
   - Rejected: real minutes in `track_order`. It would say 14 right after the preview said 40.
 - **`SIM_SPEED` is how many delivery minutes pass in a real one.** When it is above 1, `track_order` and `cancel_order` add a
   `simulation_note` saying how much faster orders move, so nobody wonders why 40 minutes took 13. The one real time shown is
-  `at`, when a stage happened; a stage still to come has none.
-- **`SIM_SPEED=3` in production** (set in Render; the default is 1). A typical order takes about 15 real minutes (the median
+  `at`, when a stage happened; a stage still to come has none. *(Since D124 it has `expected_at`.)*
+- *(Changed by D124: 12 in production.)* **`SIM_SPEED=3` in production** (set in Render; the default is 1). A typical order takes about 15 real minutes (the median
   dish 14, most 10 to 19), so a grader can watch the full lifecycle. `D0001` can be cancelled for 4 real minutes.
   - Rejected: 4.5, about 10 minutes per order. It left only 2 min 40 s to cancel.
 - **DELIVERED is at prep + travel, exactly the ETA.** Accepting the order and starting to cook takes 2 minutes, which come out
@@ -1206,3 +1206,15 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
   Genie won't order it and hasn't changed the cart, which holds even if the cart was ordered on another page since. The preview's question is then closed, so a later "yes" orders nothing (D86).
 - **A longer refusal still goes to the model,** which is now told that the preview wasn't ordered and never to call it cancelled. "Cancel" after a preview works as before: code asks about the earlier order (D87).
 - **Trade-off:** the model could still use the wrong word in a longer reply. It can't cancel anything by saying so, because `cancel_order` needs the user's own request (G-CANCEL).
+
+### D124 · A delivery in about 4 real minutes, with 90 seconds of cooking to cancel in (extends D44) ✅ 27 Dec
+- **Context:** at `SIM_SPEED=3` a full delivery takes about 15 real minutes, longer than a reviewer watches. A higher speed alone would make cooking last under a minute, and a slow client or an automated test could
+  find that its order can't be cancelled any more.
+- **Options:** (a) 4.5, rejected in D44; (b) a separate speed for each stage; (c) one speed, with a floor under cooking. **Decision: (c).** PREPARING always lasts at least 90 real seconds, at any speed.
+- **`SIM_SPEED=12` in production.** Over all 3,000 dishes, to the centre of their city, an order takes 3.8 real minutes (median), 2.8 to 4.8 for most, and 6 at most. `D0001` takes 4, and can be cancelled for 100 seconds.
+- **ETAs don't change:** they are still prep + travel in delivery minutes, and stages keep their minute. Only the mapping from minutes to real time bends during cooking, so `eta_minutes_remaining` counts down more
+  slowly there. It never jumps or goes up.
+- **Real times stay true:** `expected_delivery_at` is the moment the order becomes DELIVERED. `simulation_note` says that cooking is slower, but only when it is. Each stage to come now has `expected_at`, because
+  the order page used to work these times out itself, assuming an even pace.
+- **A stage is reached when its real time has come,** not by turning the time back into minutes, where rounding could make the live stream (D78) send the old status.
+- **Trade-off:** the whole journey isn't at one speed any more, which the note has to explain.
