@@ -37,7 +37,7 @@ export const simulationNote = ({ prep_minutes }: Pick<Row, "prep_minutes">, simS
   if (simSpeed <= 1) return {};
   const slowed = cookingMs(prep_minutes, simSpeed) > (prep_minutes * 60_000) / simSpeed;
   const pace = slowed
-    ? `except that cooking takes at least ${MIN_COOKING_MS / 1000} real seconds, so that there is time to cancel. Go by expected_delivery_at.`
+    ? `except that cooking takes at least ${MIN_COOKING_MS / 1000} real seconds, so that there is time to cancel. The delivery time allows for that.`
     : `so ${simSpeed} of these minutes pass in one real minute.`;
   return { simulation_note: `This is a simulation: orders move ${simSpeed}× faster than real time, ${pace}` };
 };
