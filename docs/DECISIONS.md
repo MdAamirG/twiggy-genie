@@ -1263,7 +1263,7 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 
 ### D131 · Guests are dared to break the rules ✅ 27 Dec
 - **Context:** the checks are the point of Twiggy, but a new guest only sees dishes that passed them.
-- **Decision:** guests and demo users get a card, once per account and browser, with a well-known dish they can't have from a restaurant in their city, and a link to where it is refused. Genie's suggestions have the same dish.
+- **Decision:** guests and demo users get a card, once per account and browser, with a well-known dish they can't have from a restaurant in their city, and a link to where it is refused (since D134, a button that asks Genie for it). Genie's suggestions have the same dish.
 - **The dishes are a list in the web app,** and only an idea for what to ask. Core refuses them, in the menu, the cart and the chat. A test checks each against the dataset and core, for every city, diet and allergy.
 
 ### D132 · One line per order in the chat (changes D79) ✅ 27 Dec
@@ -1273,3 +1273,9 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 ### D133 · The wall of dishes is mostly in colour ✅ 27 Dec
 - **Context:** for a vegetarian, half of the landing page's photos were grey, so the first thing one saw was food that looked bad.
 - **Decision:** eight dishes that suit all three demo users, and the ones that don't once each: three for the vegetarian and three for the Jain user, with the reason on them. The test that checks these dishes against core now counts them too.
+
+### D134 · The welcome card asks Genie, and "Order again" checks again ✅ 27 Dec
+- **Context:** the card's button led to a greyed-out dish, where nothing happened. A delivered order was a dead end with an empty right side.
+- **Decision:** "Try it with Genie" opens the chat and sends "Order me Butter Chicken from Tadka Cafe 73". Tapping a dish under "Not for you" says why in a short message.
+- **The message is handed over in memory, not in the address.** With `/chat?ask=…` anyone's link could speak to Genie as the user. A reload forgets it, so it is never sent twice.
+- **"Order again" is the button that the list of orders already had.** It adds each dish by the normal cart call, so core checks today's diet, allergies and opening hours, and what it refuses is named. A cart from another restaurant is only replaced after the user says so. It works for cancelled orders too.
