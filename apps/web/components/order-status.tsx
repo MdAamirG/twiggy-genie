@@ -9,7 +9,6 @@ import { type ApiError, callApi } from "@/lib/api";
 import { useLiveOrders } from "@/lib/live-orders";
 import { clockTime, isActive, newsOf, type Order, STATUS_NAMES } from "@/lib/order";
 
-type Latest = Order & { other_active_orders?: { order_id: string }[] };
 const orderOf = (id: string) => callApi<Order>("GET", `/api/orders/${id}`).catch(() => undefined);
 
 /**
@@ -38,11 +37,10 @@ export function useActiveOrders(nudge: unknown, onNews: (text: string) => void) 
   /** Finds out whether there is anything to follow. Without an order this costs one request, and no stream is opened. */
   const look = useCallback(async () => {
     try {
-      const { other_active_orders = [], ...latest } = await callApi<Latest>("GET", "/api/orders/latest");
-      setFollowing(isActive(latest) || other_active_orders.length > 0);
+      const { orders } = await callApi<{ orders: Order[] }>("GET", "/api/orders");
+      setFollowing(orders.some(isActive));
     } catch (thrown) {
-      const { code } = thrown as ApiError;
-      if (code === "ORDER_NOT_FOUND" || code === "UNAUTHORIZED") setFollowing(false); // anything else passes
+      if ((thrown as ApiError).code === "UNAUTHORIZED") setFollowing(false); // anything else passes
     }
   }, []);
   /** Orders that a stream no longer has ended while we weren't connected. */

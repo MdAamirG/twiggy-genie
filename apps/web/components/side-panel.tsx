@@ -56,7 +56,7 @@ export function PanelDrawer(props: PanelProps) {
       <Drawer.Root open={open} onOpenChange={setOpen}>
         <Drawer.Portal>
           <Drawer.Overlay className="fixed inset-0 z-50 bg-black/45" />
-          <Drawer.Content aria-describedby={undefined} className="glass fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col rounded-t-xl pb-[env(safe-area-inset-bottom)] text-foreground">
+          <Drawer.Content aria-describedby={undefined} className="glass glass-over fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col rounded-t-xl pb-[env(safe-area-inset-bottom)] text-foreground">
             <Drawer.Handle className="mt-3 shrink-0" />
             <Drawer.Title className="sr-only">Your cart, orders and what Genie remembers</Drawer.Title>
             <div className="overflow-y-auto">

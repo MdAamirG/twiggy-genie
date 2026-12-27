@@ -312,6 +312,11 @@
   }
 }
 
+/* The same over a darkened page, which would show through as grey. */
+@utility glass-over {
+  background: color-mix(in oklab, var(--glass-solid) 94%, transparent) !important;
+}
+
 /* A row that scrolls sideways. Its bar is hidden, but the arrow keys and tabbing still move it. */
 @utility row-scroll {
   display: flex;

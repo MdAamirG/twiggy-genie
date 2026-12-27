@@ -22,7 +22,7 @@ export function Dialog({ title, open, onClose, sheet, children }: DialogProps) {
       onClose={onClose}
       onClick={({ target }) => target === dialog.current && onClose()} // on the backdrop: the content fills the rest
       className={cn(
-        "glass text-foreground shadow-3",
+        "glass glass-over text-foreground shadow-3",
         sheet ? "sheet mr-0 ml-auto h-dvh max-h-none w-[min(28rem,100%)] rounded-none sm:rounded-l-xl" : "m-auto w-[min(30rem,calc(100%-2rem))] rounded-xl",
       )}
     >
