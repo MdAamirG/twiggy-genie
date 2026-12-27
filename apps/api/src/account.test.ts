@@ -583,6 +583,8 @@ describe("demo users", () => {
         const dish = (await menuOf(one.restaurant_id)).dishes.find(({ id }) => id === one.id);
         expect(dish?.blocked_reason, `${name} for ${email}`).toBe(words[not_for?.[email] as keyof typeof words]);
       }
+      const refused = WALL.filter(({ not_for }) => not_for?.[email]).length; // enough to show the rule, in a wall that still looks good
+      expect(refused).toBe(email === "nonveg@example.com" ? 0 : 3);
       if (email !== DEMO_USERS[0]!.email) continue;
       const { restaurant, dish, request } = SAMPLE_ORDER;
       // The first thing that search finds is what the example shows.

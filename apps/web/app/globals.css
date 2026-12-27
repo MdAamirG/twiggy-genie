@@ -195,7 +195,7 @@
   --elevation-2: 0 2px 4px var(--shade), 0 8px 24px -8px var(--shade-deep);
   --elevation-3: 0 4px 8px var(--shade), 0 24px 56px -16px var(--shade-deep), 0 8px 24px -8px var(--shade);
 
-  --glass: light-dark(oklch(1 0.003 70 / 0.72), oklch(0.225 0.016 47 / 0.7));
+  --glass: light-dark(oklch(1 0.003 70 / 0.86), oklch(0.225 0.016 47 / 0.88)); /* captions on it keep 4.5:1, even over a photo */
   --glass-solid: light-dark(oklch(0.99 0.004 70), oklch(0.23 0.016 47));
   --glass-edge: light-dark(oklch(0.4 0.03 205 / 0.1), oklch(1 0.02 70 / 0.1));
 }

@@ -2,30 +2,24 @@
 type NotFor = Record<string, string>;
 const [VEG, JAIN] = ["veg@example.com", "jain@example.com"];
 const MEAT = { [VEG]: "not vegetarian", [JAIN]: "not Jain" };
-const PEANUT = { [VEG]: "has peanuts" };
-const NOT_JAIN = { [JAIN]: "not Jain" };
 
 /**
- * The dishes on the landing page, and what keeps a demo user from one. A copy, so that visitors see it at once. A test in apps/api checks
- * it against the dataset and the real allergy rules.
+ * The dishes on the landing page, and what keeps a demo user from one. Most suit everyone, and each demo user with a rule has two or three they
+ * can't have (D133). A copy, so that visitors see it at once. A test in apps/api checks it against the dataset and the real allergy rules.
  */
 export const WALL: { name: string; not_for?: NotFor }[] = [
-  { name: "Mysore Masala Dosa", not_for: NOT_JAIN },
-  { name: "Butter Chicken", not_for: MEAT },
-  { name: "Gulab Jamun", not_for: NOT_JAIN },
   { name: "Paneer Butter Masala" },
-  { name: "Bhel Puri", not_for: { ...PEANUT, ...NOT_JAIN } },
   { name: "Idli Sambar" },
-  { name: "Hyderabadi Chicken Biryani", not_for: MEAT },
-  { name: "Lemon Rice", not_for: PEANUT },
-  { name: "Quinoa Salad" },
-  { name: "Vada Pav", not_for: { ...PEANUT, ...NOT_JAIN } },
   { name: "Rasmalai" },
-  { name: "Crab Masala", not_for: MEAT },
+  { name: "Quinoa Salad" },
   { name: "Medu Vada" },
-  { name: "Chole Bhature", not_for: NOT_JAIN },
-  { name: "Fish Fry", not_for: MEAT },
-  { name: "Pani Puri", not_for: NOT_JAIN },
+  { name: "Fruit Custard" },
+  { name: "Jeera Rice" },
+  { name: "Sprouts Chaat" },
+  { name: "Butter Chicken", not_for: MEAT },
+  { name: "Hyderabadi Chicken Biryani", not_for: MEAT },
+  { name: "Lemon Rice", not_for: { [VEG]: "has peanuts" } },
+  { name: "Mysore Masala Dosa", not_for: { [JAIN]: "not Jain" } },
 ];
 
 /** What Genie finds in the landing page's example, as it does for the vegetarian demo user. */

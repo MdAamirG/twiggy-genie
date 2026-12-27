@@ -11,11 +11,13 @@ import { DishPhoto } from "@/components/dish-photo";
 import { GenieDemo } from "@/components/genie-demo";
 import { useDemoLogIn } from "@/components/log-in";
 import { Lamp } from "@/components/logo";
+import { useSession } from "@/components/session";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ChoiceChip } from "@/components/ui/chip";
 import { FieldError } from "@/components/ui/field";
 import { Ambient } from "@/components/ui/surface";
+import { demoMinutes } from "@/lib/eta";
 import { DEMO_USERS } from "@/lib/options";
 import { WALL } from "@/lib/sample-menu";
 
@@ -113,12 +115,12 @@ function Hero() {
               <p className="type-small mt-2 text-muted-foreground">{eater.about}</p>
             </fieldset>
             <div className="flex flex-wrap gap-3">
-              <Button type="submit" size="xl" loading={chosen !== undefined}>
-                Try as a demo user <ArrowRight aria-hidden="true" />
-              </Button>
-              <Link href="/start" className={buttonVariants({ variant: "outline", size: "xl" })}>
+              <Link href="/start" className={buttonVariants({ size: "xl" })}>
                 <Zap aria-hidden="true" /> Quick start
               </Link>
+              <Button type="submit" variant="outline" size="xl" loading={chosen !== undefined}>
+                Try as a demo user <ArrowRight aria-hidden="true" />
+              </Button>
             </div>
             <FieldError>{error}</FieldError>
           </form>
@@ -133,7 +135,12 @@ function Hero() {
   );
 }
 
-/** Four tilted columns of real dishes that drift past each other. The words for it are in the live line above. */
+const FOR_ALL = WALL.filter(({ not_for }) => !not_for);
+const NOT_FOR_ALL = WALL.filter(({ not_for }) => not_for);
+/** Where the dishes that someone can't have hang, as column and row: once each, where both a phone and a wide screen show them. */
+const SPOTS = ["1,3", "3,4", "2,2", "2,3"];
+
+/** Tilted columns of real dishes that drift past each other. The words for it are in the live line above. */
 const Wall = ({ eater }: { eater: string }) => (
   <div
     aria-hidden="true"
@@ -142,21 +149,20 @@ const Wall = ({ eater }: { eater: string }) => (
     <div className="absolute -inset-x-8 -top-24 flex -rotate-6 justify-center gap-4 lg:right-auto lg:left-0">
       {[0, 1, 2, 3, 4, 5].map((column) => (
         <div key={column} className={cn("flex w-36 shrink-0 animate-wall flex-col gap-4 sm:w-44", column % 2 === 1 && "[animation-direction:alternate-reverse]")}>
-          {[0, 1].flatMap((round) =>
-            WALL.filter((_, index) => index % 4 === column % 4).map(({ name, not_for }, index) => {
-              const why = not_for?.[eater];
-              return (
-                <div key={`${round}${name}`} className="relative overflow-hidden rounded-xl shadow-2">
-                  <DishPhoto name={name} sizes="176px" first={round === 0 && index === 1} className={cn("aspect-square w-full rounded-none transition-[filter,opacity] duration-500", why && "opacity-55 grayscale")} />
-                  <span className={cn("absolute inset-x-2 bottom-2 flex transition-opacity duration-300", why ? "opacity-100" : "opacity-0")}>
-                    <Badge tone="photo" className="text-danger">
-                      <ShieldX /> {why ?? "fine"}
-                    </Badge>
-                  </span>
-                </div>
-              );
-            }),
-          )}
+          {FOR_ALL.map((_, row) => {
+            const { name, not_for } = NOT_FOR_ALL[SPOTS.indexOf(`${column},${row}`)] ?? FOR_ALL[(column * 3 + row) % FOR_ALL.length]!;
+            const why = not_for?.[eater];
+            return (
+              <div key={row} className="relative overflow-hidden rounded-xl shadow-2">
+                <DishPhoto name={name} sizes="176px" first={row === 1} className={cn("aspect-square w-full rounded-none transition-[filter,opacity] duration-500", why && "opacity-55 grayscale")} />
+                <span className={cn("absolute inset-x-2 bottom-2 flex transition-opacity duration-300", why ? "opacity-100" : "opacity-0")}>
+                  <Badge tone="photo" className="text-danger">
+                    <ShieldX /> {why ?? "fine"}
+                  </Badge>
+                </span>
+              </div>
+            );
+          })}
         </div>
       ))}
     </div>
@@ -173,7 +179,9 @@ const Tile = ({ title, text, className, children }: { title: string; text: strin
   </li>
 );
 
-const Features = () => (
+function Features() {
+  const { simSpeed } = useSession();
+  return (
   <section aria-labelledby="features" className={cn(WIDTH, "py-16 lg:py-24")}>
     <h2 id="features" className="type-h1 max-w-[20ch]">
       One set of rules, every way to order
@@ -199,7 +207,7 @@ const Features = () => (
           </p>
         </div>
       </Tile>
-      <Tile className="relative min-h-80 bg-highlight text-highlight-foreground md:col-span-3 lg:col-span-4 [&_p]:text-inherit" title="Watch the rider, live and in 3D" text="The road, the buildings and the scooter, from the kitchen to your door. A demo delivery takes about four minutes.">
+      <Tile className="relative min-h-80 bg-highlight text-highlight-foreground md:col-span-3 lg:col-span-4 [&_p]:text-inherit" title="Watch the rider, live and in 3D" text={`The road, the buildings and the scooter, from the kitchen to your door.${simSpeed && simSpeed > 1 ? ` A demo delivery takes about ${demoMinutes(40, simSpeed)} minutes.` : ""}`}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <svg viewBox="0 0 600 320" preserveAspectRatio="xMaxYMax slice" className="absolute inset-x-0 bottom-0 h-3/5 w-full lg:h-4/5" fill="none" strokeLinecap="round" strokeLinejoin="round">
             <path d="M-20 300 180 250l120 40 170-110 40-90 120-40" stroke="var(--card)" strokeWidth="26" opacity=".45" />
@@ -242,7 +250,8 @@ const Features = () => (
       </Tile>
     </ul>
   </section>
-);
+  );
+}
 
 const NUMBERS = [
   { number: "55/55", text: "test conversations passed" },

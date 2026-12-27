@@ -11,15 +11,15 @@ import { WhyChips } from "@/components/why-chips";
 import { rupees } from "@/lib/cart";
 import { SAMPLE_ORDER } from "@/lib/sample-menu";
 
-/** How long each step stays the last one. */
-const PAUSES = [700, 1100, 1800, 1500, 1100, 0];
+/** How long each step stays the last one: the offer, the yes, a pause and the order. */
+const PAUSES = [1800, 1500, 1100, 0];
 const LAST = PAUSES.length - 1;
 
 /** A real order with Genie, played back when it comes into view. Nothing here calls the API. */
 export function GenieDemo() {
   const box = useRef<HTMLDivElement>(null);
-  /** Everything at first, for those without a script or with less movement. */
-  const [step, setStep] = useState(LAST);
+  /** The first messages are there from the start, so the box is never empty. */
+  const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
   function play() {
     setStep(0);
@@ -27,7 +27,7 @@ export function GenieDemo() {
   }
 
   useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setStep(LAST);
     const watcher = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting) return;
@@ -49,16 +49,10 @@ export function GenieDemo() {
   const { restaurant, dish, request } = SAMPLE_ORDER;
   return (
     <figure ref={box} className="relative">
-      <div className="flex h-136 flex-col gap-4 overflow-hidden rounded-xl border bg-background p-4 shadow-2 sm:p-6">
+      <div className="flex h-152 flex-col gap-4 overflow-hidden rounded-xl border bg-background p-4 shadow-2 sm:h-136 sm:p-6">
         <AnimatePresence initial={false}>
           <You key="ask">{request}</You>
-          {step === 1 && (
-            <Genie key="busy">
-              <p className="shimmer-text w-fit font-semibold">Searching the menus near you</p>
-            </Genie>
-          )}
-          {step >= 2 && (
-            <Genie key="offer">
+          <Genie key="offer">
               <p>This one is spicy and has no peanut. Shall I order it?</p>
               <div className="mt-3 flex gap-4 rounded-lg border bg-card p-3 shadow-1">
                 <DishPhoto name={dish.name} sizes="96px" className="size-24" />
@@ -73,10 +67,9 @@ export function GenieDemo() {
               <div className="mt-3">
                 <WhyChips why={["Veg", "No peanut", "Under ₹300"]} />
               </div>
-            </Genie>
-          )}
-          {step >= 3 && <You key="yes">Haan, kar do</You>}
-          {step >= 5 && (
+          </Genie>
+          {step >= 1 && <You key="yes">Haan, kar do</You>}
+          {step >= LAST && (
             <Genie key="placed">
               <p className="flex items-center gap-3 rounded-lg bg-secondary p-4 font-semibold">
                 <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
