@@ -14,7 +14,7 @@ import { type Placed, PlacedCard } from "@/components/placed-card";
 import { PreviewCard, SecondYes, SIMULATED } from "@/components/preview-card";
 import { useSession } from "@/components/session";
 import { type Memory, PanelDrawer, SidePanel } from "@/components/side-panel";
-import { Steps } from "@/components/steps";
+import { doing, Steps } from "@/components/steps";
 import { useSuggestion } from "@/components/suggestion";
 import { Trace, type Turn } from "@/components/trace";
 import { useUsual } from "@/components/usual";
@@ -139,6 +139,26 @@ function useExpired(expires_at: string | undefined) {
     return () => clearTimeout(timer);
   }, [expires_at]);
   return expired;
+}
+
+/** What Genie is doing right now. A tool takes a moment; the long waits are for the model, before its first step and between two (D136). */
+const stageOf = (message: Message | undefined) => {
+  if (message?.role !== "assistant") return "Reading your message…";
+  const last = message.parts.findLast((part) => isToolUIPart(part) || (isTextUIPart(part) && part.text !== ""));
+  if (!last) return "Reading your message…";
+  if (!isToolUIPart(last)) return "Writing the reply…";
+  return last.state === "output-available" ? "Choosing the next step…" : doing(getToolName(last));
+};
+
+/** Longer than a step usually takes, so say why. */
+const SLOW_MS = 7000;
+function Waiting({ stage }: { stage: string }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return <span className="shimmer-text">{slow ? "The AI model is slow right now. Still working…" : stage}</span>;
 }
 
 type AnswersProps = { question: Question; disabled: boolean; onAnswer: (message: string) => void };
@@ -485,7 +505,8 @@ export function Conversation({ profile }: { profile: Profile }) {
                 </p>
               ) : (
                 <div className="min-w-0 space-y-4">
-                  <span className="sr-only">Genie:</span>
+                  {/* After a retry, the reply goes on in a message of its own. */}
+                  {messages[at - 1]?.role !== "assistant" && <span className="sr-only">Genie: </span>}
                   {replyOf(message)}
                 </div>
               )}
@@ -495,7 +516,7 @@ export function Conversation({ profile }: { profile: Profile }) {
           {busy && (
             <p role="status" className="flex animate-rise items-center gap-3 font-medium">
               <Lamp className="h-5 animate-pulse text-link" />
-              <span className="shimmer-text">{fetching && messages.length === 0 ? "Opening your chat…" : "Genie is working on it…"}</span>
+              {fetching && messages.length === 0 ? <span className="shimmer-text">Opening your chat…</span> : <Waiting key={stageOf(latest)} stage={stageOf(latest)} />}
             </p>
           )}
           {problem && (

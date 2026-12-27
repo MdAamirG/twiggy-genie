@@ -11,15 +11,19 @@ import { type Consent, type Preview, rupees } from "@/lib/cart";
 import { arrivalText } from "@/lib/eta";
 import { whyFits } from "@/lib/why";
 
-/** Whether the total is within the user's budget and small enough for a single yes. Core has said so. */
-const isWithinLimits = ({ needs_acknowledgement }: Preview) => !needs_acknowledgement;
+/** Why the total takes a second yes, from core's own reasons: "Above your ₹500 budget", "Above ₹2,000". */
+const aboveIn = ({ acknowledgement_reasons = [] }: Preview) =>
+  acknowledgement_reasons.map((reason) => {
+    const limit = /₹[\d,]*\d/.exec(reason)?.[0] ?? "";
+    return /budget/i.test(reason) ? `Above your ${limit} budget` : `Above ${limit}`;
+  });
 
 type CardProps = { preview: Preview; /** The most this order may cost, from the profile or this chat. */ budget: number | null; children?: ReactNode };
 
 /** An order as it would be placed, as a receipt. Takes the buttons as children, so that the chat and the shop share it (D71). */
 export function PreviewCard({ preview, budget, children }: CardProps) {
   const { profile, simSpeed } = useSession();
-  const why = profile ? whyFits({ profile, avoiding: preview.exclusions, under: isWithinLimits(preview) ? budget : null }) : [];
+  const why = profile ? whyFits({ profile, avoiding: preview.exclusions, under: preview.needs_acknowledgement ? null : budget }) : [];
   return (
     <section aria-label="Order preview" className="receipt max-w-lg animate-rise bg-card">
       <div className="space-y-4 p-6 pb-10">
@@ -42,7 +46,7 @@ export function PreviewCard({ preview, budget, children }: CardProps) {
             <dd>{preview.address}</dd>
           </div>
         </dl>
-        <WhyChips why={why} label="Checked for you" />
+        <WhyChips why={why} warnings={aboveIn(preview)} label="Checked for you" />
         {children}
       </div>
     </section>
