@@ -171,7 +171,8 @@ function Consent({ question, disabled, onAnswer }: AnswersProps) {
   );
 }
 
-export const IDEAS = "row-scroll -mx-4 grid grid-flow-col grid-rows-2 auto-cols-[15rem] gap-3 px-4 py-1 sm:mx-0 sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-2 sm:grid-rows-none sm:px-0";
+/** Room for all three rows from the start, since some ideas come a moment later. */
+export const IDEAS = "row-scroll -mx-4 grid grid-flow-col grid-rows-2 auto-cols-[15rem] gap-3 px-4 py-1 sm:mx-0 sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-2 sm:grid-rows-3 sm:px-0";
 
 export const Welcome = () => (
   <div className="space-y-2 sm:space-y-3">

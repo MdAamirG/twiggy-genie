@@ -213,6 +213,10 @@
   html {
     -webkit-tap-highlight-color: transparent;
     scrollbar-color: var(--input) transparent;
+    /* So that a button reached with the Tab key isn't under the cart bar. */
+    &:has(#cart-bar) {
+      scroll-padding-bottom: 10rem;
+    }
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;

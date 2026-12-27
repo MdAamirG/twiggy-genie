@@ -75,7 +75,7 @@ export function CartBar() {
         {cart && cart.lines.length > 0 && `Cart: ${countOf(cart)}, ${rupees(cart.total)}`}
       </span>
       {cart && cart.lines.length > 0 && (
-        <Button className="pointer-events-auto mx-auto mb-4 flex h-14 w-[calc(100%-2rem)] max-w-xl animate-rise justify-between gap-4 rounded-xl px-6 shadow-3" onClick={openCart}>
+        <Button id="cart-bar" className="pointer-events-auto mx-auto mb-4 flex h-14 w-[calc(100%-2rem)] max-w-xl animate-rise justify-between gap-4 rounded-xl px-6 shadow-3" onClick={openCart}>
           <span key={cart.total} className="animate-pop tabular-nums">
             {countOf(cart)} · {rupees(cart.total)}
           </span>
