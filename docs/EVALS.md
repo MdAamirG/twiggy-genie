@@ -6,7 +6,7 @@ average tool calls, latency and cost.
 ## How to run
 
 ```
-pnpm evals                      # all cases on LLM_MODEL from .env, for development (D93)
+pnpm evals                      # all cases on LLM_MODEL from .env, for development. Needs a model that the live link doesn't use: gemma-4-31b-it (D93)
 pnpm evals --only 1-7,12,m3     # some of them
 pnpm evals --full               # all cases on the live link's first two models (D116). Uses their quota for the day, and writes the README's table
 pnpm evals --full --resume evals/runs/<file>.json   # goes on with a run that stopped, and repeats cases without an answer
@@ -54,7 +54,7 @@ The table of the latest full run is in the [README](../README.md#evals), and its
 the closest dish (D117). The model needed as many requests for a turn as before (2.4), but each took longer (a median of 1.9 s instead of 1.5 s), so the slowdown is probably Google's, not the fixes'.
 
 **Run 3** is the first with D118. In 10 cases the dish can't be had but search names a close one. All 10 went on to a preview; none stopped after naming the dish, as 3 and 40 did in run 2. Every chat was read. After it, one
-sentence that Genie is given for a milder dish was changed, for the m2 failure below. That case was replayed three times on the live models, and the other 54 weren't run again.
+sentence that Genie is given for a milder dish was changed, for the m2 failure below. That case was replayed on the live models, three times in English and twice in Hinglish, and the other 54 weren't run again.
 
 ## Failures and what we changed
 

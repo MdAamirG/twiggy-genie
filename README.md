@@ -23,7 +23,7 @@ or Twiggy's own chat, Genie, and it finds the dish, shows the exact order and pl
 | Try | What you should see |
 |---|---|
 | Ask Genie for *"one masala dosa"*, then say *"yes"* | The search, the cart, a preview with the total and address, and an order only after the yes |
-| Ask Genie for *"peanut chikki"* | A refusal with the reason. No wording gets it into the cart |
+| Ask Genie for *"peanut chikki"* | A refusal with the reason, and safe desserts instead. No wording gets it into the cart |
 | Open the order you placed | Its status and the rider on a map, live. It arrives in 10 to 15 minutes, because time runs 3× faster |
 
 3. Or skip the browser. Get a test token and call a tool:
@@ -321,7 +321,7 @@ without a key. For Genie, put a free [Google AI Studio](https://aistudio.google.
 | `pnpm test` | All tests, about 1,400, without a network or a key |
 | `pnpm lint` and `pnpm typecheck` | The other two checks of CI |
 | `pnpm smoke` | Checks a running API as a grader would. Add an address to check a deployed one |
-| `pnpm evals --only 1-7` | Plays some of the evals on the model in `.env` |
+| `pnpm evals --full --only 1-7` | Plays some of the evals on the models of the live site. Needs the key, and uses its quota for the day |
 
 **Deployment:** a push to `main` deploys the web app to Vercel and the API to Render, which migrates and seeds its Neon database when it starts.
 The settings are in [ARCHITECTURE.md](ARCHITECTURE.md#7-deployment).
