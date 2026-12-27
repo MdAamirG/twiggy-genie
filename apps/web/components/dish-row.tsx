@@ -30,7 +30,7 @@ export function DishRow({ dishes, label, onChoose, avoiding, disabled }: RowProp
           <DishPhoto name={dish.name} sizes="192px" className="h-32 w-full rounded-none" />
           <div className="flex flex-1 flex-col gap-2 p-3">
             <div className="flex-1">
-              <h3 className="type-h4 leading-5">{dish.name}</h3>
+              <h2 className="type-h4 leading-5">{dish.name}</h2>
               <p className="type-small mt-1 text-muted-foreground">{dish.restaurant}</p>
             </div>
             <p className="type-caption flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">

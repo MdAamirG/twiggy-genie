@@ -146,4 +146,5 @@ live link.
 - The README was rewritten, with captures from the live site.
 - Deliveries take about 4 real minutes at `SIM_SPEED=12`, with at least 90 seconds to cancel (D124).
 - The web app was redesigned with one design system, light and dark (D125): landing, Quick start, shop, menu, Genie with photo cards and a side panel, checkout, groups, profile.
-- The rider drives on real roads on a 3D map (D126). The full walkthrough on the preview is in the handoff.
+- The rider drives on real roads on a 3D map (D126). Walked through on the preview at desktop and phone size, from the landing page to
+  a delivery, with voice through a stand-in for the microphone. The faster delivery and the road route were checked locally, because a preview uses the live API.
