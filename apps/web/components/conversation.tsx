@@ -166,7 +166,7 @@ function Consent({ question, disabled, onAnswer }: AnswersProps) {
 
 export const Welcome = () => (
   <div className="space-y-3">
-    <Lamp className="h-16 text-primary" />
+    <Lamp className="h-16 text-link" />
     <h2 className="type-h1">What shall we eat?</h2>
     <p className="type-lead max-w-[44ch] text-muted-foreground">Say it in English or Hinglish. You always see the exact order before it is placed.</p>
   </div>
@@ -451,7 +451,7 @@ export function Conversation({ profile }: { profile: Profile }) {
           ))}
           {busy && (
             <p role="status" className="flex animate-rise items-center gap-3 font-medium">
-              <Lamp className="h-5 animate-pulse text-primary" />
+              <Lamp className="h-5 animate-pulse text-link" />
               <span className="shimmer-text">{fetching && messages.length === 0 ? "Opening your chat…" : "Genie is working on it…"}</span>
             </p>
           )}

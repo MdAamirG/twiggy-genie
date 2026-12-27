@@ -72,7 +72,7 @@ function Connect({ request, profile }: { request: object; profile: Profile }) {
     <Page className="max-w-xl">
       <Ambient />
       <Card className="space-y-6 rounded-xl p-6 shadow-3 sm:p-8">
-        <div aria-hidden="true" className="flex items-center gap-3 text-primary">
+        <div aria-hidden="true" className="flex items-center gap-3 text-link">
           <span className="grid size-14 place-items-center rounded-lg bg-secondary">
             <Bot className="size-8" />
           </span>
@@ -88,7 +88,7 @@ function Connect({ request, profile }: { request: object; profile: Profile }) {
         <ul className="space-y-3">
           {["Search and read menus, checked against your diet and allergies", "Fill your cart, and place, track and cancel orders"].map((text) => (
             <li key={text} className="flex gap-3">
-              <Check aria-hidden="true" className="size-6 shrink-0 text-success" />
+              <Check aria-hidden="true" className="size-6 shrink-0 text-link" />
               <span>
                 <span className="sr-only">It can: </span>
                 {text}

@@ -26,7 +26,7 @@ export function Copyable({ name, text, className }: { name: string; text: string
             )
           }
         >
-          {note === "Copied" ? <Check aria-hidden="true" className="animate-pop text-success" /> : <Copy aria-hidden="true" />}
+          {note === "Copied" ? <Check aria-hidden="true" className="animate-pop text-link" /> : <Copy aria-hidden="true" />}
           <span className="sr-only">Copy the {name}</span>
         </Button>
       </div>

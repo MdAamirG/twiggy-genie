@@ -8,8 +8,8 @@ import { partOf, type Point, rideAlong } from "@/lib/ride";
 import { useDark } from "@/lib/use-dark";
 
 const STYLES = { light: "https://tiles.openfreemap.org/styles/liberty", dark: "https://tiles.openfreemap.org/styles/dark" };
-/** MapLibre can't read our tokens, so these are --primary and --card of each theme. */
-const LINE = { light: { core: "#075e66", casing: "#ffffff", glow: "#12a3a8" }, dark: { core: "#ffb074", casing: "#3b2416", glow: "#ff8a3c" } };
+/** MapLibre can't read our tokens, so these are close to --primary and --card, brighter where the map is dark. */
+const LINE = { light: { core: "#007b85", casing: "#ffffff", glow: "#12a3a8" }, dark: { core: "#3ebfc6", casing: "#12292c", glow: "#12a3a8" } };
 /** The dark style is a cold black. These warm it up to our own dark theme. */
 const WARM: Record<string, string> = { background: "#1c1612", landuse_residential: "#211a15", water: "#12303a", landcover_wood: "#1f2a1e", landuse_park: "#1f2a1e" };
 const PITCH = 55;

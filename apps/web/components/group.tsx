@@ -164,8 +164,8 @@ function GroupOf({ id, profile }: { id: string; profile: Profile }) {
               ))}
             </ul>
             {status === "open" && (
-              <span className="type-small flex items-center gap-2 font-semibold text-success">
-                <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-success" /> Live
+              <span className="type-small flex items-center gap-2 font-semibold text-link">
+                <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-link" /> Live
               </span>
             )}
           </div>
@@ -186,7 +186,7 @@ function GroupOf({ id, profile }: { id: string; profile: Profile }) {
         </EmptyState>
       )}
       {status === "ordered" && (
-        <div role="status" className="mt-6 max-w-xl animate-rise space-y-4 rounded-xl bg-success-soft p-6">
+        <div role="status" className="mt-6 max-w-xl animate-rise space-y-4 rounded-xl bg-secondary p-6">
           <p className="type-h2">{is_host ? "You have ordered" : `${host} has ordered`}</p>
           {order && <p>{order.expected_delivery_at ? `The food arrives at about ${clock(order.expected_delivery_at)}.` : "The order was cancelled since."}</p>}
           {order?.order_id && (
@@ -227,7 +227,7 @@ function GroupOf({ id, profile }: { id: string; profile: Profile }) {
   );
 }
 
-const AVATARS = ["bg-primary text-primary-foreground", "bg-highlight text-highlight-foreground", "bg-info-soft text-info", "bg-success-soft text-success", "bg-warn-soft text-warn"];
+const AVATARS = ["bg-primary text-primary-foreground", "bg-highlight text-highlight-foreground", "bg-info-soft text-info", "bg-secondary text-secondary-foreground", "bg-warn-soft text-warn"];
 const Avatar = ({ name, index }: { name: string; index: number }) => (
   <span className={cn("grid size-10 shrink-0 place-items-center rounded-full border-2 border-card font-bold", AVATARS[index % AVATARS.length])}>
     <span aria-hidden="true">{name.replace("Demo: ", "").trim()[0]?.toUpperCase() ?? "?"}</span>

@@ -211,7 +211,7 @@ const Features = () => (
       <Tile className="md:col-span-2" title="Your assistant can shop" text="Claude and ChatGPT connect with one address, and can’t place an order you haven’t seen.">
         <p className="flex items-center gap-3 rounded-lg bg-muted p-4 font-semibold">
           <Bot aria-hidden="true" className="size-6 text-link" /> Claude added 2 dishes
-          <Check aria-hidden="true" className="ml-auto size-5 text-success" />
+          <Check aria-hidden="true" className="ml-auto size-5 text-link" />
         </p>
       </Tile>
       <Tile className="md:col-span-2" title="Order as a group" text="Share a link. Everyone adds their own dishes, each checked for the person who eats it.">
@@ -272,7 +272,7 @@ const Footer = () => (
   <footer className="border-t bg-card">
     <div className={cn(WIDTH, "flex flex-wrap items-start justify-between gap-8 py-12")}>
       <div className="max-w-[46ch] space-y-2">
-        <p className="flex items-center gap-2 text-primary">
+        <p className="flex items-center gap-2 text-link">
           <Lamp className="h-8" /> <span className="type-h2">Twiggy</span>
         </p>
         <p className="text-muted-foreground">A demonstration: its restaurants, orders and deliveries are simulated, and nothing is charged.</p>

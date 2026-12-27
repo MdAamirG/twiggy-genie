@@ -14,7 +14,7 @@ export const Toaster = () => (
         toast: "glass flex w-full items-center gap-3 rounded-lg p-4 text-foreground shadow-3 sm:w-88",
         title: "font-semibold",
         description: "type-small text-muted-foreground",
-        icon: "text-success",
+        icon: "text-link",
         actionButton: "ml-auto h-9 shrink-0 cursor-pointer rounded-sm bg-primary px-3 text-sm font-semibold text-primary-foreground",
       },
     }}

@@ -85,7 +85,7 @@ export function Assistants() {
           </Card>
 
           {made && (
-            <div className="animate-rise space-y-4 rounded-lg border-2 border-success bg-success-soft p-6">
+            <div className="animate-rise space-y-4 rounded-lg border-2 border-primary bg-secondary p-6">
               <div>
                 <h3 ref={newToken} tabIndex={-1} className="type-h3">
                   Copy the token for {made.name} now

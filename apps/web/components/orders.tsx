@@ -121,7 +121,7 @@ const List = ({ id, title, orders }: { id: string; title: string; orders: Order[
                     {order.restaurant.name}
                   </Link>
                 </h3>
-                <Badge tone={order.status === "CANCELLED" ? "danger" : order.status === "DELIVERED" ? "success" : "info"}>{STATUS_NAMES[order.status]}</Badge>
+                <Badge tone={order.status === "CANCELLED" ? "danger" : order.status === "DELIVERED" ? "neutral" : "info"}>{STATUS_NAMES[order.status]}</Badge>
               </div>
               <p>{order.lines.map(({ name, quantity }) => `${quantity} × ${name}`).join(", ")}</p>
               <p className="type-small mt-1 text-muted-foreground tabular-nums">

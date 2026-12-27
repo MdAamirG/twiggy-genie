@@ -118,7 +118,8 @@ const MemoryPanel = ({ memory: { avoiding, limit, dish, usual }, profile }: { me
   <>
     <dl className="space-y-4">
       <Fact name="Always, from your profile">
-        <Tags of={[DIETS[profile.diet as keyof typeof DIETS], ...without(profile.allergens)]} tone="success" />
+        <Tags of={[DIETS[profile.diet as keyof typeof DIETS]]} tone="neutral" />
+        {profile.allergens.length > 0 && <Tags of={without(profile.allergens)} tone="success" />}
       </Fact>
       <Fact name="Said in this chat">{avoiding.length > 0 ? <Tags of={without(avoiding)} tone="warn" /> : <Nothing>No other allergies yet</Nothing>}</Fact>
       <Fact name="Most an order may cost">
@@ -140,8 +141,8 @@ const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
   </div>
 );
 const Nothing = ({ children }: { children: ReactNode }) => <span className="font-normal text-muted-foreground">{children}</span>;
-const Tags = ({ of, tone }: { of: string[]; tone: "success" | "warn" }) => (
-  <span className="flex flex-wrap gap-2">
+const Tags = ({ of, tone }: { of: string[]; tone: "neutral" | "success" | "warn" }) => (
+  <span className="mr-2 inline-flex flex-wrap gap-2">
     {of.map((tag) => (
       <Badge key={tag} tone={tone}>
         {tag}
