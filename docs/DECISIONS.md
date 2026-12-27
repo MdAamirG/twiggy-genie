@@ -1258,8 +1258,8 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 
 ### D130 · Sizes are told apart by price, then rating ✅ 27 Dec
 - **Context:** the dataset has the same dish and size more than once in a restaurant, such as two Kadai Paneer without a size, so the picker showed "Standard" twice.
-- **Decision:** one dropdown with "Standard · ₹272", and the rating where the price is the same too. Of two that agree in everything a customer can see, one is shown. The ids stay as they are, and tools still see every row.
-- **Trade-off:** the second of two exact twins can't be ordered from the menu page, only from an assistant.
+- **Decision:** one dropdown with "Standard · ₹272", and the rating where the price is the same too. Of two that even share the rating (22 cases), one is shown. The ids stay as they are, and tools still see every row.
+- **Trade-off:** the second of such twins can't be ordered from the menu page, only through Genie or an assistant. Twins never differ in diet or allergens, but 10 of the 22 differ in how spicy they are, and most by some minutes of cooking. The card always shows the facts of the one it adds.
 
 ### D131 · Guests are dared to break the rules ✅ 27 Dec
 - **Context:** the checks are the point of Twiggy, but a new guest only sees dishes that passed them.

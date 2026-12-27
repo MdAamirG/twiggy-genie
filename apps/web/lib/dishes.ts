@@ -7,7 +7,7 @@ export const sizeOf = (name: string) => SIZE.exec(name)?.[1] ?? "Standard";
 type Version = { name: string; price: number; rating: number };
 /**
  * The versions of one dish, each with a label of its own: its size and price, and its rating where the dataset has the same size at the same
- * price twice. Two that even share that look the same to anyone, so only one is offered: the one that `isTaken`, or else the first.
+ * price twice. Of two that even share that, only one is offered. Their allergens are the same: the one that `isTaken`, or else the first.
  */
 export function sizesOf<V extends Version>(versions: V[], isTaken: (version: V) => boolean) {
   const sizeAndPrice = ({ name, price }: V) => `${sizeOf(name)} · ₹${price.toLocaleString("en-IN")}`;

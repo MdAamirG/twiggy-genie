@@ -262,14 +262,16 @@ export function Conversation({ profile }: { profile: Profile }) {
   const changes = cartChanges(messages);
   useEffect(() => void refresh(), [changes, refresh]);
 
+  /** An old chat opens at its top. Once something is said, the page follows the chat. */
+  const [following, setFollowing] = useState(false);
   /** A line about each order (D79, D132). They live only on this page: the server never gets them, so they can't touch what a yes means. */
   const [news, setNews] = useState<News[]>([]);
   const orders = useActiveOrders(changes, (text, order_id) => setNews((lines) => withNews(lines, { order_id, after: messages.length, text })));
   useEffect(() => {
-    // Only for a reader at the end of the chat. Anyone reading further up stays there.
+    // Only for a reader at the end of a chat they are in. Anyone who has just opened it, or reads further up, stays there.
     const { scrollHeight, scrollTop, clientHeight } = document.documentElement;
-    if (news.length > 0 && scrollHeight - scrollTop - clientHeight < 200) end.current?.scrollIntoView({ block: "end" });
-  }, [news.length]);
+    if (following && news.length > 0 && scrollHeight - scrollTop - clientHeight < 200) end.current?.scrollIntoView({ block: "end" });
+  }, [news.length, following]);
   const newsAfter = (count: number) =>
     news.map(
       ({ after, text, order_id }) =>
@@ -283,8 +285,6 @@ export function Conversation({ profile }: { profile: Profile }) {
         ),
     );
 
-  /** An old chat opens at its top. Once something is said, the page follows the chat. */
-  const [following, setFollowing] = useState(false);
   useEffect(() => void window.scrollTo(0, 0), []);
   useEffect(() => {
     if (following && messages.length > 0) end.current?.scrollIntoView({ block: "end" });
