@@ -14,6 +14,7 @@ export { createEvalUser, evalInput, evalOutput, profileInput, profileOf, profile
 export { groupInput, groupItemInput, groupOutput, joinGroup, placeGroup, placeGroupInput, previewGroup, previewGroupInput, setGroupItem, startGroup, startGroupInput, viewGroup } from "./group.ts";
 export { approveClient, authorizeInput, approveOutput, exchangeCode, exchangeInput, readRequest, registerClient, registerInput, requestOutput } from "./oauth.ts";
 export { createLimiter } from "./limiter.ts";
+export { type Reason, type Refusal, refusalOf, type SafeDish } from "./refusal.ts";
 export { recordInjections } from "./sanitiser.ts";
 export { browseInput, browseOutput, browseRestaurants, CLOSEST, searchInput, searchOutput, searchRestaurants } from "./search.ts";
 export { suggest, suggestionInput, suggestionOutput, type Weather } from "./suggestion.ts";

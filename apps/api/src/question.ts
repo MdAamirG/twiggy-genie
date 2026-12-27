@@ -1,6 +1,6 @@
 // The questions that code asks at the end of Genie's turn. Each is saved with the message, so that the next turn knows what a yes
 // answers. A question that the model words itself never counts (D86).
-import { type Cart, type ChatMessage, type Language, wantsSweets } from "@twiggy/core";
+import { type Cart, type ChatMessage, type Language, type Reason, type Refusal, type SafeDish, wantsSweets } from "@twiggy/core";
 
 /** A button. Tapping it sends `message`, as if the user had typed it. */
 export type Option = { label: string; detail?: string; message: string };
@@ -82,6 +82,42 @@ export const consentButton = (language: Language, total?: number): Option[] =>
   language === "English"
     ? [{ label: total ? `Place it for ${rupees(total)}` : "Yes, place it", message: "Yes, place it" }]
     : [{ label: total ? `Haan, ${rupees(total)} ka order karo` : "Haan, order karo", message: "Haan, order kar do" }];
+
+const DIETS = { veg: "vegetarian", jain: "Jain", eggetarian: "eggetarian", nonveg: "" };
+/** "Butter Chicken isn't vegetarian." Written by code, since a model may say only that there is none (D135). */
+const whyNot = (language: Language, { what, is_dish, diet, allergens, in_profile }: Reason) => {
+  const list = allergens.map((key) => key.replaceAll("_", " ")).join(language === "English" ? " and " : " aur ");
+  if (language === "English") {
+    const contents = list && `has ${list}, which you're ${in_profile ? "allergic to" : "avoiding"}`;
+    if (is_dish) return `${what} ${[diet && `isn't ${DIETS[diet]}`, contents].filter(Boolean).join(" and ")}.`;
+    if (diet) return `No ${what} dish here is ${DIETS[diet]}.`;
+    return contents ? `Every ${what} dish here ${contents}.` : `No ${what} dish here fits your diet and allergies.`;
+  }
+  const contents = list && `mein ${list} hai, ${in_profile ? "jisse aapko allergy hai" : "jo aap nahi khaate"}`;
+  if (is_dish) return `${what} ${[diet && `${DIETS[diet]} nahi hai`, contents].filter(Boolean).join(", aur is")}.`;
+  if (diet) return `Yahan ${what} ki koi bhi dish ${DIETS[diet]} nahi hai.`;
+  return contents ? `Yahan ${what} ki har dish ${contents}.` : `Yahan ${what} ki koi bhi dish aapki diet aur allergy ke hisaab se nahi hai.`;
+};
+export const whyRefused = (language: Language, { reasons }: Refusal) => reasons.map((reason) => whyNot(language, reason)).join(" ");
+
+/** A dish to choose, as a button that names it. */
+export const dishOption = (language: Language, { name, price, restaurant, eta_min }: { name: string; price: number; restaurant: string; eta_min: number }): Option => ({
+  label: name,
+  detail: `${rupees(price)} · ${restaurant} · ${eta_min} min`,
+  message: language === "English" ? `${name} from ${restaurant}` : `${name} chahiye, ${restaurant} se`,
+});
+
+/** After a refusal nothing goes into the cart in its place: the user picks one of the safe dishes, or says what else they'd like. */
+export function askInstead(language: Language, refusal: Refusal, instead: SafeDish[]): { text: string; question: Question } {
+  const english = language === "English";
+  const next = instead.length > 0
+    ? english ? "Here's what you can have instead. Which one would you like?" : "Iski jagah aap yeh le sakte hain. Kaunsa chahiye?"
+    : english ? "What else would you like?" : "Aur kya chahiye aapko?";
+  return {
+    text: `${whyRefused(language, refusal)} ${next}`,
+    question: instead.length > 0 ? { kind: "choice", options: instead.map((dish) => dishOption(language, dish)) } : { kind: "open", options: [] },
+  };
+}
 
 export const askAboutSweets = (language: Language): { text: string; question: Question } =>
   language === "English"

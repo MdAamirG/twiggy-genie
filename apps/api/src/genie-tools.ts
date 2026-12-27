@@ -1,9 +1,9 @@
 // What Genie's model may do: our MCP tools, minus placing orders, plus offering a choice. The checks here are about consent. Safety
 // and prices are core's, behind /mcp.
 import type { createMCPClient } from "@ai-sdk/mcp";
-import { type Allergen, AppError, type AskUser, askUserInput, budgetFor, type Cart, chatAllergies, CLOSEST, type Context, forgetExclusions, keepExclusions, type Language, type OfferDishes, notInCart, offerDishesInput, ordersToCancel, restaurantOf, rulesOutPaneer, saidUncheckable, type SwapDish, swapDish, swapDishInput, toAllergens, type User } from "@twiggy/core";
+import { type Allergen, AppError, type AskUser, askUserInput, budgetFor, type Cart, chatAllergies, CLOSEST, type Context, forgetExclusions, keepExclusions, type Language, type OfferDishes, notInCart, offerDishesInput, ordersToCancel, type Refusal, refusalOf, restaurantOf, rulesOutPaneer, saidUncheckable, type SwapDish, swapDish, swapDishInput, toAllergens, type User } from "@twiggy/core";
 import { dynamicTool, type ToolSet } from "ai";
-import { type ActiveOrder, askForConsent, askToCancel, askToReplace, cantCheck, type Clash, type Consent, consentButton, type Placed, type Previewed, type Question, rupees } from "./question.ts";
+import { type ActiveOrder, askForConsent, askInstead, askToCancel, askToReplace, cantCheck, type Clash, type Consent, consentButton, dishOption, type Placed, type Previewed, type Question, whyRefused } from "./question.ts";
 
 type Preview = Previewed & {
   total: number;
@@ -144,10 +144,23 @@ export async function genieTools({ client, settings, user, language, now, messag
   };
   for (const output of searched) remember(output as Outputs["search_restaurants"]);
 
+  /** What the user asked for and can't have (D135). Until they have chosen something else, nothing they didn't ask for goes into the cart. */
+  let refusal: Refusal | undefined;
+  const refuse = async (query?: string) => {
+    refusal ??= await refusalOf({ ...settings, user, now: now(), source: "genie" }, message, query);
+    return refusal;
+  };
+  if (searched.some((output) => (output as Outputs["search_restaurants"]).restaurants.length === 0)) await refuse(message);
+  const REFUSED = "The app tells the user why they can't have what they asked for, and offers them safe dishes to choose from. Add nothing in its place.";
+  /** A dish that is in the cart already may still get another quantity. */
+  const isSubstitute = async (dish_id: string) => !cart.lines.some((line) => line.dish_id === dish_id) && (await refuse())?.isSubstitute(dish_id) === true;
+  const wasBlocked = (output: object) => failed(output) && ["DIET_BLOCKED", "ALLERGEN_BLOCKED"].includes(output.error.code);
+
   /** The model's replace_cart is ignored: it is true only when the user asked or agreed. */
   async function addToCart(input: { dish_id: string; quantity?: number; mode?: string }) {
     const removes = input.mode === "set" && input.quantity === 0;
     if (removes && !cart.lines.some(({ dish_id }) => dish_id === input.dish_id)) return notInCart(input.dish_id, cart.lines).toJSON();
+    if (!removes && (await isSubstitute(input.dish_id))) return failure("ASK_FIRST", REFUSED);
     const to = removes ? undefined : await restaurantOf(db, input.dish_id);
     const replace_cart = to !== undefined && (allowed === true || allowed === to);
     if (to && cart.lines.length === 0 && kept.restaurant && (kept.restaurant.id === to || !replace_cart)) {
@@ -158,6 +171,7 @@ export async function genieTools({ client, settings, user, language, now, messag
     }
     const output = await run("add_to_cart", { ...input, replace_cart });
     if (failed(output)) {
+      if (wasBlocked(output)) await refuse();
       if (output.error.code === "DIFFERENT_RESTAURANT") asked = askToReplace(language, output.error.details as Clash, input.quantity ?? 1, missing);
       return output;
     }
@@ -178,13 +192,17 @@ export async function genieTools({ client, settings, user, language, now, messag
   /** In one step, so that the model can't put the new dish in and leave the old one there (D96). */
   async function swap({ old_dish_id, new_dish_id }: SwapDish) {
     const old = cart.lines.find(({ dish_id }) => dish_id === old_dish_id);
+    if (await isSubstitute(new_dish_id)) return failure("ASK_FIRST", REFUSED);
     const to = await restaurantOf(db, new_dish_id);
     // Then it isn't a swap but another cart, and that is the user's to decide (G-CART).
     if (old && to && to !== cart.restaurant!.id) return addToCart({ dish_id: new_dish_id, quantity: old.quantity });
     try {
       return changed(await swapDish({ ...settings, user, now: now(), source: "genie" }, { old_dish_id, new_dish_id, exclude_allergens: allergies.known }));
     } catch (error) {
-      if (error instanceof AppError) return error.toJSON();
+      if (error instanceof AppError) {
+        if (wasBlocked(error.toJSON())) await refuse();
+        return error.toJSON();
+      }
       throw error;
     }
   }
@@ -200,12 +218,7 @@ export async function genieTools({ client, settings, user, language, now, messag
       const next = others.length > 0 ? `Offer different dishes: the search also returned ${others.slice(0, 5).join(", ")}.` : "There is nothing to choose, so don't ask: add the best one.";
       return failure("VALIDATION_ERROR", `These are all ${only}. ${next}`);
     }
-    const options = dishes.map(({ name, price, restaurant, eta_min }) => ({
-      label: name,
-      detail: `${rupees(price)} · ${restaurant} · ${eta_min} min`,
-      message: `${name} ${language === "English" ? "from" : "chahiye,"} ${restaurant}${language === "English" ? "" : " se"}`,
-    }));
-    asked = { text: question, question: { kind: "choice", options } };
+    asked = { text: question, question: { kind: "choice", options: dishes.map((dish) => dishOption(language, dish)) } };
     return { offered: dishes };
   }
 
@@ -241,6 +254,9 @@ export async function genieTools({ client, settings, user, language, now, messag
     if (allergies.known.length + allergies.unknown.length > before.known.length + before.unknown.length) preview = undefined;
   }
 
+  /** From the cart's restaurant if there is one, and for what is left of the budget. */
+  const instead = () => refusal!.instead({ restaurant: cart.restaurant?.id, most: Math.min(user.default_budget ?? Infinity, budgetFor(written, passedBudget) ?? Infinity) - cart.total });
+
   /** The question that must follow every preview. */
   const consentTo = ({ confirmation_id, total, expires_in_s, needs_acknowledgement }: Preview) => ({
     text: [cantCheck(language, allergies.unknown), askForConsent(language, total)].filter(Boolean).join(" "),
@@ -251,9 +267,12 @@ export async function genieTools({ client, settings, user, language, now, messag
     },
   });
 
+  /** Whether the user must answer first. After a refusal the model goes on only if they asked for something else as well. */
+  const isAsking = () => asked !== undefined || refusal?.wants_more === false;
+
   async function call(name: string, input: object): Promise<object> {
     // Calls made in the same step as a question would act before the user has answered it.
-    if (asked) return failure("WAITING_FOR_USER", "The user is being asked a question. Wait for the answer.");
+    if (isAsking()) return failure("WAITING_FOR_USER", "The user is being asked a question. Wait for the answer.");
     if (USE_ALLERGIES.has(name)) await learn((input as { exclude_allergens?: string[] }).exclude_allergens ?? []);
     if (name === "add_to_cart") return addToCart(input as { dish_id: string });
     if (name === "swap_dish") return swap(input as SwapDish);
@@ -271,6 +290,8 @@ export async function genieTools({ client, settings, user, language, now, messag
       // Only in the user's own words, or a guess of the model's would be called missing.
       if (query && restaurants.length === 0 && excluded_summary.count === 0 && message.toLowerCase().includes(query.toLowerCase())) missing = query;
       remember(output as Outputs["search_restaurants"]);
+      // Even if the model has left the allergy or the diet to the search, which then says only that nothing matches.
+      if (restaurants.length === 0 && (await refuse(query))) return { ...output, hint: REFUSED };
     }
     return output;
   }
@@ -313,12 +334,18 @@ export async function genieTools({ client, settings, user, language, now, messag
     toCancel: toCancel.ids,
     run,
     consentTo,
-    isAsking: () => asked !== undefined,
+    isAsking,
     /** Whether a reply now would only name the closest dish and leave the user nothing to answer (D118). */
-    isDeadEnd: () => closest && !unseen && !preview && !asked,
+    isDeadEnd: () => closest && !unseen && !preview && !asked && !refusal,
     /** Whether the cart has changed and code must still show a preview of it, which saves the model a request (D92). */
     needsPreview: () => unseen,
     /** What code asks now: about the cart or a choice, or else for consent to the preview, if that is still what the cart holds. */
-    question: () => asked ?? preview,
+    question: () => {
+      if (!refusal) return asked ?? preview;
+      if (asked) return { ...asked, text: `${whyRefused(language, refusal)} ${asked.text}` };
+      return askInstead(language, refusal, instead());
+    },
+    /** What the page shows as cards, if the question is code's own after a refusal. */
+    instead: () => (refusal && !asked ? instead() : []),
   };
 }

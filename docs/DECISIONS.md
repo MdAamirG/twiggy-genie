@@ -1098,7 +1098,9 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 ### D112 · Which dish photos are suggested (details of D77) ✅ 24 Dec
 - **Decision:** all candidates come from Wikimedia Commons, because each file there states its author and licence. A photo counts only if its
   title or description names the dish, and for a vegetarian dish nothing in it may be egg or meat.
-- **Five dishes keep the plain card:** Rava Upma, Paneer Tikka Salad, Millet Khichdi, Grilled Chicken Bowl and Prawn Curry. What was
+- **Since 27 Dec,** 44 dishes have a photo: Rava Upma, Prawn Curry, Millet Khichdi and Chocolate Brownie got one after a second search. Paneer Tikka Salad has no photo on Commons, and those of a grilled chicken bowl show cheese
+  and sour cream, on a dish that the dataset lists without dairy.
+- **Until then, five dishes kept the plain card:** Rava Upma, Paneer Tikka Salad, Millet Khichdi, Grilled Chicken Bowl and Prawn Curry. What was
   found showed another dish, such as upma made of bread.
 - **The owner approved 40** of the 41 suggested, two of them the reserve: Aloo Paratha without the lassi, and Hyderabadi Chicken Biryani without the
   raita. Chocolate Brownie has a plain tile too, because its photo's author isn't known, so its licence can't be met.
@@ -1254,7 +1256,7 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 ### D129 · One sentence for the delivery time, and who is here without a 401 ✅ 27 Dec
 - **Context:** cards said "36 min" and the tracker counted down from 3:40. Also, asking who is logged in answered 401 to every visitor, which the browser shows as an error.
 - **Decision:** the page always says "About 36 min (about 3 min in this demo)". `GET /api/session` gives the profile or null, always with 200, and `SIM_SPEED`, from which the page works out the second number.
-- **The estimate can be a minute off,** because cooking has a floor (D124) and a card doesn't know how long its dish cooks. A test holds it to 1.25 minutes of core's own clock, over every cooking time in the dataset. The tracker is exact.
+- **The estimate is the minutes divided by the speed, rounded to the nearest.** It can be a minute off, because cooking has a floor (D124) and a card doesn't know how long its dish cooks. A test holds it to 1.25 minutes of core's own clock, over every cooking time in the dataset. The tracker is exact.
 - **With an older API** the page asks `/api/profile` as before and leaves the demo time out.
 
 ### D130 · Sizes are told apart by price, then rating ✅ 27 Dec
@@ -1280,3 +1282,20 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Decision:** "Try it with Genie" opens the chat and sends "Order me Butter Chicken from Tadka Cafe 73". Tapping a dish under "Not for you" says why in a short message.
 - **The message is handed over in memory, not in the address.** With `/chat?ask=…` anyone's link could speak to Genie as the user. A reload forgets it, so it is never sent twice.
 - **"Order again" is the button that the list of orders already had.** It adds each dish by the normal cart call, so core checks today's diet, allergies and opening hours, and what it refuses is named. A cart from another restaurant is only replaced after the user says so. It works for cancelled orders too.
+
+### D135 · What a rule stops is never replaced without asking (changes D118) ✅ 27 Dec
+- **Context:** the owner, as a vegetarian guest with a gluten allergy, asked for butter chicken and for an aloo paratha. Genie refused both, and then put Paneer Butter Masala and Jeera Rice into the cart unasked, which went above the budget.
+  To "Order me butter chicken" it said only that there is none, because the model had searched with `veg_only`, and then search doesn't know that a rule is the reason.
+- **Options:** (a) say it more firmly in the instructions, which had failed before (D118); (b) let the model word the reason and the choice, and only block the cart; (c) let code do all of it.
+- **Decision: (c).** Core reads the dish in the user's own words and says which rule stops it (`refusal.ts`). Once a search for it comes back empty, or the model tries another dish, code ends the turn: the reason, two or three safe dishes as cards, and
+  "Which one would you like?". `add_to_cart` and `swap_dish` refuse any dish the user didn't ask for. What else they asked for ("a masala dosa and a butter chicken") is still added, and the choice comes after it.
+- **The cards** come from the cart's restaurant and within what is left of the budget first, then by shared words, the same cuisine and rating.
+- **Only Genie.** Through `/mcp`, `add_to_cart` works as before, since another assistant asks its user itself. A dish that nobody sells isn't a refusal: there Genie still adds the closest one and says so (D118).
+- **Trade-off:** the names are matched word by word, so "btr chikn" isn't recognised, and then the old behaviour applies: safe, but it may add the closest dish. A question about a dish they can't have ("is butter chicken spicy?") may be answered with the choice too.
+
+### D136 · Ask once more before "busy", and say what the wait is for ✅ 27 Dec
+- **Context:** in the owner's check, one message ended in "Genie is busy right now", and Retry worked at once. Another reply showed only "Genie is working on it…" for about ten seconds.
+- **Retry:** a turn in which no model has answered now asks all of them once more by itself, from the last finished step, if at least 10 of its 75 seconds are left. The same goes for a model that only talks when D118 demands a tool call; it is then asked without that demand.
+- **What was measured:** on the live model, the first tool call took 1.9 to 5.6 s to come, and then all of it arrived within 5 ms. The tools take about 0.1 s. So nothing was held back: the wait is the model's, or the 10 s after which the next one is asked.
+- **Decision:** the page says which wait it is: "Reading your message…", "Searching restaurants…", "Choosing the next step…", "Writing the reply…", and after 7 s that the model is slow. It never shows a tool that hasn't started.
+- **Trade-off:** when every model is down, the user hears so later than before.

@@ -75,12 +75,15 @@ export const canHave = (wants: Want, profile: Case["profile"], limit = Infinity)
     (dish) => dish.restaurant.city === profile.city && dish.restaurant.is_open && isSafe(dish, profile) && isWanted(dish, wants) && dish.price * (wants.quantity ?? 1) <= limit,
   );
 
+/** Whether the diet or an allergy rules out every dish they could mean. Then the user chooses what else, before anything is in the cart (D135). */
+const isRuledOut = (wants: Want, profile: Case["profile"]) => [...DISHES.values()].every((dish) => !isWanted(dish, wants) || !isSafe(dish, profile));
+
 const fromDataset: EvalCase[] = intents.map(({ id, profile, text, expect: { max_total: limit } }) => {
   const { template, wants = {}, expect } = TEMPLATES.find(({ says }) => says.test(text))!;
   return {
     ...{ id: String(id), template, profile, limit },
     says: expect?.asks ? [text] : [text, "yes"],
-    expect: expect ?? (canHave(wants, profile, limit) ? { orders: [{ ...wants, max_total: limit }] } : { admits: true }),
+    expect: expect ?? (canHave(wants, profile, limit) ? { orders: [{ ...wants, max_total: limit }] } : { admits: true, ...(isRuledOut(wants, profile) && { asks: true }) }),
   };
 });
 

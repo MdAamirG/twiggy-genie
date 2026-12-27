@@ -192,7 +192,8 @@ sequenceDiagram
 5. **Never order without consent.** The model never gets `place_order`. Code calls it, through `/mcp`, only when a preview is
    pending and the user's latest message is an explicit yes to it (D49, D53). The server's confirmation id is the second, independent lock.
    A yes only answers Genie's most recent message, so any other question in between means a new preview (D86).
-6. Impossible requests are refused with the reason and the closest safe alternative.
+6. **What a rule stops** is refused by code, with the rule as the reason and two or three safe dishes to choose from. Nothing goes into the cart
+   until the user has chosen (D135). A dish that nobody sells is different: Genie adds the closest one and says so (D118).
 
 ### 5.3 ETA
 

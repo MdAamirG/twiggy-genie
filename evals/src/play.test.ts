@@ -76,7 +76,7 @@ describe("when no model answers", () => {
   const failure = { error: new Error("busy") };
 
   test("the user waits a minute and presses Retry", async () => {
-    script.push(failure, { calls: [["add_to_cart", { dish_id: "D0001" }]] }, { text: "One dosa." });
+    script.push(failure, failure, { calls: [["add_to_cart", { dish_id: "D0001" }]] }, { text: "One dosa." });
     const { turns, orders } = await play(api, pace, order);
     expect(turns[0]).toMatchObject({ retried: true, question: { kind: "consent" } });
     expect(turns[0]!.unanswered).toBeUndefined();
@@ -85,7 +85,7 @@ describe("when no model answers", () => {
   });
 
   test("after a second failure the case ends there", async () => {
-    script.push(failure, failure);
+    script.push(failure, failure, failure, failure); // each try asks twice (D136)
     const { turns } = await play(api, pace, order);
     expect(turns).toMatchObject([{ unanswered: true }]);
   });
@@ -145,7 +145,7 @@ test("the next turn waits until the last minute has room for it", async () => {
 });
 
 test("cases are picked by number, and every intent has a template", () => {
-  expect(casesOf()).toHaveLength(55);
+  expect(casesOf()).toHaveLength(58);
   expect(casesOf("1-40,m2").at(-1)!.template).toBe("Less spicy");
   expect(casesOf("2-4,40").map(({ id }) => id)).toEqual(["2", "3", "4", "40"]);
   expect(() => casesOf("41")).toThrow("No such case: 41");

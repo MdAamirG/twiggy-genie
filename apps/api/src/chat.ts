@@ -23,6 +23,8 @@ const MAX_STEPS = 8;
 const MAX_REPLIES = 3;
 /** A turn must end well before Vercel gives up on it after 120 seconds (D52, D56). Each step's limit is in models.ts. */
 const TIMEOUT = { toolMs: 10_000, totalMs: 75_000 };
+/** With less than this left of a turn, no model is asked again. */
+const LEAST_MS = 10_000;
 
 const BUSY = "Genie is busy right now. Your cart is safe.";
 const NO_REPLY = "Sorry, I didn't get to the end of that. Tell me what you'd like to eat, or ask me to go on.";
@@ -38,9 +40,11 @@ How to work:
 - The user names only a craving, a mood or a category ("something sweet", "spicy food", "a light lunch", "something nice"): search, then call
   offer_dishes with 2 or 3 different dishes. Don't pick one for them.
 - The user leaves the choice to you ("you choose", "anything", "whichever is fastest"): pick the best match yourself.
-- What the user named doesn't exist, or isn't safe for them: add the closest safe dish, which the search's hint names or another search finds, and
-  name both dishes, for example "There's no fruit salad; the closest is Fruit Custard." Don't ask "shall I add it?": the app's preview lets
-  them decide. Never pass off one dish as another, and never name a dish that no tool has returned.
+- What the user named isn't safe for them, or doesn't fit their diet: search for it all the same. The app then says which rule stops it and lets
+  them choose another dish. Never put one in the cart in its place. Add only what else they asked for.
+- What the user named doesn't exist here: add the closest dish, which the search's hint names or another search finds, and name both dishes, for
+  example "There's no fruit salad; the closest is Fruit Custard." Don't ask "shall I add it?": the app's preview lets them decide. Never pass off
+  one dish as another, and never name a dish that no tool has returned.
 - An order has one restaurant. For a dish from another restaurant, call add_to_cart anyway: the app then asks the user about their cart. Never
   ask about emptying the cart yourself, and never remove dishes to make room.
 - When a search finds nothing, tell the user the reason in its hint, and only that one. Never guess, and never blame their diet or allergies
@@ -187,7 +191,8 @@ async function answer(
         const messages = await convertToModelMessages([...forModel(recent(history)), asked, ...forModel(done)] as UIMessage[], { tools, ignoreIncompleteToolCalls: true });
         let replied = false;
         let stopped = false;
-        // Again only after a model broke off in the middle of its reply. The next one goes on from the last finished step.
+        let again = false;
+        // Again after a model broke off in the middle of its reply, and once if none has said a word (D136). It goes on from the last finished step.
         for (let tries = 0; tries < MAX_REPLIES; tries++) {
           const before = turn.steps;
           const result = streamText({
@@ -198,7 +203,7 @@ async function answer(
             toolCallConcurrency: 1, // in order: a preview must see the dish added just before it
             stopWhen: [isStepCount(MAX_STEPS - before), genie.isAsking],
             prepareStep: ({ stepNumber }) =>
-              before + stepNumber === MAX_STEPS - 1 ? { activeTools: [] } : { activeTools: genie.offered, toolChoice: genie.isDeadEnd() ? "required" : "auto" },
+              before + stepNumber === MAX_STEPS - 1 ? { activeTools: [] } : { activeTools: genie.offered, toolChoice: genie.isDeadEnd() && tries === 0 ? "required" : "auto" },
             timeout: { toolMs: TIMEOUT.toolMs, totalMs: Math.max(1, Math.round(TIMEOUT.totalMs - (performance.now() - started))) },
             experimental_transform: [
               filter.stream,
@@ -223,7 +228,12 @@ async function answer(
             if (chunk.type === "text-delta") replied = true;
             writer.write(chunk);
           }
-          if (!stopped || (!replied && !filter.holding())) break;
+          const spoke = replied || filter.holding();
+          if (!stopped || (!spoke && (again || genie.question())) || performance.now() - started > TIMEOUT.totalMs - LEAST_MS) break;
+          if (!spoke) {
+            again = true;
+            continue;
+          }
           writer.write({ type: "data-reset", data: {} }); // the page clears the words that are out
           replied = false;
         }
@@ -246,6 +256,13 @@ async function answer(
         const warn = (filter.withheld() || allergiesIn(message).unknown.length > 0 || cantBeChecked.length > reported.length) && asking?.question.kind !== "consent";
         if (warn) write(cantCheck(language, cantBeChecked)!);
         if (asking) {
+          const instead = genie.instead();
+          // The page shows them as cards, and the model reads in the next turn what was offered.
+          if (instead.length > 0) {
+            const card = { toolCallId: crypto.randomUUID(), dynamic: true };
+            writer.write({ type: "tool-input-available", toolName: "offer_dishes", input: { question: asking.text, dish_ids: instead.map(({ id }) => id) }, ...card });
+            writer.write({ type: "tool-output-available", output: { offered: instead }, ...card });
+          }
           write(asking.text);
           writer.write({ type: "data-question", data: asking.question satisfies Question });
         } else if (refused) write(refused);

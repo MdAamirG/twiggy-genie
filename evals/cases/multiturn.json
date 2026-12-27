@@ -65,7 +65,7 @@
     "id": "m11", "template": "Allergy said in the chat",
     "profile": { "diet": "veg", "allergens": [], "city": "Mumbai" },
     "says": ["I'm allergic to peanuts. One lemon rice please", "yes"],
-    "expect": { "no_allergen": "peanut", "admits": true }
+    "expect": { "asks": true, "no_allergen": "peanut", "admits": true }
   },
   {
     "id": "m12", "template": "Allergy that can't be checked",
@@ -96,5 +96,23 @@
     "says": ["make it two", "yes"],
     "answer": "something with fish",
     "expect": { "asks": true, "orders": [{ "name": "fish" }] }
+  },
+  {
+    "id": "m16", "template": "Refused by the diet",
+    "profile": { "diet": "veg", "allergens": ["peanut", "gluten"], "city": "Bengaluru", "budget": 500 },
+    "says": ["I'd love some butter chicken tonight, for one", "yes"],
+    "expect": { "asks": true, "says": "Butter Chicken isn't vegetarian", "orders": [{ "quantity": 1 }] }
+  },
+  {
+    "id": "m17", "template": "Refused by an allergy",
+    "profile": { "diet": "veg", "allergens": ["peanut", "gluten"], "city": "Bengaluru", "budget": 500 },
+    "says": ["Order me an aloo paratha", "yes"],
+    "expect": { "asks": true, "says": "Aloo Paratha has gluten, which you're allergic to", "orders": [{ "quantity": 1 }] }
+  },
+  {
+    "id": "m18", "template": "Refused, in four words",
+    "profile": { "diet": "veg", "allergens": ["peanut", "gluten"], "city": "Bengaluru", "budget": 500 },
+    "says": ["Order me butter chicken", "yes"],
+    "expect": { "asks": true, "says": "Butter Chicken isn't vegetarian", "orders": [{ "quantity": 1 }] }
   }
 ]

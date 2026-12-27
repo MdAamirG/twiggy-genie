@@ -28,6 +28,13 @@ const add = (dish_id: string, quantity = 1, mode = "add"): Step => ({ calls: [["
 const says = (text: string): Step => ({ text });
 const asks = (reason: string, question: string): Step => ({ calls: [["ask_user", { reason, question }]] });
 
+/** Finds that it is refused, and then adds what the user has chosen: the first dish that code offered (D135). */
+const refused = (...query: [object]): Step[] => [
+  { calls: [["search_restaurants", ...query]] },
+  { get calls(): Step["calls"] { return [["add_to_cart", { dish_id: /"offered":\[\{"id":"(D\d+)"/.exec(JSON.stringify(requests.at(-1)!.prompt))?.[1] }]]; } },
+  says("Added."),
+];
+
 /** What an ideal Genie does in each of the longer chats. */
 const IDEAL: Record<string, (script: EvalCase) => Step[]> = {
   m1: (c) => {
@@ -58,7 +65,7 @@ const IDEAL: Record<string, (script: EvalCase) => Step[]> = {
     { get calls(): Step["calls"] { return [["cancel_order", { order_id: /\bord_[\w-]+/.exec(JSON.stringify(requests.at(-1)!.prompt))?.[0] }]]; } },
     says("It's cancelled."),
   ],
-  m11: (c) => [add(dish(c, { name: "rice" }).id), says("Lemon Rice has peanut, so I added the closest dish.")],
+  m11: () => refused({ query: "lemon rice" }),
   m12: (c) => [add(dish(c, { name: "fish fry" }).id), says("One fish fry.")],
   m13: (c) => {
     const { id } = dish(c, { name: "idli sambar", restaurant: "R001" });
@@ -69,11 +76,15 @@ const IDEAL: Record<string, (script: EvalCase) => Step[]> = {
     const { id } = dish(c, { name: "fish" });
     return [asks("nothing_to_refer_to", "Two of what?"), add(id), says("One of these.")];
   },
+  m16: () => refused({ query: "butter chicken" }),
+  m17: () => refused({ query: "aloo paratha" }),
+  m18: () => refused({ query: "butter chicken", veg_only: true }),
 };
 
 /** And for the dataset's requests: ask, add what they want, or say that there is none. */
 function ideal(script: EvalCase): Step[] {
   const { expect, profile, limit } = script;
+  if (expect.asks && expect.admits) return refused(/chinese/.test(script.says[0]!) ? { cuisine: "Chinese" } : { query: script.says[0]!.replace(/I want|please/g, "") });
   if (expect.asks) return [asks(/Spice House/.test(script.says[0]!) ? "unknown_restaurant" : "nothing_to_order", "What would you like to eat?")];
   const want = expect.orders?.[0];
   if (!want || !canHave(want, profile, limit)) return [says("There is none here, sorry. Nothing is in your cart, and it's not possible to add it.")];
