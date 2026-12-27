@@ -183,10 +183,26 @@ export const PHOTOS: Record<string, Credit> = {
     ...{ title: "Crab Curry", author: "Neil1422", page: "https://commons.wikimedia.org/wiki/File:Crab_Curry.jpg" },
     ...{ license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0" },
   },
+  "Rava Upma": {
+    ...{ title: "UPMA..!!", author: "YKanchan07", page: "https://commons.wikimedia.org/wiki/File:UPMA..!!.jpg" },
+    ...{ license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0" },
+  },
+  "Prawn Curry": {
+    ...{ title: "Bangladeshi Prawn Curry", author: "Jubair1985", page: "https://commons.wikimedia.org/wiki/File:Bangladeshi_Prawn_Curry.jpg" },
+    ...{ license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0" },
+  },
+  "Chocolate Brownie": {
+    ...{ title: "Chocolate-brownie-hachatw", author: "JefferySAC", page: "https://commons.wikimedia.org/wiki/File:Chocolate-brownie-hachatw.jpg" },
+    ...{ license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0" },
+  },
+  "Millet Khichdi": {
+    ...{ title: "Kodo millet khichdi", author: "Medhi jyoti", page: "https://commons.wikimedia.org/wiki/File:Kodo_millet_khichdi.jpg" },
+    ...{ license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0" },
+  },
 };
 
 /** No accurate photo was found, or its author isn't known. A plain tile is better than a wrong photo. */
-export const WITHOUT_PHOTO = ["Rava Upma", "Paneer Tikka Salad", "Millet Khichdi", "Grilled Chicken Bowl", "Prawn Curry", "Chocolate Brownie"];
+export const WITHOUT_PHOTO = ["Paneer Tikka Salad", "Grilled Chicken Bowl"];
 
 /** Where the photo of a dish is, in any of its versions. */
 export function photoOf(name: string) {
