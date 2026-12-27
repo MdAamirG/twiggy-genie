@@ -23,6 +23,14 @@ const YES = new Set([
 /** Whether the whole message is a yes (D49). "ok" isn't, and neither is anything with more to say. */
 export const isYes = (message: string) => YES.has(plain(message, knownInLatin));
 
+const NO = new Set([
+  ...["no", "nope", "no thanks", "no thank you", "not now", "leave it", "no leave it", "dont", "dont order", "dont order it", "dont place it", "no dont", "👎"],
+  ...["nahi", "nahin", "ji nahi", "nahi ji", "abhi nahi", "nahi abhi nahi", "nahi chahiye", "rehne do", "nahi rehne do", "mat karo", "nahi mat karo", "order mat karo"],
+]);
+
+/** Whether the whole message only turns a preview down (D123). With anything more to say, or with "cancel" in it, it isn't. */
+export const isNo = (message: string) => NO.has(plain(message, knownInLatin));
+
 const CHANGE_RESTAURANT = [
   /\b(change|switch)( to)?( the| my| a)?( different| another| other| new)? (restaurant|place)\b/,
   /\b(different|another|dusr[aei]) (restaurant|place)\b/,
@@ -60,7 +68,7 @@ const HINDI = new Set(
   (
     "hai hain nahi nahin kuch kuchh mujhe muje chahiye chaiye karo kardo karna karke haan bhai yaar meetha mithai teekha tikha " +
     "mangwa mangwao mangao manga bhej bhejo khana khane khaana aur wala wali wale kya kaise kitna kitne kitni kab kahan " +
-    "ka ki ke ko se bhi mat bina dena dedo accha acha theek thik jaldi zyada thoda thodi abhi mera meri mere hum aap yeh woh " +
+    "ka ki ke ko se bhi mat bina dena dedo rehne accha acha theek thik jaldi zyada thoda thodi abhi mera meri mere hum aap yeh woh " +
     "hoga lagega raha rahi rahe sakte koi sab ek dusra dusre badlo badal kar isko usko hata hatao itna itni itne"
   ).split(" "),
 );

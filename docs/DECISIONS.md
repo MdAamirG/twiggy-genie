@@ -1198,3 +1198,11 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **Open registration can't fill the database:** 100 a day per IP address, and an assistant that no user agreed to is forgotten after a day.
 - **Two addresses:** a client compares the metadata with the address it used, so each address describes itself. The Vercel proxy adds `?via=web`, and hosts are never read from a request.
 - **Trade-off:** no expiry and no refresh tokens, which the spec recommends but doesn't require. A stolen token works until it is revoked. A failed request is explained on our page, not sent back to the assistant.
+
+### D123 · Code answers a plain no to a preview ✅ 27 Dec
+- **Context:** on the live site, "nahi, rehne do" after a preview got "Theek hai, order cancel kar diya hai". Nothing had been ordered from that preview, and an earlier order was still on its way, so the user could
+  think that one was cancelled. It wasn't.
+- **Options:** (a) one more instruction for the model; (b) code answers, as it does a yes (D53). **Decision: (b),** from a fixed list of whole messages such as "no", "leave it" and "nahi, rehne do". The reply says that it
+  wasn't ordered and is still in the cart. The preview's question is then closed, so a later "yes" orders nothing (D86).
+- **A longer refusal still goes to the model,** which is now told that the preview wasn't ordered and never to call it cancelled. "Cancel" after a preview works as before: code asks about the earlier order (D87).
+- **Trade-off:** the model could still use the wrong word in a longer reply. It can't cancel anything by saying so, because `cancel_order` needs the user's own request (G-CANCEL).

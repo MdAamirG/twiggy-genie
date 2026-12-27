@@ -1,5 +1,5 @@
 import { createMCPClient } from "@ai-sdk/mcp";
-import { ALLERGEN_WORDS, allergiesIn, AppError, asksForMilder, asksForUsual, asksToChangeRestaurant, type Cart, chatAllergies, type ChatMessage, isYes, type Language, languageOf, leavesChoice, openChat, saveMessage, type Turns, type User, usualOrder, wantsSweets } from "@twiggy/core";
+import { ALLERGEN_WORDS, allergiesIn, AppError, asksForMilder, asksForUsual, asksToChangeRestaurant, type Cart, chatAllergies, type ChatMessage, isNo, isYes, type Language, languageOf, leavesChoice, openChat, saveMessage, type Turns, type User, usualOrder, wantsSweets } from "@twiggy/core";
 import {
   consumeStream,
   convertToModelMessages,
@@ -16,7 +16,7 @@ import {
   type UIMessageStreamWriter,
 } from "ai";
 import { type ChatSettings, failed, genieTools, withoutSize } from "./genie-tools.ts";
-import { type ActiveOrder, arrivalOf, askAboutSweets, askAgain, cantCheck, CODE_CALL, type Consent, consentButton, describeOrder, forModel, lastQuestion, noted, notOrdered, ordered, plainQuestion, previewedAgain, type Question, recent, rupees, wantedSweets } from "./question.ts";
+import { type ActiveOrder, arrivalOf, askAboutSweets, askAgain, cantCheck, CODE_CALL, type Consent, consentButton, describeOrder, forModel, lastQuestion, noted, notOrdered, ordered, plainQuestion, previewedAgain, type Question, recent, rupees, turnedDown, wantedSweets } from "./question.ts";
 
 const MAX_STEPS = 8;
 /** One for each model (D35). */
@@ -125,6 +125,11 @@ async function answer(
     execute: async ({ writer }) => {
       writer.write({ type: "start", messageMetadata: { chat_id } });
       const write = (text: string) => writeText(writer, text);
+      if (last?.kind === "consent" && isNo(message)) {
+        write(turnedDown(language));
+        writer.write({ type: "finish" });
+        return;
+      }
       const client = await createMCPClient({
         transport: { type: "http", url: "http://twiggy.internal/mcp", headers: { Authorization: `Bearer ${token}` }, fetch: mcp },
       });
@@ -174,7 +179,7 @@ async function answer(
             ? [`- The user has just agreed to empty the cart for ${agreed.quantity} × ${agreed.dish_id}. Add it now, then reply.${usual?.lines.some(({ dish_id }) => dish_id === agreed.dish_id) ? " If they had asked for their usual, add the rest of it too." : ""}`]
             : []),
           ...(last?.kind === "open" ? ["- You asked a question last time, so don't ask another one like it, in any words. If this answer names a dish, add the best match. If it is a craving or a category, call offer_dishes. If they no longer want anything, add nothing."] : []),
-          ...(last?.kind === "consent" ? ["- The app has shown a preview of this cart and has asked whether to place the order. They haven't said yes."] : []),
+          ...(last?.kind === "consent" ? ["- The app has shown a preview of this cart and has asked whether to place the order. They haven't said yes, so it hasn't been ordered. If they don't want it, say that it wasn't ordered, and never that an order was cancelled."] : []),
           ...(last?.kind === "cancel" && genie.toCancel.length === 1 ? [`- The user has just agreed to cancel order ${genie.toCancel[0]}. Call cancel_order for it now.`] : []),
         ];
         // Beside the message, because with an instruction further up a small model went on in the language of its last reply.

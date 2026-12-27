@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { allergiesIn, asksForMilder, asksForUsual, asksToChangeRestaurant, budgetFor, chatAllergies, limitIn, ordersToCancel, isYes, languageOf, leavesChoice, wantsSweets } from "./message.ts";
+import { allergiesIn, asksForMilder, asksForUsual, asksToChangeRestaurant, budgetFor, chatAllergies, limitIn, ordersToCancel, isNo, isYes, languageOf, leavesChoice, wantsSweets } from "./message.ts";
 
 describe("what counts as a yes (D49)", () => {
   test.each(["yes", "Yes!", " YES. ", "yep", "yeah", "yes please", "Yes, please", "yes, place it", "haan", "ha ji", "Haan, kar do", "theek hai", "kar do", "ok do it", "go ahead", "place it", "order it", "confirm", "👍", "👍🏽"])(
@@ -11,6 +11,23 @@ describe("what counts as a yes (D49)", () => {
     "%j isn't",
     (message) => expect(isYes(message)).toBe(false),
   );
+});
+
+describe("what counts as a no to a preview (D123)", () => {
+  test.each(["no", "No!", "nope", "no thanks", "No, thank you", "not now", "leave it", "no, leave it", "don't order it", "nahi", "Nahi, rehne do", "rehne do", "nahi chahiye", "abhi nahi", "mat karo", "नहीं", "नहीं, रहने दो", "रहने दो"])(
+    "%j is one",
+    (message) => {
+      expect(isNo(message)).toBe(true);
+      expect(isYes(message)).toBe(false);
+    },
+  );
+
+  test.each(["yes", "ok", "", "no, make it two", "no onions", "no, cancel that", "cancel it", "cancel my order", "nahi, ek aur", "not spicy", "नहीं, दो कर दो"])("%j isn't: it says more, or something else", (message) => expect(isNo(message)).toBe(false));
+
+  test("is answered in its own language", () => {
+    expect(["rehne do", "nahi", "mat karo", "रहने दो"].map(languageOf)).toEqual(["Hinglish", "Hinglish", "Hinglish", "Hinglish"]);
+    expect(["no", "leave it"].map(languageOf)).toEqual(["English", "English"]);
+  });
 });
 
 describe("who may empty a cart from another restaurant: a user who asks for it", () => {

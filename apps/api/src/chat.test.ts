@@ -1036,11 +1036,45 @@ describe("G-CONSENT: code places the order, only after a yes to the question ask
     expect((await say(hinglish.user, "haan", hinglish.chat_id)).text).toMatch(new RegExp(`Order ho gaya.*${time}`));
   });
 
-  test.each(["ok", "yes but make it two", "yes, but no onions", "is it spicy?", "no", "हाँ पर दो कर दो", "नहीं", "हान"])("%j places nothing", async (message) => {
+  test.each(["ok", "yes but make it two", "yes, but no onions", "is it spicy?", "हाँ पर दो कर दो", "हान"])("%j places nothing", async (message) => {
     const { user, chat_id } = await previewed();
     await say(user, message, chat_id);
     expect(await ordersOf(user)).toEqual([]);
     expect(genie.requests).toHaveLength(1); // it went to the model instead
+  });
+
+  // The model answered "nahi, rehne do" with "order cancel kar diya hai" while an earlier order was on its way (D123).
+  test.each([["no", /haven't ordered it.*still in your cart/], ["Nahi, rehne do", /order nahi kiya.*cart mein/], ["नहीं", /order nahi kiya.*cart mein/]])(
+    "%j places nothing, and code says so without the model",
+    async (message, reply) => {
+      const { user, chat_id } = await previewed();
+      const { text, question } = await say(user, message, chat_id);
+      expect(text).toMatch(reply);
+      expect(text).not.toMatch(/cancel/i);
+      expect(question).toBeUndefined();
+      expect(genie.requests).toHaveLength(0);
+      expect(await ordersOf(user)).toEqual([]);
+      expect((await cartOf(user)).lines).toHaveLength(1);
+
+      await say(user, "yes", chat_id); // it answers nothing any more, so the model gets it (D86)
+      expect(await ordersOf(user)).toEqual([]);
+      expect(genie.requests).toHaveLength(1);
+    },
+  );
+
+  test("a longer refusal goes to the model, which is told that there is nothing to cancel (D123)", async () => {
+    const { user, chat_id } = await previewed();
+    await say(user, "no, I don't feel like it any more", chat_id);
+    expect(instructionsOf(genie.requests[0])).toMatch(/hasn't been ordered.*never that an order was cancelled/);
+  });
+
+  test("a no to any other question still goes to the model", async () => {
+    const user = await newUser();
+    genie.script.push({ calls: [["ask_user", { reason: "nothing_to_order", question: "What would you like?" }]] });
+    const { chat_id } = await say(user, "order some food");
+    genie.requests.length = 0;
+    await say(user, "no", chat_id);
+    expect(genie.requests).toHaveLength(1);
   });
 
   test("a yes answers Genie's most recent message: after any other question or remark, nothing is placed (D86)", async () => {

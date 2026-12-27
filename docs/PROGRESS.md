@@ -139,5 +139,6 @@ live link.
 ### 27 Dec
 - Issue 64: Genie goes on after it has named the closest dish (D118). `/health` names the commit that is live.
 - Voice in and out, suggestions by hour and weather, group orders, and connecting an assistant by address alone (D119 to D122), each on its own branch and reviewed.
+- A plain no to a preview is answered by code, after Genie called a preview "cancelled" on the live site (D123).
 - The full git history was searched for keys, passwords and the values of the local `.env`: none found.
 - The README was rewritten, with captures from the live site.
