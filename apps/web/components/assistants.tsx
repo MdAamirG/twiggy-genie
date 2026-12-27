@@ -1,10 +1,13 @@
 "use client";
 
+import { ChevronDown, KeyRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Copyable } from "@/components/copyable";
 import { Dialog } from "@/components/dialog";
 import { Form, FormField } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
+import { Card } from "@/components/ui/surface";
 import { ApiError, callApi } from "@/lib/api";
 import { connectSteps } from "@/lib/connect";
 import { day } from "@/lib/order";
@@ -49,76 +52,76 @@ export function Assistants() {
 
   const url = `${location.origin}/mcp`; // only shown after logging in, so never rendered on the server
   return (
-    <section aria-labelledby="assistants" className="mt-12">
-      <h2 ref={heading} id="assistants" tabIndex={-1} className="border-b-4 border-primary pb-1 text-2xl font-bold outline-none">
-        Connect your assistant
-      </h2>
-      <p className="mt-4 max-w-[60ch] text-lg">
-        Claude, or any other assistant that speaks MCP, can order for you. Some only need the address below, others a token. They follow your allergies, but can’t change them.
-      </p>
-
-      <div className="mt-6 max-w-xl">
-        <Form
-          key={made?.id}
-          button="Create a token"
-          send={async ({ name }) => {
-            setMade(await callApi<Token & { token: string }>("POST", "/api/tokens", { name }));
-            void load();
-          }}
-        >
-          <FormField name="name" label="Name of the assistant" hint="So that you know which one to revoke later." maxLength={100} required />
-        </Form>
+    <section aria-labelledby="assistants" className="mt-12 space-y-6">
+      <div className="space-y-2">
+        <h2 ref={heading} id="assistants" tabIndex={-1} className="type-h2">
+          Connect your assistant
+        </h2>
+        <p className="max-w-[60ch] text-muted-foreground">
+          Claude, or any other assistant that speaks MCP, can order for you. Some only need the address below, others a token. They follow your allergies, but can’t change them.
+        </p>
       </div>
 
-      {made && (
-        <div className="mt-6 rounded-xl bg-highlight/45 p-4 sm:p-5">
-          <h3 ref={newToken} tabIndex={-1} className="text-xl font-bold outline-none">
-            Copy the token for {made.name} now
-          </h3>
-          <p className="mt-1">You can’t see it again. Whoever has it can order for you, until you revoke it.</p>
-          <Copyable name="token" text={made.token} />
-        </div>
-      )}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Card className="space-y-4 p-6">
+          <h3 className="type-h3">How to connect</h3>
+          <Copyable name="address" text={url} />
+          <ConnectGuide url={url} token={made?.token} />
+        </Card>
 
-      <h3 className="mt-8 text-xl font-bold">How to connect</h3>
-      <Copyable name="address" text={url} />
-      <div className="mt-4 border-t">
-        {connectSteps(url, made?.token ?? "<token>").map(({ client, how, text }) => (
-          <details key={client} className="border-b">
-            <summary className="flex min-h-12 cursor-pointer items-center font-display text-xl font-bold text-primary outline-none before:mr-3 before:content-['+'] focus-visible:ring-3 focus-visible:ring-ring [[open]>&]:before:content-['–']">
-              {client}
-            </summary>
-            <div className="pb-5">
-              <p className="max-w-[60ch]">{how}</p>
-              <Copyable name={`text for ${client}`} text={text} />
+        <div className="space-y-6">
+          <Card className="p-6">
+            <h3 className="type-h3 mb-4">Make a token</h3>
+            <Form
+              key={made?.id}
+              button="Create a token"
+              send={async ({ name }) => {
+                setMade(await callApi<Token & { token: string }>("POST", "/api/tokens", { name }));
+                void load();
+              }}
+            >
+              <FormField name="name" label="Name of the assistant" hint="So that you know which one to revoke later." maxLength={100} required />
+            </Form>
+          </Card>
+
+          {made && (
+            <div className="animate-rise space-y-4 rounded-lg border-2 border-success bg-success-soft p-6">
+              <div>
+                <h3 ref={newToken} tabIndex={-1} className="type-h3">
+                  Copy the token for {made.name} now
+                </h3>
+                <p>You can’t see it again. Whoever has it can order for you, until you revoke it.</p>
+              </div>
+              <Copyable name="token" text={made.token} />
             </div>
-          </details>
-        ))}
-      </div>
+          )}
 
-      <FieldError className="mt-6">{error}</FieldError>
-      {tokens && tokens.length > 0 && (
-        <>
-          <h3 className="mt-8 border-b pb-2 text-xl font-bold">Your tokens</h3>
-          <ul>
-            {tokens.map((token) => (
-              <li key={token.id} className="flex items-center justify-between gap-4 border-b py-3">
-                <p className="min-w-0">
-                  <strong className="block text-lg break-words">{token.name}</strong>
-                  <span className="text-muted-foreground">Created {day(token.created_at)}</span>
-                </p>
-                <Button variant="outline" onClick={() => setRevoking(token)}>
-                  Revoke<span className="sr-only"> {token.name}</span>
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+          <FieldError>{error}</FieldError>
+          {tokens && tokens.length > 0 && (
+            <Card className="p-6">
+              <h3 className="type-h3">Your tokens</h3>
+              <ul className="divide-y">
+                {tokens.map((token) => (
+                  <li key={token.id} className="flex items-center gap-4 py-3 last:pb-0">
+                    <KeyRound aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+                    <p className="min-w-0 flex-1">
+                      <strong className="block break-words">{token.name}</strong>
+                      <span className="type-small text-muted-foreground">Created {day(token.created_at)}</span>
+                    </p>
+                    <Button variant="destructive" onClick={() => setRevoking(token)}>
+                      Revoke<span className="sr-only"> {token.name}</span>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </div>
+      </div>
       <Dialog title={`Revoke ${revoking?.name}?`} open={revoking !== undefined} onClose={() => setRevoking(undefined)}>
-        <p className="text-lg">An assistant that uses this token can’t order for you any more, from this moment.</p>
-        <div className="mt-5 flex flex-wrap gap-2">
-          <Button onClick={() => revoking && void revoke(revoking)}>Revoke</Button>
+        <p>An assistant that uses this token can’t order for you any more, from this moment.</p>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Button variant="destructive" onClick={() => revoking && void revoke(revoking)}>Revoke</Button>
           <Button variant="outline" onClick={() => setRevoking(undefined)}>
             Keep it
           </Button>
@@ -128,26 +131,20 @@ export function Assistants() {
   );
 }
 
-function Copyable({ name, text }: { name: string; text: string }) {
-  const [note, setNote] = useState<string>();
-  return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-      {/* Reachable by keyboard, so that long lines can be scrolled. */}
-      <pre role="region" aria-label={`The ${name}`} tabIndex={0} className="max-w-full overflow-x-auto rounded-lg border bg-card px-3 py-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring">
-        <code>{text}</code>
-      </pre>
-      <Button
-        variant="outline"
-        onClick={() =>
-          void navigator.clipboard.writeText(text).then(
-            () => setNote("Copied"),
-            () => setNote("Copying isn’t allowed here. Select the text instead."),
-          )
-        }
-      >
-        Copy<span className="sr-only"> the {name}</span>
-      </Button>
-      <span role="status">{note}</span>
-    </div>
-  );
-}
+/** One foldable step per assistant. Shared with the landing page, where nobody has a token yet. */
+export const ConnectGuide = ({ url, token = "<token>" }: { url: string; token?: string }) => (
+  <div className="divide-y rounded-md border">
+    {connectSteps(url, token).map(({ client, how, text }, index) => (
+      <details key={client} open={index === 0} className="group">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-sm px-4 py-3 font-semibold transition-colors hover:bg-secondary/60 [&::-webkit-details-marker]:hidden">
+          {client}
+          <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-3 px-4 pb-4">
+          <p className="type-small text-muted-foreground">{how}</p>
+          <Copyable name={`text for ${client}`} text={text} />
+        </div>
+      </details>
+    ))}
+  </div>
+);

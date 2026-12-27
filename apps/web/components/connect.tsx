@@ -1,11 +1,13 @@
 "use client";
 
-import { Check, X } from "lucide-react";
+import { Bot, Check, Unplug, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Lamp } from "@/components/logo";
 import { Member } from "@/components/session";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
+import { Ambient, Card, EmptyState, Loading, Page, Skeleton } from "@/components/ui/surface";
 import { type ApiError, callApi, forgetChat, type Profile } from "@/lib/api";
 
 type Asked = { client_name: string; goes_to: string; cancel_url: string };
@@ -42,65 +44,83 @@ function Connect({ request, profile }: { request: object; profile: Profile }) {
   }
 
   if (!asked) {
-    return (
-      <main className="mx-auto w-full max-w-xl space-y-4 px-4 py-10 sm:px-6">
-        {problem ? (
-          <>
-            <h1 className="text-4xl font-extrabold">This link doesn’t work</h1>
-            {/* The API lists what is wrong with each part, which only helps whoever made the assistant. */}
-            <p className="text-lg">{problem.details.fields ? "The assistant sent an incomplete request. Start again from the assistant." : problem.message}</p>
+    return problem ? (
+      <main className="flex-1">
+        <EmptyState
+          icon={Unplug}
+          title="This link doesn’t work"
+          actions={
             <Link href="/" className={buttonVariants({ variant: "outline" })}>
               Go to Twiggy
             </Link>
-          </>
-        ) : (
-          <p role="status">One moment…</p>
-        )}
+          }
+        >
+          {/* The API lists what is wrong with each part, which only helps whoever made the assistant. */}
+          {problem.details.fields ? "The assistant sent an incomplete request. Start again from the assistant." : problem.message}
+        </EmptyState>
       </main>
+    ) : (
+      <Page className="max-w-xl">
+        <Loading label="One moment…">
+          <Skeleton className="h-96 rounded-xl" />
+        </Loading>
+      </Page>
     );
   }
   const { client_name, goes_to, cancel_url } = asked;
   return (
-    <main className="mx-auto w-full max-w-xl flex-1 space-y-6 px-4 pt-8 pb-16 sm:px-6 sm:pt-14">
-      <h1 className="text-4xl leading-none font-extrabold break-words sm:text-5xl">Let “{client_name}” order for you?</h1>
-      <p className="border-l-4 border-primary pl-3 text-lg">
-        Your answer goes to <strong className="wrap-anywhere">{goes_to}</strong>. The assistant chose its own name, so allow this only if you just added Twiggy there yourself.
-      </p>
-      <ul className="space-y-2 text-lg">
-        {["Search and read menus, checked against your diet and allergies", "Fill your cart, and place, track and cancel orders"].map((text) => (
-          <li key={text} className="flex gap-3">
-            <Check aria-hidden="true" className="mt-1 size-5 shrink-0 text-primary" />
-            <span>
-              <span className="sr-only">It can: </span>
-              {text}
-            </span>
-          </li>
-        ))}
-        {["Change your profile, allergies or address", "Order without a preview that shows the total first"].map((text) => (
-          <li key={text} className="flex gap-3 text-muted-foreground">
-            <X aria-hidden="true" className="mt-1 size-5 shrink-0" />
-            <span>
-              <span className="sr-only">It can’t: </span>
-              {text}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <div className="flex flex-wrap gap-3">
-        <Button className="h-13 px-8 text-lg" disabled={busy} focusableWhenDisabled onClick={() => void allow()}>
-          {busy ? "Connecting…" : "Allow"}
-        </Button>
-        <a href={cancel_url} className={buttonVariants({ variant: "outline", className: "h-13 px-8 text-lg" })}>
-          Don’t allow
-        </a>
-      </div>
-      <FieldError>{problem?.message}</FieldError>
-      <p className="text-muted-foreground">
-        You are logged in as {profile.name ?? profile.email}. You can end this at any time on your profile page.{" "}
-        <button type="button" className="font-semibold text-foreground underline underline-offset-4" onClick={() => void changeAccount().catch(setProblem)}>
-          Use another account
-        </button>
-      </p>
-    </main>
+    <Page className="max-w-xl">
+      <Ambient />
+      <Card className="space-y-6 rounded-xl p-6 shadow-3 sm:p-8">
+        <div aria-hidden="true" className="flex items-center gap-3 text-primary">
+          <span className="grid size-14 place-items-center rounded-lg bg-secondary">
+            <Bot className="size-8" />
+          </span>
+          <span className="h-0.5 w-8 border-t-2 border-dashed border-input" />
+          <span className="grid size-14 place-items-center rounded-lg bg-highlight text-highlight-foreground">
+            <Lamp className="h-8" />
+          </span>
+        </div>
+        <h1 className="type-h1 break-words">Let “{client_name}” order for you?</h1>
+        <p className="rounded-md bg-warn-soft px-4 py-3">
+          Your answer goes to <strong className="wrap-anywhere">{goes_to}</strong>. The assistant chose its own name, so allow this only if you just added Twiggy there yourself.
+        </p>
+        <ul className="space-y-3">
+          {["Search and read menus, checked against your diet and allergies", "Fill your cart, and place, track and cancel orders"].map((text) => (
+            <li key={text} className="flex gap-3">
+              <Check aria-hidden="true" className="size-6 shrink-0 text-success" />
+              <span>
+                <span className="sr-only">It can: </span>
+                {text}
+              </span>
+            </li>
+          ))}
+          {["Change your profile, allergies or address", "Order without a preview that shows the total first"].map((text) => (
+            <li key={text} className="flex gap-3 text-muted-foreground">
+              <X aria-hidden="true" className="size-6 shrink-0 text-danger" />
+              <span>
+                <span className="sr-only">It can’t: </span>
+                {text}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap gap-3">
+          <Button size="xl" loading={busy} onClick={() => void allow()}>
+            Allow
+          </Button>
+          <a href={cancel_url} className={buttonVariants({ variant: "outline", size: "xl" })}>
+            Don’t allow
+          </a>
+        </div>
+        <FieldError>{problem?.message}</FieldError>
+        <p className="type-small text-muted-foreground">
+          You are logged in as {profile.name ?? profile.email}. You can end this at any time on your profile page.{" "}
+          <button type="button" className="rounded-sm font-semibold text-link underline underline-offset-4" onClick={() => void changeAccount().catch(setProblem)}>
+            Use another account
+          </button>
+        </p>
+      </Card>
+    </Page>
   );
 }

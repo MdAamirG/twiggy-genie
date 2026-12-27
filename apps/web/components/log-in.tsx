@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Drumstick, Leaf, Sprout } from "lucide-react";
 import { useState } from "react";
 import { Form, FormField } from "@/components/form";
-import { Button } from "@/components/ui/button";
+import { Dots } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { useSession } from "@/components/session";
 import { logIn } from "@/lib/api";
@@ -29,27 +29,35 @@ export function useDemoLogIn() {
   return { use, chosen, error };
 }
 
+const ICONS = [Leaf, Sprout, Drumstick];
+
 export function DemoUsers() {
   const { use, chosen, error } = useDemoLogIn();
   return (
-    <div>
-      {DEMO_USERS.map((user) => (
-        <Button
-          key={user.email}
-          variant="ghost"
-          className="h-auto w-full justify-between rounded-none border-b-primary/30 px-0 py-3 text-left whitespace-normal hover:bg-primary/8 hover:text-primary"
-          disabled={chosen !== undefined}
-          focusableWhenDisabled
-          onClick={() => void use(user)}
-        >
-          <span>
-            <span className="block font-display text-2xl leading-tight font-bold">{chosen === user.email ? "One moment…" : user.name}</span>
-            <span className="font-normal">{user.about}</span>
-          </span>
-          <ArrowRight aria-hidden="true" className="size-6" />
-        </Button>
-      ))}
-      <FieldError className="mt-2 font-semibold text-primary">{error}</FieldError>
+    <div className="space-y-3">
+      {DEMO_USERS.map((user, index) => {
+        const Icon = ICONS[index]!;
+        return (
+          <button
+            key={user.email}
+            type="button"
+            aria-disabled={chosen !== undefined}
+            aria-busy={chosen === user.email || undefined}
+            onClick={() => void use(user)}
+            className="glass group flex w-full cursor-pointer items-center gap-4 rounded-lg p-4 text-left transition-[box-shadow,transform] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-3 active:scale-[0.98]"
+          >
+            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-secondary text-link">
+              <Icon aria-hidden="true" className="size-6" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="type-h4 block">{user.name}</span>
+              <span className="type-small text-muted-foreground">{user.about}</span>
+            </span>
+            {chosen === user.email ? <Dots /> : <ArrowRight aria-hidden="true" className="size-5 text-muted-foreground transition-transform group-hover:translate-x-1" />}
+          </button>
+        );
+      })}
+      <FieldError>{error}</FieldError>
     </div>
   );
 }

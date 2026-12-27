@@ -11,17 +11,17 @@ export default function SignUp() {
       title="Tell us what you can’t eat"
       side={
         <>
-          <p className="max-w-[42ch] text-lg">Twiggy checks every dish against your diet and allergies. It won’t let you, Genie or any other assistant order one that breaks them.</p>
+          <p className="type-lead max-w-[42ch] text-muted-foreground">Twiggy checks every dish against your diet and allergies. It won’t let you, Genie or any other assistant order one that breaks them.</p>
           <p>
             Already have an account?{" "}
-            <Link className="font-semibold underline decoration-2 underline-offset-4" href="/login">
+            <Link className="rounded-sm font-semibold text-link underline underline-offset-4" href="/login">
               Log in
             </Link>
           </p>
         </>
       }
     >
-      <h2 className="mb-6 text-2xl font-bold">Sign up for Twiggy</h2>
+      <h2 className="type-h3 mb-6">Sign up for Twiggy</h2>
       <SignUpForm />
     </AuthPage>
   );

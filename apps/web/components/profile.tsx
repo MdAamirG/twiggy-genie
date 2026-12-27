@@ -1,5 +1,6 @@
 "use client";
 
+import { LogOut as LogOutIcon, type LucideIcon, MapPin, ShieldCheck, UserRound } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Assistants } from "@/components/assistants";
 import { AddressFields } from "@/components/address";
@@ -8,22 +9,23 @@ import { Form, FormField } from "@/components/form";
 import { pinOf } from "@/components/pin";
 import { Member, useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
+import { ChoiceChip } from "@/components/ui/chip";
 import { FieldError, FieldGroup } from "@/components/ui/field";
+import { Ambient, Card, Page } from "@/components/ui/surface";
 import { callApi, type Profile } from "@/lib/api";
 import { ALLERGENS, DEMO_NOTE, DIETS, isDemo } from "@/lib/options";
 
 export const ProfilePage = () => (
   <Member>
     {(profile) => (
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
-        <h1 className="text-5xl leading-[0.95] font-extrabold sm:text-7xl">Your profile</h1>
-        {isDemo(profile) && (
-          <p className="mt-4 w-fit rounded-lg bg-highlight/45 px-3 py-2">{DEMO_NOTE} This profile is put back an hour after its last change.</p>
-        )}
+      <Page>
+        <Ambient />
+        <h1 className="type-h1">Your profile</h1>
+        {isDemo(profile) && <p className="type-small mt-4 w-fit rounded-md bg-info-soft px-4 py-2 text-info">{DEMO_NOTE} This profile is put back an hour after its last change.</p>}
         <ProfileForm profile={profile} />
         <Assistants />
         <LogOut email={profile.email} />
-      </main>
+      </Page>
     )}
   </Member>
 );
@@ -73,17 +75,16 @@ function ProfileForm({ profile }: { profile: Profile }) {
   }
 
   return (
-    <div className="mt-8 max-w-xl" onChange={() => setNote(undefined)}>
+    <div className="mt-8 lg:[&_button[type=submit]]:self-start" onChange={() => setNote(undefined)}>
       <Form button="Save changes" send={save}>
-        <Part title="What you can’t eat">
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="space-y-6">
+        <Part icon={ShieldCheck} title="What you can’t eat">
           <FormField name="diet" label="What do you eat?" options={DIETS} defaultValue={profile.diet} required />
           {/* New ones after a save: the typed words have become ticks. */}
           <AllergyFields key={profile.allergens.join()} allergens={profile.allergens} />
         </Part>
-        <Part title="Where we deliver">
-          <AddressFields key={`${profile.city} ${profile.address} ${pinOf(profile)}`} profile={profile} withPin />
-        </Part>
-        <Part title="About you">
+        <Part icon={UserRound} title="About you">
           <FormField name="name" label="Name" autoComplete="name" maxLength={100} defaultValue={profile.name ?? ""} required />
           <FormField
             name="budget"
@@ -95,13 +96,18 @@ function ProfileForm({ profile }: { profile: Profile }) {
             defaultValue={profile.budget ?? ""}
           />
         </Part>
+          </div>
+        <Part icon={MapPin} title="Where we deliver">
+          <AddressFields key={`${profile.city} ${profile.address} ${pinOf(profile)}`} profile={profile} withPin />
+        </Part>
+        </div>
       </Form>
-      <p role="status" className="mt-4 min-h-7 font-semibold">
+      <p role="status" className="mt-4 min-h-6 font-semibold">
         {note}
       </p>
       <Dialog title={`Remove ${removal?.names}?`} open={removal !== undefined} onClose={() => answer(false)}>
-        <p className="text-lg">Dishes with {removal?.names} can then be ordered for you, here and by your assistants.</p>
-        <div className="mt-5 flex flex-wrap gap-2">
+        <p>Dishes with {removal?.names} can then be ordered for you, here and by your assistants.</p>
+        <div className="mt-6 flex flex-wrap gap-2">
           <Button onClick={() => answer(true)}>Remove and save</Button>
           <Button variant="outline" onClick={() => answer(false)}>
             Keep it
@@ -112,38 +118,46 @@ function ProfileForm({ profile }: { profile: Profile }) {
   );
 }
 
-const Part = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="mb-4">
-    <h2 className="mb-5 border-b-4 border-primary pb-1 text-2xl font-bold">{title}</h2>
-    <FieldGroup>{children}</FieldGroup>
-  </section>
+const Part = ({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) => (
+  <Card className="p-6">
+    <section aria-label={title}>
+      <h2 className="type-h3 mb-6 flex items-center gap-2">
+        <Icon aria-hidden="true" className="size-6 text-link" /> {title}
+      </h2>
+      <FieldGroup>{children}</FieldGroup>
+    </section>
+  </Card>
 );
 
 const AllergyFields = ({ allergens }: { allergens: string[] }) => (
   <>
-    <fieldset>
-      <legend className="font-medium">Allergies</legend>
-      <div className="mt-1 grid grid-cols-2 gap-x-4">
-        {Object.entries(ALLERGENS).map(([key, name]) => (
-          <label key={key} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg has-focus-visible:ring-3 has-focus-visible:ring-ring">
-            <input type="checkbox" name={key} defaultChecked={allergens.includes(key)} className="size-5 shrink-0 accent-primary outline-none" />
-            {name}
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    <AllergyChips allergens={allergens} />
     <FormField name="allergens" label="Anything else? (optional)" hint="Separate them with commas, such as: cashew, prawns. We refuse a word that we can’t check." />
   </>
+);
+
+/** One chip per allergy, each a checkbox named after it. */
+export const AllergyChips = ({ allergens }: { allergens: string[] }) => (
+  <fieldset>
+    <legend className="font-semibold">Allergies</legend>
+    <div className="mt-2 flex flex-wrap gap-2">
+      {Object.entries(ALLERGENS).map(([key, name]) => (
+        <ChoiceChip key={key} type="checkbox" name={key} defaultChecked={allergens.includes(key)}>
+          {name}
+        </ChoiceChip>
+      ))}
+    </div>
+  </fieldset>
 );
 
 function LogOut({ email }: { email: string | null }) {
   const { logOut } = useSession();
   const [error, setError] = useState<string>();
   return (
-    <section aria-label="Log out" className="mt-12 space-y-3 border-t pt-6">
+    <section aria-label="Log out" className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t pt-6">
       <p>You are logged in as {email}.</p>
       <Button variant="outline" onClick={() => void logOut().catch((thrown: Error) => setError(`You are still logged in. ${thrown.message}`))}>
-        Log out
+        <LogOutIcon aria-hidden="true" /> Log out
       </Button>
       <FieldError>{error}</FieldError>
     </section>

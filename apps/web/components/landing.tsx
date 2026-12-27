@@ -1,19 +1,82 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { useDemoLogIn } from "@/components/log-in";
-import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
-import { rupees } from "@/lib/cart";
-import { DEMO_USERS } from "@/lib/options";
-import { SAMPLE_MENU } from "@/lib/sample-menu";
 import { cn } from "cn";
+import { ArrowRight, Bot, Check, Mic, ShieldCheck, ShieldX, UsersRound, Zap } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { ConnectGuide } from "@/components/assistants";
+import { Copyable } from "@/components/copyable";
+import { DishPhoto } from "@/components/dish-photo";
+import { GenieDemo } from "@/components/genie-demo";
+import { useDemoLogIn } from "@/components/log-in";
+import { Lamp } from "@/components/logo";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { ChoiceChip } from "@/components/ui/chip";
+import { FieldError } from "@/components/ui/field";
+import { Ambient } from "@/components/ui/surface";
+import { DEMO_USERS } from "@/lib/options";
+import { WALL } from "@/lib/sample-menu";
 
-const LINK = "font-semibold underline decoration-2 underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring";
+const LINK = "rounded-sm font-semibold underline decoration-2 underline-offset-4 hover:text-link";
+const WIDTH = "mx-auto w-full max-w-7xl px-4 sm:px-6";
+const REPO = "https://github.com/MdAamirG/twiggy-genie";
 
-/** Printed like a takeaway menu, in two inks (D102). Choosing who eats strikes out what that person can't have, as the shop does. */
+/** Choosing who eats dims what that person can't have, as the shop does. */
 export function Landing() {
+  return (
+    <main className="overflow-x-clip">
+      <Hero />
+      <section aria-labelledby="genie" className="border-y bg-card">
+        <div className={cn(WIDTH, "grid items-center gap-x-16 gap-y-8 py-16 lg:grid-cols-2 lg:py-24")}>
+          <div className="space-y-4">
+            <h2 id="genie" className="type-h1">
+              Or just tell Genie
+            </h2>
+            <p className="type-lead max-w-[42ch] text-muted-foreground">
+              Say it in English or Hinglish, typed or out loud. Genie finds what is safe for you and shows the exact bill. It orders only after you say yes.
+            </p>
+          </div>
+          <GenieDemo />
+        </div>
+      </section>
+      <Features />
+      <Proof />
+      <section aria-labelledby="connect" className={cn(WIDTH, "grid items-start gap-x-16 gap-y-8 py-16 lg:grid-cols-2 lg:py-24")}>
+        <div className="space-y-4">
+          <h2 id="connect" className="type-h1">
+            Bring your own assistant
+          </h2>
+          <p className="type-lead max-w-[42ch] text-muted-foreground">
+            Twiggy is also an MCP server. Claude, ChatGPT, Cursor and others can shop with the same eight tools as Genie, under the same rules.
+          </p>
+          <Link href="/start" className={buttonVariants({ variant: "outline", size: "lg" })}>
+            Get an account to connect
+          </Link>
+        </div>
+        <Connect />
+      </section>
+      <Footer />
+    </main>
+  );
+}
+
+/** Where this page is, so that a copied address is the right one on every copy of the site. */
+function Connect() {
+  const [url, setUrl] = useState("https://twiggy-genie-web-beta.vercel.app/mcp");
+  useEffect(() => setUrl(`${location.origin}/mcp`), []);
+  return (
+    <div className="space-y-4">
+      <Copyable name="address" text={url} className="bg-card" />
+      <div className="bg-card">
+        <ConnectGuide url={url} />
+      </div>
+    </div>
+  );
+}
+
+function Hero() {
   const [eater, setEater] = useState(DEMO_USERS[0]!);
   const { use, chosen, error } = useDemoLogIn();
   const form = useRef<HTMLFormElement>(null);
@@ -22,120 +85,215 @@ export function Landing() {
     const selected = new FormData(form.current!).get("eater");
     setEater((user) => DEMO_USERS.find(({ email }) => email === selected) ?? user);
   }, []);
+  const refused = WALL.filter(({ not_for }) => not_for?.[eater.email]);
   return (
-    <main>
-      <div className="bg-highlight text-primary">
-        <div className="mx-auto grid max-w-6xl gap-x-16 px-4 pt-8 pb-14 sm:px-6 sm:pt-14 sm:pb-20 lg:grid-cols-[19rem_minmax(0,1fr)]">
-          <h1 className="max-w-[13ch] text-5xl leading-[0.95] font-extrabold tracking-tight sm:text-7xl lg:col-span-2 lg:text-8xl">
-            Food delivery that knows what you can’t eat
-          </h1>
-
+    <div className="relative isolate overflow-hidden">
+      <Ambient className="h-full" />
+      <div className={cn(WIDTH, "grid items-center gap-x-12 lg:min-h-[min(46rem,calc(100dvh-4rem))] lg:grid-cols-2")}>
+        <div className="relative z-10 py-12 lg:py-16">
+          <h1 className="type-display">Food delivery that knows what you can’t eat</h1>
+          <p className="type-lead mt-6 max-w-[44ch] text-muted-foreground">Browse, chat with Genie, or order from Claude. Every dish is checked against your diet and allergies first.</p>
           <form
             ref={form}
-            className="mt-8 h-fit space-y-5 sm:mt-14"
+            className="mt-8 space-y-6"
             onSubmit={(event) => {
               event.preventDefault();
               void use(eater);
             }}
           >
             <fieldset>
-              <legend className="text-lg font-semibold">Who’s eating?</legend>
-              <div className="mt-2">
+              <legend className="font-semibold">Who’s eating?</legend>
+              <div className="mt-2 flex flex-wrap gap-2">
                 {DEMO_USERS.map((user) => (
-                  <label
-                    key={user.email}
-                    className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg py-1.5 has-focus-visible:ring-3 has-focus-visible:ring-primary"
-                  >
-                    <input type="radio" name="eater" value={user.email} className="size-5 shrink-0 accent-primary outline-none" checked={user === eater} onChange={() => setEater(user)} />
-                    <span className="leading-tight">
-                      <span className="block font-display text-xl font-bold">{user.name}</span>
-                      {user.about}
-                    </span>
-                  </label>
+                  <ChoiceChip key={user.email} type="radio" name="eater" value={user.email} checked={user === eater} onChange={() => setEater(user)}>
+                    {user.name}
+                  </ChoiceChip>
                 ))}
               </div>
+              <p className="type-small mt-2 text-muted-foreground">{eater.about}</p>
             </fieldset>
-            <Button type="submit" className="h-13 w-full text-lg" disabled={chosen !== undefined} focusableWhenDisabled>
-              {chosen ? "One moment…" : "Start shopping"}
-            </Button>
-            <FieldError className="font-semibold text-primary">{error}</FieldError>
-            <p className="text-sm leading-snug">These are shared demo accounts, so don’t enter real details. No sign-up, and nothing is charged.</p>
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" size="xl" loading={chosen !== undefined}>
+                Try as a demo user <ArrowRight aria-hidden="true" />
+              </Button>
+              <Link href="/start" className={buttonVariants({ variant: "outline", size: "xl" })}>
+                <Zap aria-hidden="true" /> Quick start
+              </Link>
+            </div>
+            <FieldError>{error}</FieldError>
           </form>
-
-          <section aria-labelledby="menu" className="mt-10 sm:mt-14">
-            <h2 id="menu" className="flex flex-wrap items-baseline justify-between gap-x-6 border-b-4 border-primary pb-1 text-xl font-bold">
-              {SAMPLE_MENU.name} <span className="font-sans text-base font-medium">Menu for: {eater.name}</span>
-            </h2>
-            <ul>
-              {SAMPLE_MENU.dishes.map(({ id, name, price, not_for }) => {
-                const why = not_for?.[eater.email];
-                return (
-                  <li key={id} className="flex items-baseline justify-between gap-4 border-b border-primary/30 py-2.5 sm:py-3">
-                    <span className="min-w-0 font-display text-2xl leading-tight font-bold sm:text-4xl">
-                      <span className={cn("strike", why && "struck")}>{name}</span>
-                    </span>
-                    <span className="shrink-0 text-right text-lg font-semibold tabular-nums sm:text-xl">{why ? <>No: {why}</> : rupees(price)}</span>
-                  </li>
-                );
-              })}
-            </ul>
-            <p aria-live="polite" className="sr-only">
-              {eater.name}: {SAMPLE_MENU.dishes.filter(({ not_for }) => not_for?.[eater.email]).map(({ name }) => name).join(" and ") || "nothing"} struck out.
-            </p>
-          </section>
+          <p className="type-small mt-4 text-muted-foreground">Quick start makes you a fresh account with any diet and allergies. Nothing is charged.</p>
         </div>
+        <Wall eater={eater.email} />
       </div>
-
-      <section aria-labelledby="genie" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-24">
-        <h2 id="genie" className="max-w-[18ch] text-4xl leading-none font-extrabold sm:text-5xl">
-          Or just tell Genie
-        </h2>
-        <p className="mt-4 max-w-[52ch] text-lg">
-          Genie is Twiggy’s assistant. It understands English and Hinglish, fills your cart, and orders only after you say yes to the exact order.
-        </p>
-        <dl className="mt-10 grid gap-x-8 gap-y-5 font-display text-2xl leading-snug font-semibold sm:grid-cols-[6rem_minmax(0,1fr)] sm:text-3xl">
-          <Line who="You">Something spicy under ₹300</Line>
-          <Line who="Genie" genie>
-            Mysore Masala Dosa from Dosa Express 2 is ₹272. Shall I order it?
-          </Line>
-          <Line who="You">Haan, kar do</Line>
-        </dl>
-      </section>
-
-      <footer className="[--ring:var(--highlight)] bg-primary text-primary-foreground">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-2">
-          <p className="max-w-[46ch]">
-            <strong className="block font-display text-2xl">Order from Claude or Cursor</strong>
-            Any MCP client can shop here under the same rules. The{" "}
-            <a className={LINK} href="https://github.com/MdAamirG/twiggy-genie#readme">
-              README
-            </a>{" "}
-            shows how to connect one, and the{" "}
-            <a className={LINK} href="/api/docs">
-              API docs
-            </a>{" "}
-            list every route.
-          </p>
-          <p className="max-w-[46ch] md:justify-self-end">
-            <strong className="block font-display text-2xl">Keep your own profile</strong>
-            <Link className={LINK} href="/signup">
-              Sign up
-            </Link>{" "}
-            to save your diet, allergies and address, or{" "}
-            <Link className={LINK} href="/login">
-              log in
-            </Link>
-            . Twiggy is a demonstration: its restaurants, orders and deliveries are simulated.
-          </p>
-        </div>
-      </footer>
-    </main>
+      <p aria-live="polite" className="sr-only">
+        {refused.length === 0 ? `${eater.name}: every dish on this page is fine.` : `${eater.name}: ${refused.map(({ name }) => name).join(", ")} can’t be ordered.`}
+      </p>
+    </div>
   );
 }
 
-const Line = ({ who, genie, children }: { who: string; genie?: boolean; children: string }) => (
-  <>
-    <dt className="font-sans text-lg leading-10 font-medium text-muted-foreground max-sm:-mb-5 max-sm:leading-normal">{who}</dt>
-    <dd className={genie ? "text-primary" : undefined}>{children}</dd>
-  </>
+/** Four tilted columns of real dishes that drift past each other. The words for it are in the live line above. */
+const Wall = ({ eater }: { eater: string }) => (
+  <div
+    aria-hidden="true"
+    className="relative h-88 max-lg:-mx-4 sm:max-lg:-mx-6 mask-y-from-88% lg:absolute lg:inset-y-0 lg:right-0 lg:left-1/2 lg:h-auto lg:mask-l-from-90%"
+  >
+    <div className="absolute -inset-x-8 -top-24 flex -rotate-6 justify-center gap-4 lg:right-auto lg:left-0">
+      {[0, 1, 2, 3, 4, 5].map((column) => (
+        <div key={column} className={cn("flex w-36 shrink-0 animate-wall flex-col gap-4 sm:w-44", column % 2 === 1 && "[animation-direction:alternate-reverse]")}>
+          {[0, 1].flatMap((round) =>
+            WALL.filter((_, index) => index % 4 === column % 4).map(({ name, not_for }, index) => {
+              const why = not_for?.[eater];
+              return (
+                <div key={`${round}${name}`} className="relative overflow-hidden rounded-xl shadow-2">
+                  <DishPhoto name={name} sizes="176px" first={round === 0 && index === 1} className={cn("aspect-square w-full rounded-none transition-[filter,opacity] duration-500", why && "opacity-55 grayscale")} />
+                  <span className={cn("absolute inset-x-2 bottom-2 flex transition-opacity duration-300", why ? "opacity-100" : "opacity-0")}>
+                    <Badge tone="photo" className="text-danger">
+                      <ShieldX /> {why ?? "fine"}
+                    </Badge>
+                  </span>
+                </div>
+              );
+            }),
+          )}
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+const Tile = ({ title, text, className, children }: { title: string; text: string; className?: string; children: ReactNode }) => (
+  <li className={cn("flex flex-col justify-between gap-6 overflow-hidden rounded-xl border bg-card p-6 shadow-1", className)}>
+    <div className="space-y-2">
+      <h3 className="type-h3">{title}</h3>
+      <p className="max-w-[44ch] text-muted-foreground">{text}</p>
+    </div>
+    {children}
+  </li>
+);
+
+const Features = () => (
+  <section aria-labelledby="features" className={cn(WIDTH, "py-16 lg:py-24")}>
+    <h2 id="features" className="type-h1 max-w-[20ch]">
+      One set of rules, every way to order
+    </h2>
+    <ul className="mt-8 grid gap-4 md:grid-cols-6">
+      <Tile className="md:col-span-3 lg:col-span-2" title="Safe by design" text="Diet, allergies and limits are checked by the server, not by a prompt. No page, tool or chat can get around them.">
+        <div className="space-y-2">
+          <p className="flex items-center gap-3 rounded-lg bg-muted p-2 pr-4">
+            <DishPhoto name="Lemon Rice" sizes="48px" className="size-12 rounded-sm opacity-50 grayscale" />
+            <span className="flex-1 text-muted-foreground">
+              <span className="strike struck">Lemon Rice</span>
+            </span>
+            <Badge tone="danger">
+              <ShieldX aria-hidden="true" /> has peanuts
+            </Badge>
+          </p>
+          <p className="flex items-center gap-3 rounded-lg bg-muted p-2 pr-4">
+            <DishPhoto name="Idli Sambar" sizes="48px" className="size-12 rounded-sm" />
+            <span className="flex-1 font-semibold">Idli Sambar</span>
+            <Badge tone="success">
+              <ShieldCheck aria-hidden="true" /> safe for you
+            </Badge>
+          </p>
+        </div>
+      </Tile>
+      <Tile className="relative min-h-80 bg-highlight text-highlight-foreground md:col-span-3 lg:col-span-4 [&_p]:text-inherit" title="Watch the rider, live and in 3D" text="The road, the buildings and the scooter, from the kitchen to your door. A demo delivery takes about four minutes.">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <svg viewBox="0 0 600 320" preserveAspectRatio="xMaxYMax slice" className="absolute inset-x-0 bottom-0 h-3/5 w-full lg:h-4/5" fill="none" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M-20 300 180 250l120 40 170-110 40-90 120-40" stroke="var(--card)" strokeWidth="26" opacity=".45" />
+            <path d="M-20 300 180 250l120 40 170-110" stroke="var(--primary)" strokeWidth="8" />
+          </svg>
+          <Image src="/rider/rider.webp" alt="" width={640} height={640} sizes="220px" className="absolute right-4 bottom-2 size-44 lg:right-16 lg:size-52" />
+        </div>
+      </Tile>
+      <Tile className="md:col-span-2" title="Your assistant can shop" text="Claude and ChatGPT connect with one address, and can’t place an order you haven’t seen.">
+        <p className="flex items-center gap-3 rounded-lg bg-muted p-4 font-semibold">
+          <Bot aria-hidden="true" className="size-6 text-link" /> Claude added 2 dishes
+          <Check aria-hidden="true" className="ml-auto size-5 text-success" />
+        </p>
+      </Tile>
+      <Tile className="md:col-span-2" title="Order as a group" text="Share a link. Everyone adds their own dishes, each checked for the person who eats it.">
+        <div className="flex items-center gap-4">
+          <span aria-hidden="true" className="flex -space-x-2">
+            {["bg-primary text-primary-foreground", "bg-highlight text-highlight-foreground", "bg-info-soft text-info"].map((tone, index) => (
+              <span key={tone} className={cn("grid size-12 place-items-center rounded-full border-2 border-card font-bold", tone)}>
+                {"ARM"[index]}
+              </span>
+            ))}
+          </span>
+          <span className="flex items-center gap-2 font-semibold">
+            <UsersRound aria-hidden="true" className="size-5 text-link" /> One bill, one host
+          </span>
+        </div>
+      </Tile>
+      <Tile className="md:col-span-2" title="Say it your way" text="“Kuch spicy, par peanut nahi.” Talk or type, in English or Hinglish, and hear the answer.">
+        <div className="flex items-center gap-4">
+          <span className="grid size-12 place-items-center rounded-full bg-primary text-primary-foreground">
+            <Mic aria-hidden="true" className="size-6" />
+          </span>
+          <span aria-hidden="true" className="flex h-10 items-center gap-1">
+            {[16, 28, 40, 24, 36, 20, 32, 40, 24, 12, 28, 16].map((height, index) => (
+              <span key={index} style={{ height, animationDelay: `${index * -110}ms` }} className="w-1 animate-wave rounded-full bg-primary" />
+            ))}
+          </span>
+        </div>
+      </Tile>
+    </ul>
+  </section>
+);
+
+const NUMBERS = [
+  { number: "55/55", text: "test conversations passed" },
+  { number: "0", text: "rule violations in any of them" },
+  { number: "8", text: "MCP tools, the same for every assistant" },
+];
+
+const Proof = () => (
+  <section aria-label="Results" className="bg-primary text-primary-foreground [--ring:var(--highlight)]">
+    <div className={cn(WIDTH, "flex flex-wrap items-center justify-between gap-x-12 gap-y-6 py-10")}>
+      <dl className="flex flex-wrap gap-x-12 gap-y-6">
+        {NUMBERS.map(({ number, text }) => (
+          <div key={text} className="flex flex-col-reverse">
+            <dt className="max-w-44">{text}</dt>
+            <dd className="type-figure text-5xl leading-none">{number}</dd>
+          </div>
+        ))}
+      </dl>
+      <a href={`${REPO}#evals`} className="rounded-sm font-semibold underline decoration-2 underline-offset-4">
+        How it was measured
+      </a>
+    </div>
+  </section>
+);
+
+const Footer = () => (
+  <footer className="border-t bg-card">
+    <div className={cn(WIDTH, "flex flex-wrap items-start justify-between gap-8 py-12")}>
+      <div className="max-w-[46ch] space-y-2">
+        <p className="flex items-center gap-2 text-primary">
+          <Lamp className="h-8" /> <span className="type-h2">Twiggy</span>
+        </p>
+        <p className="text-muted-foreground">A demonstration: its restaurants, orders and deliveries are simulated, and nothing is charged.</p>
+      </div>
+      <nav aria-label="More" className="flex flex-wrap gap-x-8 gap-y-3">
+        <Link className={LINK} href="/signup">
+          Sign up
+        </Link>
+        <Link className={LINK} href="/login">
+          Log in
+        </Link>
+        <a className={LINK} href="/api/docs">
+          API docs
+        </a>
+        <a className={LINK} href={`${REPO}#readme`}>
+          Source code
+        </a>
+        <Link className={LINK} href="/credits">
+          Photo credits
+        </Link>
+      </nav>
+    </div>
+  </footer>
 );

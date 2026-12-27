@@ -56,8 +56,8 @@ export function Form({ send, button, children }: FormProps) {
         <FieldGroup>
           {children}
           <FieldError>{errors[""]}</FieldError>
-          <Button type="submit" disabled={sending} focusableWhenDisabled>
-            {sending ? "One moment…" : button}
+          <Button type="submit" size="lg" loading={sending}>
+            {button}
           </Button>
         </FieldGroup>
       </ErrorsContext>

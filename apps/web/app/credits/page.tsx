@@ -1,26 +1,27 @@
 import type { Metadata } from "next";
 import { DishPhoto } from "@/components/dish-photo";
+import { Page } from "@/components/ui/surface";
 import { PHOTOS } from "@/lib/dishes";
 
 export const metadata: Metadata = { title: "Photo credits" };
 
-const LINK = "underline underline-offset-4 outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring";
+const LINK = "rounded-sm underline underline-offset-4 hover:text-link";
 
 export default function CreditsPage() {
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
-      <h1 className="text-5xl leading-[0.95] font-extrabold sm:text-7xl">Photo credits</h1>
-      <p className="mt-4 max-w-[60ch] text-lg">
+    <Page>
+      <h1 className="type-h1">Photo credits</h1>
+      <p className="mt-4 max-w-[60ch] text-muted-foreground">
         The dish photos come from Wikimedia Commons. We cut each to a square and made it smaller, and our versions stay under the same licences. They show the kind of
         dish, not one restaurant’s own.
       </p>
-      <ul className="mt-8 grid gap-x-12 border-t-4 border-primary md:grid-cols-2">
+      <ul className="mt-8 grid gap-x-12 border-t md:grid-cols-2">
         {Object.entries(PHOTOS).map(([name, { title, author, page, license, licenseUrl }]) => (
           <li key={name} className="flex items-center gap-4 border-b py-4">
-            <DishPhoto name={name} className="size-16" />
+            <DishPhoto name={name} sizes="64px" className="size-16" />
             <div className="min-w-0">
-              <h2 className="text-xl leading-tight font-bold">{name}</h2>
-              <p className="wrap-anywhere">
+              <h2 className="type-h4">{name}</h2>
+              <p className="type-small wrap-anywhere text-muted-foreground">
                 <a className={LINK} href={page}>
                   {title}
                 </a>{" "}
@@ -33,6 +34,6 @@ export default function CreditsPage() {
           </li>
         ))}
       </ul>
-    </main>
+    </Page>
   );
 }

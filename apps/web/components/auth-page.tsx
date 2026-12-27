@@ -3,25 +3,25 @@
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 import { useSession, wantedPage } from "@/components/session";
+import { Ambient, Card, Page } from "@/components/ui/surface";
 
-/** The login and sign-up pages: an apricot side like the landing page, and the form beside it. Logged-in users go to the page they wanted, or the shop. */
-export function AuthPage({ title, side, children }: { title: string; side: ReactNode; children: ReactNode }) {
+type Props = { title: string; side: ReactNode; /** Also for people who are logged in already. */ always?: boolean; children: ReactNode };
+
+/** The login, sign-up and Quick start pages. Logged-in users go to the page they wanted, or the shop. */
+export function AuthPage({ title, side, always, children }: Props) {
   const router = useRouter();
   const { profile } = useSession();
   useEffect(() => {
-    if (profile) router.replace(wantedPage());
-  }, [profile, router]);
+    if (profile && !always) router.replace(wantedPage());
+  }, [profile, always, router]);
   return (
-    <main className="grid flex-1 lg:grid-cols-2">
-      <div className="bg-highlight px-4 py-8 text-primary sm:px-6 sm:py-14 lg:flex lg:justify-end">
-        <div className="mx-auto w-full max-w-lg space-y-6 lg:mx-0 lg:max-w-[33rem] lg:pr-14">
-          <h1 className="text-5xl leading-[0.95] font-extrabold tracking-tight sm:text-6xl">{title}</h1>
-          {side}
-        </div>
+    <Page className="grid items-start gap-x-16 gap-y-8 lg:grid-cols-2 lg:pt-16">
+      <Ambient />
+      <div className="space-y-6">
+        <h1 className="type-h1 lg:type-display">{title}</h1>
+        {side}
       </div>
-      <div className="px-4 py-10 sm:px-6 sm:py-14">
-        <div className="mx-auto w-full max-w-lg lg:mx-0 lg:max-w-[33rem] lg:pl-14">{children}</div>
-      </div>
-    </main>
+      <Card className="rounded-xl p-6 shadow-2 sm:p-8">{children}</Card>
+    </Page>
   );
 }
