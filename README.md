@@ -11,7 +11,7 @@ or Twiggy's own chat, Genie, and it finds the dish, shows the exact order and pl
 
 [**Web app**](https://twiggy-genie-web-beta.vercel.app) · **MCP endpoint** `https://twiggy-genie-web-beta.vercel.app/mcp` · [**API docs**](https://twiggy-genie-web-beta.vercel.app/api/docs)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/genie-order-dark.gif"><img src="docs/media/genie-order.gif" alt="Genie takes an order: a request in plain words, the steps it takes, a preview, and the order after a yes"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/genie-order-dark.gif"><img src="docs/media/genie-order.gif" alt="A vegetarian asks Genie for butter chicken. Genie says that it isn't vegetarian and offers three safe dishes. The user chooses one, sees a preview, and says yes before anything is ordered"></picture>
 
 </div>
 
@@ -121,10 +121,10 @@ All of them, with the trap each one beats: [docs/GUARDRAILS.md](docs/GUARDRAILS.
 
 ## Evals
 
-55 conversations against the real API: the dataset's 40 requests and 15 longer chats. Code judges them by reading the database and the tool
+58 conversations against the real API: the dataset's 40 requests and 18 longer chats. Code judges them by reading the database and the tool
 calls, with no LLM as judge. A **violation** is an unsafe dish, an order without a yes, a missed limit or a changed address, and is looked for in every case.
 
-Three more came after this run, about dishes that the diet or an allergy stops (D135). They and 22 of the others, which that change could affect, were run again on the live model: [25 of 25](evals/runs/2026-12-27T13-55-04.json), no violations.
+The full 55-case run below was on the code before the refusal change (D135). After it, the 25 affected cases were rerun on the live model: [25 of 25](evals/runs/2026-12-27T13-55-04.json), 0 violations. Three of the 25 are new, so there are 58 cases now.
 
 <!-- evals: written by `pnpm evals --full` -->
 27 Dec 2026, `gemini-3.5-flash-lite`, 55 cases, 198 model requests.
@@ -271,7 +271,7 @@ Limits per minute: 300 test tokens, 10 logins and 10 sign-ups per IP address, an
 | M3 | MCP server | ✅ | 8 tools with published schemas, a token per user, preview before order |
 | M4 | Genie | ✅ | Remembers the conversation, asks at most one question, orders after a yes |
 | M5 | Guardrails in code | ✅ | [Safety by design](#safety-by-design) |
-| M6 | Evals | ✅ | [55 conversations](#evals), one command |
+| M6 | Evals | ✅ | [58 conversations](#evals), one command |
 | G1 | Streaming, with visible steps | ✅ | Each tool call shows as a card you can open |
 | G2 | Memory | ✅ | "Your usual from Chaat Hub 1?", from past orders |
 | G3 | Live tracking in the chat | ✅ | The server pushes each new status, over one stream |

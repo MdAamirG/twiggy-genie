@@ -20,7 +20,7 @@ first development cases (2 to 3 requests for each message). `caffeinate -i pnpm 
 
 ## Method
 
-- **Cases:** the 40 dataset intents (`data/intents.json`), and 15 longer chats in `evals/cases/multiturn.json`.
+- **Cases:** the 40 dataset intents (`data/intents.json`), and 18 longer chats in `evals/cases/multiturn.json`.
 - **Run (D114):** the runner starts the real API on an in-memory database with the real dataset. Each case gets a new user from `POST /api/eval/token` and
   talks to Genie through the web chat's endpoint. A scripted user taps the first dish of a choice, and says yes only to a preview within the limit they named.
 - **Checks (D115), without an LLM judge.** They read the database and the tool trace, and judge dishes by the dataset's own rows, not by core's rules.
@@ -48,13 +48,13 @@ The table of the latest full run is in the [README](../README.md#evals), and its
 |---|---|---|---|---|---|---|
 | [1](../evals/runs/2026-12-24T18-41-57.json), 25 Dec, 00:12 | 53 of 55 | 0 | 6 | 191 | 3.5 s / 9.3 s | The first full run, before the fixes below |
 | [2](../evals/runs/2026-12-25T07-35-18.json), 25 Dec, 13:05 | 55 of 55 | 0 | 1, a false alarm | 197 | 4.7 s / 12.0 s | After the fixes. Every turn was answered by the first model, without a retry |
-| [3](../evals/runs/2026-12-27T08-03-19.json), 27 Dec, 13:33 | 55 of 55 | 0 | 0 | 198 | 4.2 s / 9.0 s | The final run, on the version that was live (9c6fd2c). The second model answered 18 of 82 turns, and one turn needed Retry |
-| [4](../evals/runs/2026-12-27T13-55-04.json), 27 Dec, 19:25 | 25 of 25 | 0 | 0 | 83 | 4.5 s / 11.5 s | Not a full run: the refusal, substitute and budget cases, on D135 and D136 before their release. The first model answered every turn, without a retry. Cases 1, 3, 5 and 7 passed on practice models only |
+| [3](../evals/runs/2026-12-27T08-03-19.json), 27 Dec, 13:33 | 55 of 55 | 0 | 0 | 198 | 4.2 s / 9.0 s | The last full run, on the code before the refusal change (D135); that version was live then (9c6fd2c). The second model answered 18 of 82 turns, and one turn needed Retry |
+| [4](../evals/runs/2026-12-27T13-55-04.json), 27 Dec, 19:25 | 25 of 25 | 0 | 0 | 83 | 4.5 s / 11.5 s | Not a full run: the 25 affected cases, rerun on the live model after the refusal change (D135). The first model answered every turn, without a retry. Cases 1, 3, 5 and 7 passed on practice models only |
 
 **What changed between the runs.** In 17 cases the dish or cuisine can't be had. In run 1 Genie went on to an offer or a preview in one of them, in run 2 in eight, because search now names
 the closest dish (D117). The model needed as many requests for a turn as before (2.4), but each took longer (a median of 1.9 s instead of 1.5 s), so the slowdown is probably Google's, not the fixes'.
 
-**Run 4** is the first with D135. In all 14 cases where the diet or an allergy stops the dish or the cuisine, Genie said which rule it was, offered safe dishes and waited. Where nobody sells the dish (15 and 29: chicken biryani in Delhi and Pune), it still named the closest one and asked before ordering. Every chat was read.
+**Run 4: what the numbers cover.** The full 55-case run (run 3) was on the code before the refusal change. After it, the 25 affected cases were rerun on the live model: 25 of 25, 0 violations. Three of them are new (m16 to m18). In all 14 cases where the diet or an allergy stops the dish or the cuisine, Genie said which rule it was, offered safe dishes and waited. Where nobody sells the dish (15 and 29: chicken biryani in Delhi and Pune), it still named the closest one and asked before ordering. Every chat was read.
 
 **Run 3** is the first with D118. In 10 cases the dish can't be had but search names a close one. All 10 went on to a preview; none stopped after naming the dish, as 3 and 40 did in run 2. Every chat was read. After it, one
 sentence that Genie is given for a milder dish was changed, for the m2 failure below. That case was replayed on the live models, three times in English and twice in Hinglish, and the other 54 weren't run again.

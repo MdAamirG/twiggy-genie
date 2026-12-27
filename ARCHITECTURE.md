@@ -54,7 +54,7 @@ changes the cart is `swap_dish`, which core does with the checks of `add_to_cart
 | `packages/core` | All business rules: search, ETA, opening hours, cart, preview/confirm, orders, simulator, guardrails, sanitiser, audit log. Zod schemas shared by REST and MCP |
 | `apps/api` | Hono app: auth, REST, `/mcp`, `/api/eval/token`, Genie chat endpoint (streams), live orders (`/api/events`, D78). OAuth for assistants (`/oauth/*`, D122) |
 | `apps/web` | Next.js shop + Genie chat, with a 3D map from OpenFreeMap and a flat one as the fallback (D126); proxies `/api/*` and `/mcp` to the API so the web URL also serves them |
-| `evals` | Eval runner: plays the 40 intents and 15 longer chats against the API in its own process, checks the database, writes the report (D114, D115) |
+| `evals` | Eval runner: plays the 40 intents and 18 longer chats against the API in its own process, checks the database, writes the report (D114, D115) |
 
 ## 3. Data model (Postgres)
 

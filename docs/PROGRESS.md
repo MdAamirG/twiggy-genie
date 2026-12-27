@@ -156,3 +156,4 @@ live link.
 - After the owner's own check of the live site: Genie names the rule that stops a dish and offers safe ones to choose from, instead of adding one unasked (D135). It asks the models once more before it says that it is busy, and the page names what it is waiting for (D136).
   A preview above the budget or ₹2,000 says so on the card, demo minutes round to the nearest, and four more dishes have a photo. Two stay plain: Paneer Tikka Salad and Grilled Chicken Bowl.
 - Run 4 of the evals, on the live model: the 25 refusal, substitute and budget cases all pass, no violations (EVALS.md).
+- Released (f9f47f5). `pnpm smoke` passes on both live addresses, and the live Genie refused "Order me butter chicken" by naming the diet and offering three safe dishes. The README's Genie GIF, in both themes, is of that chat.
