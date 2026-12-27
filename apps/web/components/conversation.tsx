@@ -146,7 +146,8 @@ function stageOf(message: Message | undefined): { step: string; doing?: string; 
   const last = message?.role === "assistant" ? message.parts.findLast((part) => isToolUIPart(part) || (isTextUIPart(part) && part.text !== "")) : undefined;
   if (!last) return { step: "start", then: "Reading your message…" };
   if (!isToolUIPart(last)) return { step: "reply", then: "Writing the reply…" };
-  return { step: last.toolCallId, doing: doing(getToolName(last)), then: "Choosing the next step…" };
+  const label = doing(getToolName(last));
+  return { step: last.toolCallId, doing: label, then: last.state.startsWith("output") ? "Choosing the next step…" : label };
 }
 
 /** Long enough to read what a tool does, which is often done in a tenth of a second. */
