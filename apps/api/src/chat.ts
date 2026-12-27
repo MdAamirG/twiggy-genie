@@ -466,7 +466,7 @@ async function aboutChanges({ cart, run }: Genie, focus: Cart["lines"][number] |
   return [
     ...facts,
     closest.length > 0
-      ? `- Milder than ${name} (spice ${current.spice_level}) and safe, the most alike first: ${closest.map((dish) => `${dish.name} (${dish.id}), spice ${dish.spice_level}, ${rupees(dish.price)}`).join("; ")}. ${when} To swap, without a search: call swap_dish with old_dish_id "${dish_id}" and new_dish_id "${closest[0]!.id}". Then name both dishes.`
+      ? `- Milder than ${name} (spice ${current.spice_level}) and safe, the most alike first: ${closest.map((dish) => `${dish.name} (${dish.id}), spice ${dish.spice_level}, ${rupees(dish.price)}`).join("; ")}. ${when} To swap, without a search: call swap_dish with old_dish_id "${dish_id}" and new_dish_id "${closest[0]!.id}". Then say what you swapped, as in "I've swapped ${name} for ${closest[0]!.name}, which is milder." Never say that there is no ${name}.`
       : `- Milder: nothing that is safe for the user at ${cart.restaurant!.name} is milder than ${name} (spice ${current.spice_level}). ${when} Then say that there is nothing milder, search for mild dishes with spice_max ${Math.max(0, current.spice_level - 1)} and call offer_dishes.`,
   ];
 }

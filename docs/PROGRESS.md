@@ -69,7 +69,7 @@ live link.
   - [x] 15 multi-turn chats (issue 57)
   - [x] Metrics, report, resume and the README's table (issue 58)
   - [x] Development run on Gemma, and fixes (issue 59). Gemma was overloaded and answered only a few cases, see EVALS.md
-  - [x] Full runs on the live model, before and after the fixes (issues 60 to 63, D116, D117): 53, then 55 of 55, no violations
+  - [x] Full runs on the live model, before and after the fixes (issues 60 to 63, D116, D117): 53, then 55 of 55, no violations. The final run on 27 Dec: 55 of 55 again
 - [x] Hinglish; voice in and out (D119)
 
 ### Day 6 · Sat 26 Dec: bonuses + connector
@@ -79,7 +79,8 @@ live link.
 - [x] OAuth 2.1 so Twiggy can be added by URL in Claude / ChatGPT (D122)
 
 ### Day 7 · Sun 27 Dec: harden + submit
-- [ ] Full eval run on prod, incognito check, README/ARCHITECTURE final, secrets scan, submit
+- [x] Full eval run on the live link's models, live site checked in a fresh browser, README and ARCHITECTURE final, secrets scan
+- [ ] Submit
 
 ## Daily log
 
@@ -140,5 +141,6 @@ live link.
 - Issue 64: Genie goes on after it has named the closest dish (D118). `/health` names the commit that is live.
 - Voice in and out, suggestions by hour and weather, group orders, and connecting an assistant by address alone (D119 to D122), each on its own branch and reviewed.
 - A plain no to a preview is answered by code, after Genie called a preview "cancelled" on the live site (D123).
+- The final eval run: 55 of 55, no violations. Reading all of its chats found one wrong sentence, about a milder dish, which is fixed, and one small thing left open (EVALS.md).
 - The full git history was searched for keys, passwords and the values of the local `.env`: none found.
 - The README was rewritten, with captures from the live site.

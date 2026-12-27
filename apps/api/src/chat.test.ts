@@ -617,7 +617,7 @@ describe("changing the order in a few words (issue 29, D54)", () => {
     await say(user, "something less spicy", chat_id);
     const line = told().split("\n").find((fact) => fact.startsWith("- Milder"))!;
     expect(line).toMatch(/: Masala Dosa.*?\(D\d{4}\), spice 1/); // the most alike comes first
-    const offered = line.split("first: ")[1]!;
+    const offered = line.split("first: ")[1]!.split(". Only if")[0]!;
     expect(offered).not.toMatch(/Chettinad Chicken|Mysore/); // not vegetarian, or as spicy
     expect(offered.match(/\(D\d{4}\)/g)!.length).toBe(3);
   });
@@ -682,6 +682,8 @@ describe("changing the order in a few words (issue 29, D54)", () => {
     expect(focus).toContain('swap_dish with old_dish_id "D0001"');
     const first = milder!.match(/first: .*?\((D\d{4})\)/)![1]!;
     expect(milder).toContain(`swap_dish with old_dish_id "D0001" and new_dish_id "${first}"`);
+    // Run 3 said "There is no Mysore Masala Dosa" of the dish that had just been in the cart.
+    expect(milder).toMatch(/"I've swapped Mysore Masala Dosa for Masala Dosa.*Never say that there is no Mysore Masala Dosa/);
   });
 
   describe("G-SWAP: swap_dish does the whole swap at once", () => {

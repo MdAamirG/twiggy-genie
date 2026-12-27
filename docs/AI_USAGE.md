@@ -61,3 +61,4 @@ every line shipped is understood.
 | 27 Dec | Claude Code | Built the time-of-day and weather suggestions unattended on my instructions (D120), with tests that check every city for unsafe dishes, and looked at them in Chrome | _To be filled in by me after review_ |
 | 27 Dec | Claude Code | Built group orders unattended on my instructions, the safety and consent tests first (D121), and placed one with a second person in Chrome | _To be filled in by me after review_ |
 | 27 Dec | Claude Code | Built the OAuth connector unattended on my instructions, tests first (D122), and connected MCP Inspector by URL alone on a local copy | _To be filled in by me after review_ |
+| 27 Dec | Claude Code | Released the day's work on my yes, reverted it when the smoke test failed on its own outdated check, and released it again with D123. Then the final eval run: read all 55 chats and fixed one wrong sentence, tests first | _To be filled in by me after review_ |
