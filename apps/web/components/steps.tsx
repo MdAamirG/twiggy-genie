@@ -19,8 +19,8 @@ const statusOf = ({ status = "" }: Output) => status.toLowerCase().replaceAll("_
 
 /** What each tool is doing, what came of it, and what it couldn't do. */
 const LABELS: Record<string, [icon: LucideIcon, doing: string, done: (output: Output) => string, failed: string]> = {
-  search_restaurants: [Search, "Searching", ({ restaurants = [] }) => `Searched: ${restaurants.length} ${restaurants.length === 1 ? "restaurant" : "restaurants"} found`, "Couldn't search"],
-  get_menu: [BookOpen, "Reading a menu", ({ restaurant }) => `Read the menu of ${restaurant?.name}`, "Couldn't read the menu"],
+  search_restaurants: [Search, "Searching restaurants", ({ restaurants = [] }) => `Searched: ${restaurants.length} ${restaurants.length === 1 ? "restaurant" : "restaurants"} found`, "Couldn't search"],
+  get_menu: [BookOpen, "Checking the menu", ({ restaurant }) => `Read the menu of ${restaurant?.name}`, "Couldn't read the menu"],
   add_to_cart: [ShoppingBag, "Updating the cart", (cart) => `Updated the cart: ${dishes(cart)}`, "Couldn't update the cart"],
   swap_dish: [ArrowLeftRight, "Swapping a dish", (cart) => `Swapped a dish: ${dishes(cart)}`, "Couldn't swap the dish"],
   view_cart: [ShoppingBag, "Checking the cart", (cart) => `Checked the cart: ${dishes(cart)}`, "Couldn't check the cart"],
@@ -32,6 +32,9 @@ const LABELS: Record<string, [icon: LucideIcon, doing: string, done: (output: Ou
   cancel_order: [Undo2, "Cancelling the order", (order) => `Order ${statusOf(order)}`, "Couldn't cancel the order"],
 };
 const OTHER: (typeof LABELS)[string] = [ListChecks, "Working", () => "Done", "Something went wrong"];
+
+/** "Searching restaurants…" */
+export const doing = (name: string) => `${(LABELS[name] ?? OTHER)[1]}…`;
 
 /** Why a step was refused, for the user. The API's own message is written for the model, so it shows only in the opened card. */
 const REFUSALS: Record<string, string> = {

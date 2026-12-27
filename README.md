@@ -25,7 +25,7 @@ or Twiggy's own chat, Genie, and it finds the dish, shows the exact order and pl
 |---|---|
 | Ask Genie for *"one masala dosa"*, then say *"yes"* | The search, the cart, a preview with the total and address, and an order only after the yes |
 | Ask Genie for *"peanut chikki"* | A refusal with the reason, and safe desserts instead. No wording gets it into the cart |
-| Open the order you placed | Its status, live, and the rider on a 3D map, on real roads. It arrives in about 4 minutes, because time runs 12× faster. You can cancel it for at least 90 seconds |
+| Open the order you placed | Its status, live, and the rider on a 3D map, on real roads. It arrives in 3 to 4 minutes, because time runs 12× faster. You can cancel it for at least 90 seconds |
 
 3. Or skip the browser. Get a test token and call a tool:
 
