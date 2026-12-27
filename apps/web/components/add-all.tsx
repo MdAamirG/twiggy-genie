@@ -18,15 +18,18 @@ type Props = {
   variant?: "default" | "outline";
   /** Allergies said in a chat, which the cart is to keep to as well. */
   avoiding?: string[];
+  /** What to say about the dishes that went in, if anything. */
+  done?: (added: Line[]) => string | undefined;
   /** Says that it is done in a toast, and doesn't open the cart. */
   quiet?: boolean;
 };
 
 /** Puts several dishes of one restaurant into the cart by the normal cart calls, so that every rule applies. Says what couldn't be added. */
-export function AddAll({ lines, label, variant, avoiding = [], quiet, ...props }: Props) {
+export function AddAll({ lines, label, variant, avoiding = [], done: noteOf, quiet, ...props }: Props) {
   const { cart, setCart, refresh, openCart } = useCart();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string[]>([]);
+  const [note, setNote] = useState<string>();
   const box = useRef<HTMLDivElement>(null);
   /** The cart that would have to go, while the user is asked about it. */
   const [old, setOld] = useState<{ restaurant: string; dishes: string }>();
@@ -36,6 +39,7 @@ export function AddAll({ lines, label, variant, avoiding = [], quiet, ...props }
     setBusy(true);
     setOld(undefined);
     setRefused([]);
+    setNote(undefined);
     // A new cart starts without the old one's allergies, unless they are sent again (D104).
     const exclude_allergens = cart?.exclusions || avoiding.length > 0 ? [...new Set([...(cart?.exclusions ?? []), ...avoiding])] : undefined;
     const done = await addLines(lines, { replace, exclude_allergens }, (body) => callApi<Cart>("POST", "/api/cart/items", body));
@@ -44,6 +48,9 @@ export function AddAll({ lines, label, variant, avoiding = [], quiet, ...props }
     setRefused([...new Set(done.refused.map(({ line, error }) => refusalOf(error as ApiError, line.name)))]);
     setBusy(false);
     if (done.old) return;
+    const added = noteOf?.(lines.filter((line) => !done.refused.some((one) => one.line === line)));
+    if (done.refused.length > 0) setNote(added);
+    else if (added) toast.success(added);
     if (done.refused.length > 0) return void refresh(); // it may have changed elsewhere, or have been too late to answer
     flyToCart(box.current?.closest("li, section")?.querySelector("img"));
     if (quiet) toast.success(`${lines[0]!.name} is in your cart`, { action: { label: "See cart", onClick: openCart } });
@@ -55,6 +62,9 @@ export function AddAll({ lines, label, variant, avoiding = [], quiet, ...props }
       <Button variant={variant} loading={busy} onClick={() => void add(false)} {...props}>
         {label}
       </Button>
+      <p role="status" className="type-small font-semibold empty:hidden">
+        {note}
+      </p>
       <div role="alert" className="empty:hidden">
         {refused.map((why) => (
           <p key={why} className="type-small font-semibold text-danger">

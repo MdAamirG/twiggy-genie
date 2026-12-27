@@ -1299,3 +1299,10 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **What was measured:** on the live model, the first tool call took 1.9 to 5.6 s to come, and then all of it arrived within 5 ms. The tools take about 0.1 s. So nothing was held back: the wait is the model's, or the 10 s after which the next one is asked.
 - **Decision:** the page says which wait it is: "Reading your message…", "Searching restaurants…", "Choosing the next step…", "Writing the reply…", and after 7 s that the model is slow. It never shows a tool that hasn't started.
 - **Trade-off:** when every model is down, the user hears so later than before.
+
+### D137 · A group order is shown by person ✅ 27 Dec
+- **Context:** the vegetarian demo user hosted a group order, and a guest added chicken for themselves, which is allowed (D17). In the host's "Your orders" it looked like the vegetarian had ordered chicken.
+- **Decision:** only the display changes. The list and Genie's orders tab show a "Group order" badge and who was in it, the list names only the user's own dishes, and the order's page has the dishes by person and one bill.
+- **Where it comes from:** the group's own lines, which nobody can change once it is ordered, with the names and prices of the order. If a guest's account is gone, their dishes are still shown as a guest's. An order without guests looks as before.
+- **`/mcp` stays as it is.** Who ordered what is in the list, the live stream and `GET /api/orders/{id}/people`, for the host only. `track_order` has no new field.
+- **"Order again" still offers every dish** to core's checks for the host. A guest's dish that suits the host therefore goes in too, and the message says so.

@@ -104,6 +104,7 @@ test("real answers have the documented status and fields", async () => {
     ["GET", "/api/orders/latest"],
     ["GET", "/api/orders/{order_id}"],
     ["GET", "/api/orders/{order_id}/route"],
+    ["GET", "/api/orders/{order_id}/people"],
     ["POST", "/api/orders/{order_id}/cancel"],
     ["GET", "/api/events"], // before the next order, or its stream would go on
     ["POST", "/api/groups", { restaurant_id: "R001" }],

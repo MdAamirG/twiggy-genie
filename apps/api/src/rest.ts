@@ -8,6 +8,9 @@ import {
   listOrders,
   listOrdersInput,
   listOrdersOutput,
+  orderPeople,
+  orderPeopleInput,
+  orderPeopleOutput,
   placeGroup,
   placeGroupInput,
   placeOrderOutput,
@@ -58,6 +61,11 @@ const PAGE_ROUTES: (Route & Omit<Tool, "annotations">)[] = [
     ...{ method: "GET", path: "/api/orders", summary: "List the user's orders" },
     description: "Those on their way first, then the latest 20 others, the newest first in each.",
     ...{ input: listOrdersInput, output: listOrdersOutput, run: listOrders },
+  },
+  {
+    ...{ method: "GET", path: "/api/orders/:order_id/people", summary: "See who ordered what in a group order" },
+    description: "The host first, then each guest with their own dishes. Only for the host, whose order it is.",
+    ...{ input: orderPeopleInput, output: orderPeopleOutput, run: orderPeople },
   },
   {
     ...{ method: "POST", path: "/api/groups", summary: "Start a group order", status: 201 },

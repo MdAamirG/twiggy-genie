@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AddAll } from "@/components/add-all";
 import { CartLines } from "@/components/cart-panel";
 import { Dialog } from "@/components/dialog";
+import { GroupBadge, PeopleLines } from "@/components/people";
 import { Member } from "@/components/session";
 import { RiderMap } from "@/components/rider-map";
 import { Log, StageBar } from "@/components/timeline";
@@ -16,6 +17,7 @@ import { Ambient, Card, EmptyState, Skeleton } from "@/components/ui/surface";
 import { type ApiError, callApi } from "@/lib/api";
 import { useLiveOrders } from "@/lib/live-orders";
 import { canCancel, clockTime, day, isActive, type Order, type Route, STATUS_NAMES } from "@/lib/order";
+import { addedAgain, type Person } from "@/lib/people";
 import type { Point } from "@/lib/ride";
 
 export const OrderPage = ({ id }: { id: string }) => <Member>{() => <OrderOf id={id} />}</Member>;
@@ -26,6 +28,8 @@ function OrderOf({ id }: { id: string }) {
   const [route, setRoute] = useState<Route | null>();
   const [ahead, setAhead] = useState(0);
   const [path, setPath] = useState<Point[]>();
+  /** Null when it isn't a group order, or when that can't be told. */
+  const [people, setPeople] = useState<Person[] | null>();
   const [problem, setProblem] = useState<ApiError>();
   const [asking, setAsking] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -65,6 +69,16 @@ function OrderOf({ id }: { id: string }) {
     lost: () => void load(),
     active: order !== undefined && isActive(order) && problem?.code !== "UNAUTHORIZED",
   });
+
+  // Who ordered what never changes once it is ordered.
+  useEffect(() => {
+    let current = true;
+    const found = (next: Person[] | null) => current && setPeople(next);
+    void callApi<{ people?: Person[] }>("GET", `/api/orders/${encodeURIComponent(id)}/people`).then((answer) => found(answer.people ?? null), () => found(null));
+    return () => {
+      current = false;
+    };
+  }, [id]);
 
   // The way by road, once the rider is on it. Without one they go straight.
   const riding = order?.status === "OUT_FOR_DELIVERY";
@@ -163,7 +177,7 @@ function OrderOf({ id }: { id: string }) {
         Hungry again?
       </h2>
       <p className="text-muted-foreground">The same dishes go into your cart, each checked again for you.</p>
-      <AddAll lines={order.lines} label="Order again" />
+      <AddAll lines={order.lines} label="Order again" done={(added) => (people ? addedAgain(people, added) : undefined)} />
     </section>
   );
   return (
@@ -201,9 +215,12 @@ function OrderOf({ id }: { id: string }) {
           </Card>
           <section aria-labelledby="bill" className="receipt space-y-4 bg-card p-6 pb-10">
             <div>
-              <h2 id="bill" className="type-h3">
-                What you ordered
-              </h2>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h2 id="bill" className="type-h3">
+                  {people ? "What everyone ordered" : "What you ordered"}
+                </h2>
+                {people && <GroupBadge />}
+              </div>
               <p className="text-muted-foreground">
                 From{" "}
                 <Link href={`/restaurants/${restaurant.id}`} className="rounded-sm font-semibold text-link underline underline-offset-4">
@@ -212,7 +229,7 @@ function OrderOf({ id }: { id: string }) {
                 , {day(placed_at)}
               </p>
             </div>
-            <CartLines cart={order} photos />
+            {people === undefined ? <Skeleton className="h-32" /> : people ? <PeopleLines people={people} total={order.total} /> : <CartLines cart={order} photos />}
             <p className="flex gap-3 border-t border-dashed border-input/60 pt-4">
               <MapPin aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
               <span>

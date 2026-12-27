@@ -1,4 +1,5 @@
 import type { Cart } from "@/lib/cart";
+import type { Person } from "@/lib/people";
 
 export type Status = "PLACED" | "ACCEPTED" | "PREPARING" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
 /** The parts of the API's order that the pages show. */
@@ -11,6 +12,8 @@ export type Order = Pick<Cart, "lines" | "total"> & {
   expected_delivery_at?: string;
   timeline: { status: Status; minute: number; reached: boolean; at?: string; expected_at?: string }[];
   simulation_note?: string;
+  /** By person, for a group order with guests. Not in the answer for one order, which has its own address for it. */
+  people?: Person[];
   /** Only from the live stream, while the order is on its way. */
   route?: Route;
 };

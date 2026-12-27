@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Context } from "./context.ts";
 import { AppError, idText, parse } from "./errors.ts";
 import { expected_delivery_at, logRefusal, orderOutput, simulation_note } from "./order.ts";
+import { partiesOf, type Party, peopleOf, personOutput } from "./people.ts";
 import { CITY_CENTRES, type City } from "./places.ts";
 import { publicRestaurant } from "./restaurant.ts";
 import { arrivalOf, COOKING_STARTS, minutesAt, realTime, simulationNote } from "./simulation.ts";
@@ -140,7 +141,7 @@ async function describeOrder(db: Db, order: Order, clock: Clock): Promise<z.outp
   return { ...describe({ order, restaurant: restaurant!, items }, clock), ...(others.length > 0 && { other_active_orders: others }) };
 }
 
-type Loaded = { order: Order; restaurant: typeof restaurants.$inferSelect; items: (typeof orderItems.$inferSelect)[] };
+type Loaded = { order: Order; restaurant: typeof restaurants.$inferSelect; items: (typeof orderItems.$inferSelect)[]; party?: Party };
 
 const itemsOf = (db: Db, ids: string[]) =>
   db.select().from(orderItems).where(inArray(orderItems.order_id, ids)).orderBy(asc(orderItems.dish_id));
@@ -186,6 +187,22 @@ function routeOf({ order, restaurant }: Loaded, clock: Clock) {
   };
 }
 
+/** By person, for a group order with guests. Only on our own pages, so not in track_order. */
+function peopleIn({ items, party }: Loaded) {
+  const people = party && peopleOf(items, party);
+  return people && { people };
+}
+
+export const orderPeopleInput = z.object({ order_id: idText() });
+export const orderPeopleOutput = z.object({ people: z.array(personOutput).optional().describe("The host first. Missing unless it is a group order with guests") });
+
+export async function orderPeople(ctx: Context, input: unknown): Promise<z.output<typeof orderPeopleOutput>> {
+  const { order_id } = parse(orderPeopleInput, input);
+  const [loaded] = await withItems(ctx.db, await ordersOf(ctx.db, ctx.user, eq(orders.id, order_id)));
+  if (!loaded) throw notFound();
+  return { ...peopleIn(loaded) };
+}
+
 type Spot = { lat: number; lng: number };
 /** Finds the way by road between two places, as [lng, lat] each. Undefined if it can't be had. */
 export type Road = (from: Spot, to: Spot) => Promise<[number, number][] | undefined>;
@@ -221,10 +238,11 @@ export async function orderRoute(ctx: Context, input: unknown, road: Road): Prom
   }
 }
 
-/** The dishes of each order, for as many orders as wanted with one query. */
-async function withItems(db: Db, rows: Omit<Loaded, "items">[]): Promise<Loaded[]> {
+/** The dishes of each order and who is in its group, for as many orders as wanted with one query each. */
+async function withItems(db: Db, rows: Pick<Loaded, "order" | "restaurant">[]): Promise<Loaded[]> {
   const items = rows.length > 0 ? await itemsOf(db, rows.map(({ order }) => order.id)) : [];
-  return rows.map((row) => ({ ...row, items: items.filter(({ order_id }) => order_id === row.order.id) }));
+  const parties = await partiesOf(db, rows.map(({ order }) => order));
+  return rows.map((row) => ({ ...row, items: items.filter(({ order_id }) => order_id === row.order.id), party: parties.get(row.order.group_id ?? "") }));
 }
 
 const ordersOf = (db: Db, user: User, where?: SQL) =>
@@ -239,14 +257,14 @@ const ordersOf = (db: Db, user: User, where?: SQL) =>
 const MOST_PAST_ORDERS = 20;
 
 export const listOrdersInput = z.object({});
-export const listOrdersOutput = z.object({ orders: z.array(trackOrderOutput.omit({ other_active_orders: true })) });
+export const listOrdersOutput = z.object({ orders: z.array(trackOrderOutput.omit({ other_active_orders: true }).extend(orderPeopleOutput.shape)) });
 
 /** Those on their way first, then the latest of the others (D84). */
 export async function listOrders({ db, user, now, simSpeed }: Context): Promise<z.output<typeof listOrdersOutput>> {
   const rows = await ordersOf(db, user);
   const { active = [], past = [] } = Object.groupBy(rows, ({ order }) => (isActive(order, { now, simSpeed }) ? "active" : "past"));
   const loaded = await withItems(db, [...active, ...past.slice(0, MOST_PAST_ORDERS)]);
-  return { orders: loaded.map((one) => describe(one, { now, simSpeed })) };
+  return { orders: loaded.map((one) => ({ ...describe(one, { now, simSpeed }), ...peopleIn(one) })) };
 }
 
 /**
@@ -261,7 +279,7 @@ export async function liveOrders({ db, user, now, simSpeed }: Pick<Context, "db"
     at: (moment: Date) => ({
       orders: loaded.map((one) => {
         const route = routeOf(one, { now: moment, simSpeed });
-        return { ...describe(one, { now: moment, simSpeed }), ...(route && { route }) };
+        return { ...describe(one, { now: moment, simSpeed }), ...peopleIn(one), ...(route && { route }) };
       }),
     }),
     /** Undefined when all of them are delivered or cancelled. */

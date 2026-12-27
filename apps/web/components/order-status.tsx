@@ -3,6 +3,7 @@
 import { Bike } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { GroupBadge, PeopleRow } from "@/components/people";
 import { Timeline } from "@/components/timeline";
 import { buttonVariants } from "@/components/ui/button";
 import { type ApiError, callApi } from "@/lib/api";
@@ -94,6 +95,12 @@ export function OrderStatus({ orders }: { orders: Order[] }) {
               {isActive(order) && order.expected_delivery_at && `, arrives at about ${clockTime(order.expected_delivery_at)}`}
             </span>
           </p>
+          {order.people && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <GroupBadge />
+              <PeopleRow people={order.people} />
+            </div>
+          )}
           {isActive(order) && <Timeline order={order} />}
           <Link href={`/orders/${order.order_id}`} className={buttonVariants({ variant: "secondary", className: "w-full" })}>
             {isActive(order) ? "Track it on the map" : "See this order"}

@@ -20,7 +20,8 @@ export { browseInput, browseOutput, browseRestaurants, CLOSEST, searchInput, sea
 export { suggest, suggestionInput, suggestionOutput, type Weather } from "./suggestion.ts";
 export { usualInput, usualOrder, usualOutput } from "./usual.ts";
 export { watchOrders } from "./watch.ts";
-export { cancelOrder, cancelOrderInput, listOrders, listOrdersInput, listOrdersOutput, liveOrders, orderRoute, orderRouteInput, orderRouteOutput, type Road, trackOrder, trackOrderInput, trackOrderOutput } from "./track.ts";
+export { peopleOf } from "./people.ts";
+export { cancelOrder, cancelOrderInput, listOrders, listOrdersInput, listOrdersOutput, liveOrders, orderPeople, orderPeopleInput, orderPeopleOutput, orderRoute, orderRouteInput, orderRouteOutput, type Road, trackOrder, trackOrderInput, trackOrderOutput } from "./track.ts";
 export {
   createToken,
   createTokenInput,

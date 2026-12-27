@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AddAll } from "@/components/add-all";
 import { DishPhoto } from "@/components/dish-photo";
+import { GroupBadge, PeopleRow } from "@/components/people";
 import { Member } from "@/components/session";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { rupees } from "@/lib/cart";
 import { useLiveOrders } from "@/lib/live-orders";
 import { DEMO_NOTE, isDemo } from "@/lib/options";
 import { clockTime, day, isActive, type Order, STATUS_NAMES } from "@/lib/order";
+import { addedAgain, dishLine, yoursOf } from "@/lib/people";
 
 export const OrdersPage = () => (
   <Member>
@@ -113,7 +115,7 @@ const List = ({ id, title, orders }: { id: string; title: string; orders: Order[
       {orders.map((order, index) => (
         <li key={order.order_id} style={{ "--i": index }} className="stagger">
           <Card className="flex flex-wrap items-center gap-x-6 gap-y-4 p-4 transition-shadow hover:shadow-2 sm:p-6">
-            <DishPhoto name={order.lines[0]?.name} sizes="80px" className="size-20 max-sm:size-16" />
+            <DishPhoto name={(order.people ? yoursOf(order.people) : order.lines)[0]?.name} sizes="80px" className="size-20 max-sm:size-16" />
             <div className="min-w-0 flex-1 basis-56">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <h3 className="type-h3">
@@ -122,8 +124,10 @@ const List = ({ id, title, orders }: { id: string; title: string; orders: Order[
                   </Link>
                 </h3>
                 <Badge tone={order.status === "CANCELLED" ? "danger" : order.status === "DELIVERED" ? "neutral" : "info"}>{STATUS_NAMES[order.status]}</Badge>
+                {order.people && <GroupBadge />}
               </div>
-              <p>{order.lines.map(({ name, quantity }) => `${quantity} × ${name}`).join(", ")}</p>
+              {order.people && <PeopleRow people={order.people} />}
+              <p>{order.people ? dishLine(order.people) : order.lines.map(({ name, quantity }) => `${quantity} × ${name}`).join(", ")}</p>
               <p className="type-small mt-1 text-muted-foreground tabular-nums">
                 {day(order.placed_at)}, {clockTime(order.placed_at)} · <strong className="text-foreground">{rupees(order.total)}</strong>
                 {isActive(order) && order.expected_delivery_at && ` · arrives at about ${clockTime(order.expected_delivery_at)}`}
@@ -137,6 +141,7 @@ const List = ({ id, title, orders }: { id: string; title: string; orders: Order[
               <AddAll
                 variant="outline"
                 lines={order.lines}
+                done={(added) => order.people && addedAgain(order.people, added)}
                 label={
                   <>
                     Order again<span className="sr-only"> from {order.restaurant.name}, {day(order.placed_at)}</span>

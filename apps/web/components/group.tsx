@@ -1,6 +1,5 @@
 "use client";
 
-import { cn } from "cn";
 import { Check, Clock, Crown, Link2, Trash2, UsersRound } from "lucide-react";
 import { m } from "motion/react";
 import Link from "next/link";
@@ -11,6 +10,7 @@ import { useAddressForm } from "@/components/address";
 import { Stepper } from "@/components/cart-panel";
 import { PhotoCredits } from "@/components/dish-photo";
 import { type Dish, DishList, DishPlaceholders, type Menu } from "@/components/menu";
+import { Avatar } from "@/components/people";
 import { PlaceOrder, PreviewCard } from "@/components/preview-card";
 import { RestaurantFacts, type Restaurant } from "@/components/restaurant-facts";
 import { Member, useSession } from "@/components/session";
@@ -226,14 +226,6 @@ function GroupOf({ id, profile }: { id: string; profile: Profile }) {
     </Page>
   );
 }
-
-const AVATARS = ["bg-primary text-primary-foreground", "bg-highlight text-highlight-foreground", "bg-info-soft text-info", "bg-secondary text-secondary-foreground", "bg-warn-soft text-warn"];
-const Avatar = ({ name, index }: { name: string; index: number }) => (
-  <span className={cn("grid size-10 shrink-0 place-items-center rounded-full border-2 border-card font-bold", AVATARS[index % AVATARS.length])}>
-    <span aria-hidden="true">{name.replace("Demo: ", "").trim()[0]?.toUpperCase() ?? "?"}</span>
-    <span className="sr-only">{name}</span>
-  </span>
-);
 
 function Invite({ expires_at }: { expires_at: string }) {
   const [copied, setCopied] = useState<boolean>();
