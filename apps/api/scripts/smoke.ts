@@ -32,7 +32,7 @@ console.log(`Checking ${base}`);
 await check("GET /health answers ok", async () => {
   const res = await send("/health");
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { status: "ok" });
+  assert.equal(((await res.json()) as { status: string }).status, "ok"); // a hosted API also names its commit
 });
 
 await check("/mcp without a token is refused with 401", async () => {
