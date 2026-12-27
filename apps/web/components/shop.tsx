@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Chip } from "@/components/ui/chip";
 import { NativeSelectOption } from "@/components/ui/native-select";
 import { Ambient, Card, EmptyState, Loading, Page, Skeleton } from "@/components/ui/surface";
+import { WelcomeCard } from "@/components/welcome-card";
 import { SuggestionCard, useSuggestion } from "@/components/suggestion";
 import { UsualCard, useUsual } from "@/components/usual";
 import { VegMark, type VegType } from "@/components/veg-mark";
@@ -119,6 +120,7 @@ export function Shop({ profile }: { profile: Profile }) {
     <>
       <Page wide>
         <Ambient />
+        <WelcomeCard profile={profile} />
         <h1 className="type-h1">What are you hungry for?</h1>
         <form
           role="search"

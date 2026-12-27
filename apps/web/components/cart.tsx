@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { CartPanel } from "@/components/cart-panel";
@@ -65,7 +66,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** What is in the cart, at the bottom of the shop's pages. */
+/** What is in the cart, at the bottom of the shop's pages and above the tab bar of a phone. */
 export function CartBar() {
   const { cart, openCart } = useCart();
   return (
@@ -74,15 +75,12 @@ export function CartBar() {
         {cart && cart.lines.length > 0 && `Cart: ${countOf(cart)}, ${rupees(cart.total)}`}
       </span>
       {cart && cart.lines.length > 0 && (
-        <Button className="pointer-events-auto mx-auto mb-4 flex h-16 w-[calc(100%-2rem)] max-w-xl animate-rise justify-between gap-4 rounded-xl px-6 shadow-3 lg:hidden" onClick={openCart}>
-          <span className="min-w-0 truncate text-left">
-            See cart
-            <span className="type-small block truncate font-normal">
-              {countOf(cart)} from {cart.restaurant?.name}
-            </span>
+        <Button className="pointer-events-auto mx-auto mb-4 flex h-14 w-[calc(100%-2rem)] max-w-xl animate-rise justify-between gap-4 rounded-xl px-6 shadow-3" onClick={openCart}>
+          <span key={cart.total} className="animate-pop tabular-nums">
+            {countOf(cart)} · {rupees(cart.total)}
           </span>
-          <span key={cart.total} className="type-figure animate-pop text-xl">
-            {rupees(cart.total)}
+          <span className="flex items-center gap-2">
+            View cart <ArrowRight aria-hidden="true" />
           </span>
         </Button>
       )}

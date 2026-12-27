@@ -13,7 +13,7 @@ import { ChoiceChip } from "@/components/ui/chip";
 import { FieldError, FieldGroup } from "@/components/ui/field";
 import { Ambient, Card, Page } from "@/components/ui/surface";
 import { callApi, type Profile } from "@/lib/api";
-import { ALLERGENS, DEMO_NOTE, DIETS, isDemo } from "@/lib/options";
+import { ALLERGENS, DEMO_NOTE, DIETS, isDemo, isGuest } from "@/lib/options";
 
 export const ProfilePage = () => (
   <Member>
@@ -23,8 +23,8 @@ export const ProfilePage = () => (
         <h1 className="type-h1">Your profile</h1>
         {isDemo(profile) && <p className="type-small mt-4 w-fit rounded-md bg-info-soft px-4 py-2 text-info">{DEMO_NOTE} This profile is put back an hour after its last change.</p>}
         <ProfileForm profile={profile} />
-        <Assistants />
-        <LogOut email={profile.email} />
+        <Assistants isGuest={isGuest(profile)} />
+        <LogOut profile={profile} />
       </Page>
     )}
   </Member>
@@ -150,12 +150,12 @@ export const AllergyChips = ({ allergens }: { allergens: string[] }) => (
   </fieldset>
 );
 
-function LogOut({ email }: { email: string | null }) {
+function LogOut({ profile }: { profile: Profile }) {
   const { logOut } = useSession();
   const [error, setError] = useState<string>();
   return (
     <section aria-label="Log out" className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t pt-6">
-      <p>You are logged in as {email}.</p>
+      <p>{isGuest(profile) ? "You’re using a quick-start guest account. After you log out, nobody can open it again." : `You are logged in as ${profile.email}.`}</p>
       <Button variant="outline" onClick={() => void logOut().catch((thrown: Error) => setError(`You are still logged in. ${thrown.message}`))}>
         <LogOutIcon aria-hidden="true" /> Log out
       </Button>

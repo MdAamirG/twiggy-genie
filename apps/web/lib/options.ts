@@ -12,6 +12,8 @@ export const CITY_CENTRES: Record<string, { lat: number; lng: number }> = {
 export const CITIES = Object.keys(CITY_CENTRES);
 
 export const DIETS = { veg: "Vegetarian", jain: "Jain", eggetarian: "Vegetarian, but I eat eggs", nonveg: "I eat everything" };
+/** The same in a word or two. */
+export const DIET_NAMES = { veg: "Vegetarian", jain: "Jain", eggetarian: "Eggetarian", nonveg: "Eats everything" };
 
 export const ALLERGENS = {
   peanut: "Peanut",
@@ -34,4 +36,6 @@ export const DEMO_USERS = [
 ];
 
 export const isDemo = ({ email }: { email: string | null }) => DEMO_USERS.some((user) => user.email === email);
+/** An account from Quick start (D125). Nobody knows its password. */
+export const isGuest = ({ email }: { email: string | null }) => /^guest-.+@twiggy\.test$/.test(email ?? "");
 export const DEMO_NOTE = "Shared demo account: don’t enter real details. Orders are cleared daily.";

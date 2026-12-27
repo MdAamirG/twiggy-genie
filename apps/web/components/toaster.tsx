@@ -6,7 +6,7 @@ import { Toaster as Sonner } from "sonner";
 export const Toaster = () => (
   <Sonner
     position="bottom-right"
-    offset={24}
+    offset={{ bottom: "6rem", right: "1.5rem" }} // above the cart bar
     mobileOffset={{ bottom: "9.5rem", left: "1rem", right: "1rem" }}
     toastOptions={{
       unstyled: true,

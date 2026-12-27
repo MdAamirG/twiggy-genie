@@ -5,7 +5,7 @@ import restaurants from "../../../data/restaurants.json" with { type: "json" };
 import { ALLERGEN_WORDS, blockedReason, type Eater } from "../../../packages/core/src/dietary.ts";
 import { baseOf } from "../../web/lib/dishes.ts";
 import { TEMPTING, temptingFor } from "../../web/lib/forbidden.ts";
-import { CITIES } from "../../web/lib/options.ts";
+import { CITIES, DEMO_USERS, isGuest } from "../../web/lib/options.ts";
 
 type Dish = Parameters<typeof blockedReason>[0];
 const refusal = ({ id, dish }: { id: string; dish: string }, eater: Omit<Eater, "exclusions">) => {
@@ -35,4 +35,9 @@ test("core refuses it in every size, for every diet and allergy", () => {
 
 test("someone who eats everything isn't dared", () => {
   for (const city of CITIES) expect(temptingFor({ city, diet: "nonveg", allergens: [] })).toBeUndefined();
+});
+
+test("only accounts from Quick start count as guests", () => {
+  expect(isGuest({ email: `guest-${crypto.randomUUID()}@twiggy.test` })).toBe(true);
+  for (const email of [null, "guest-1@example.com", "someone@twiggy.test", ...DEMO_USERS.map((user) => user.email)]) expect(isGuest({ email })).toBe(false);
 });

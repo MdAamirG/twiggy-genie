@@ -15,7 +15,7 @@ import { day } from "@/lib/order";
 type Token = { id: string; name: string | null; created_at: string };
 
 /** Tokens for assistants, which can shop with them and nothing else (D24). A new one is in memory only while this page is open. */
-export function Assistants() {
+export function Assistants({ isGuest }: { isGuest: boolean }) {
   const [tokens, setTokens] = useState<Token[]>();
   const [made, setMade] = useState<Token & { token: string }>();
   const [revoking, setRevoking] = useState<Token>();
@@ -58,7 +58,8 @@ export function Assistants() {
           Connect your assistant
         </h2>
         <p className="max-w-[60ch] text-muted-foreground">
-          Claude, or any other assistant that speaks MCP, can order for you. Some only need the address below, others a token. They follow your allergies, but can’t change them.
+          Claude, or any other assistant that speaks MCP, can order for you.{" "}
+          {isGuest ? "With a guest account, make a token first: it is how the assistant logs in." : "Some only need the address below, others a token."} They follow your allergies, but can’t change them.
         </p>
       </div>
 
@@ -66,7 +67,7 @@ export function Assistants() {
         <Card className="space-y-4 p-6">
           <h3 className="type-h3">How to connect</h3>
           <Copyable name="address" text={url} />
-          <ConnectGuide url={url} token={made?.token} />
+          <ConnectGuide url={url} token={made?.token} withLogin={!isGuest} />
         </Card>
 
         <div className="space-y-6">
@@ -131,10 +132,13 @@ export function Assistants() {
   );
 }
 
-/** One foldable step per assistant. Shared with the landing page, where nobody has a token yet. */
-export const ConnectGuide = ({ url, token = "<token>" }: { url: string; token?: string }) => (
+/**
+ * One foldable step per assistant. Shared with the landing page, where nobody has a token yet. The first one logs in with a password, which a
+ * guest doesn't have.
+ */
+export const ConnectGuide = ({ url, token = "<token>", withLogin = true }: { url: string; token?: string; withLogin?: boolean }) => (
   <div className="divide-y rounded-md border">
-    {connectSteps(url, token).map(({ client, how, text }, index) => (
+    {connectSteps(url, token).slice(withLogin ? 0 : 1).map(({ client, how, text }, index) => (
       <details key={client} open={index === 0} className="group">
         <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-sm px-4 py-3 font-semibold transition-colors hover:bg-secondary/60 [&::-webkit-details-marker]:hidden">
           {client}
