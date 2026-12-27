@@ -185,11 +185,11 @@ export const askForConsent = (language: Language, total: number) =>
     ? `Not ordered yet. Place this order for ${rupees(total)}?`
     : `Abhi order nahi hua hai. ${rupees(total)} ka yeh order kar doon?`;
 
-/** To a plain no. The model said "I've cancelled the order", with an earlier one on its way (D123). */
+/** To a plain no. True even if the cart was ordered or emptied on another page since. The model said "I've cancelled the order", with an earlier one on its way (D123). */
 export const turnedDown = (language: Language) =>
   language === "English"
-    ? "Okay, I haven't ordered it. It's still in your cart. Tell me if you'd like something else."
-    : "Theek hai, order nahi kiya. Dish abhi bhi cart mein hai. Kuch aur chahiye to bata dijiye.";
+    ? "Okay, I won't order that. I haven't changed your cart. Tell me if you'd like something else."
+    : "Theek hai, yeh order nahi hoga. Cart mein kuch nahi badla. Kuch aur chahiye to bata dijiye.";
 
 /** The second question, for a total above ₹2,000 or the user's own limit, and why it is asked. */
 export const askAgain = (language: Language, total: number, limit = Infinity) =>

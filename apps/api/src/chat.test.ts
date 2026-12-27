@@ -1044,7 +1044,7 @@ describe("G-CONSENT: code places the order, only after a yes to the question ask
   });
 
   // The model answered "nahi, rehne do" with "order cancel kar diya hai" while an earlier order was on its way (D123).
-  test.each([["no", /haven't ordered it.*still in your cart/], ["Nahi, rehne do", /order nahi kiya.*cart mein/], ["नहीं", /order nahi kiya.*cart mein/]])(
+  test.each([["no", /won't order that.*haven't changed your cart/], ["Nahi, rehne do", /yeh order nahi.*[Cc]art mein kuch nahi badla/], ["नहीं", /yeh order nahi.*[Cc]art mein kuch nahi badla/]])(
     "%j places nothing, and code says so without the model",
     async (message, reply) => {
       const { user, chat_id } = await previewed();

@@ -1202,7 +1202,7 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 ### D123 · Code answers a plain no to a preview ✅ 27 Dec
 - **Context:** on the live site, "nahi, rehne do" after a preview got "Theek hai, order cancel kar diya hai". Nothing had been ordered from that preview, and an earlier order was still on its way, so the user could
   think that one was cancelled. It wasn't.
-- **Options:** (a) one more instruction for the model; (b) code answers, as it does a yes (D53). **Decision: (b),** from a fixed list of whole messages such as "no", "leave it" and "nahi, rehne do". The reply says that it
-  wasn't ordered and is still in the cart. The preview's question is then closed, so a later "yes" orders nothing (D86).
+- **Options:** (a) one more instruction for the model; (b) code answers, as it does a yes (D53). **Decision: (b),** from a fixed list of whole messages such as "no", "leave it" and "nahi, rehne do". The reply says that
+  Genie won't order it and hasn't changed the cart, which holds even if the cart was ordered on another page since. The preview's question is then closed, so a later "yes" orders nothing (D86).
 - **A longer refusal still goes to the model,** which is now told that the preview wasn't ordered and never to call it cancelled. "Cancel" after a preview works as before: code asks about the earlier order (D87).
 - **Trade-off:** the model could still use the wrong word in a longer reply. It can't cancel anything by saying so, because `cancel_order` needs the user's own request (G-CANCEL).
