@@ -1299,3 +1299,13 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **What was measured:** on the live model, the first tool call took 1.9 to 5.6 s to come, and then all of it arrived within 5 ms. The tools take about 0.1 s. So nothing was held back: the wait is the model's, or the 10 s after which the next one is asked.
 - **Decision:** the page says which wait it is: "Reading your message…", "Searching restaurants…", "Choosing the next step…", "Writing the reply…", and after 7 s that the model is slow. It never shows a tool that hasn't started.
 - **Trade-off:** when every model is down, the user hears so later than before.
+
+### D138 · The API can also run on Vercel (changes D6, D36) 29 Dec
+- **Context:** on 29 Dec Render suspended the API until 1 January. Its 750 free hours a month are shared by all six services of the owner's account, and one that never sleeps needs 744 of them in January alone.
+- **Options:** (a) Render's $7 plan, which its page didn't let the owner choose, and which the owner then didn't want to pay for; (b) another free host with a new account; (c) a second project on Vercel, where the web app already is.
+- **Decision: (c).** `src/vercel.ts` is the same app without the work at start: the database is already migrated and seeded, and `server.ts` still does that for Render and locally. The web address stays the same; only the destinations in `apps/web/vercel.json` change.
+- **One file:** `scripts/build-vercel.ts` bundles the API with esbuild into Vercel's Build Output layout. Vercel's own Hono build passed, but its result couldn't start: it renames our `.ts` files to `.js` and not the imports between them.
+- **A change to the schema or the dataset** has to be applied with `pnpm db:migrate` and `pnpm db:seed` while only Vercel runs.
+- **Trade-off:** several copies of the API may run at once, and what is in memory is then per copy: the limits per token, Genie's count per model, "still answering", and the signal that an order changed. An open page then hears of a change made elsewhere
+  when its stream reconnects, after 100 seconds at most. Orders, carts and confirmations are in the database, so their rules hold.
+- **Limits per IP don't apply there yet,** because they read a header that only Cloudflare in front of Render sets (D47). That includes Genie's daily limit per visitor.
