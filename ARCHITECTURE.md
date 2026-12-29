@@ -16,7 +16,7 @@ flowchart LR
     WEB[apps/web · Next.js<br/>shop UI · Genie chat · cart · tracking]
   end
 
-  subgraph API[Vercel · a Node function]
+  subgraph HOST[Vercel · a Node function]
     API[apps/api · Hono]
     REST[REST /api/*]
     MCP[/mcp · MCP TS SDK<br/>Streamable HTTP/]
