@@ -119,9 +119,10 @@ export function createApp({ now, origins, model, weather, road, genieDailyLimit,
    * visitor is first in the forwarded list. Anyone can write that list when calling Render directly, so one connection
    * has a limit too, too high for visitors who share a Vercel address to notice (D47). Neither header exists locally, and then
    * there is no limit per IP. The visitor comes first, so that one who is over the limit uses up nobody else's share.
+   * When the API itself runs on Vercel, Vercel names the visitor, also behind the web app, and overwrites what they claim (D138).
    */
   const limitIp = (c: Call, action: string, max: number, { count = limit, shared = 100 } = {}) => {
-    const connected = c.req.header("cf-connecting-ip");
+    const connected = c.req.header(process.env.VERCEL ? "x-real-ip" : "cf-connecting-ip");
     if (!connected) return;
     const claimed = c.req.header("x-forwarded-for")?.split(",")[0]!.trim() ?? "";
     const visitor = isIP(claimed) ? claimed : connected;

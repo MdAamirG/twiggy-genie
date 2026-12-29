@@ -1,6 +1,6 @@
 import { DEMO_USERS, deleteIdleUsers, ensureDemoUsers } from "@twiggy/core";
 import { auditLog, authTokens, carts, eq, orderPreviews, orders, users } from "@twiggy/db";
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { startApi } from "./testing.ts";
 
 const api = await startApi();
@@ -80,6 +80,18 @@ describe("G-FLOOD: limits per IP", () => {
   test("a forwarded address that isn't one is ignored", async () => {
     for (let n = 0; n < 10; n++) await logIn(forged("5.5.5.5", `unknown-${n}`));
     expect((await logIn(forged("5.5.5.5", "unknown-x"))).status).toBe(429);
+  });
+
+  test("on Vercel, its own header names the visitor, and one that the visitor made up changes nothing", async () => {
+    vi.stubEnv("VERCEL", "1");
+    const onVercel = (ip: string, claimed?: string) => ({ "x-real-ip": ip, "x-forwarded-for": ip, ...(claimed && { "cf-connecting-ip": claimed }) });
+    try {
+      for (let n = 0; n < 10; n++) expect((await logIn(onVercel("7.7.7.7", `8.8.8.${n}`))).status).toBe(400);
+      expect((await logIn(onVercel("7.7.7.7"))).status).toBe(429);
+      expect((await logIn(onVercel("7.7.7.8", "7.7.7.7"))).status).toBe(400);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 

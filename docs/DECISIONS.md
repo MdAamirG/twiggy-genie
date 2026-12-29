@@ -1308,4 +1308,4 @@ Milestone 2, which is being built at the same time, uses D68 and D69.
 - **A change to the schema or the dataset** has to be applied with `pnpm db:migrate` and `pnpm db:seed` while only Vercel runs.
 - **Trade-off:** several copies of the API may run at once, and what is in memory is then per copy: the limits per token, Genie's count per model, "still answering", and the signal that an order changed. An open page then hears of a change made elsewhere
   when its stream reconnects, after 100 seconds at most. Orders, carts and confirmations are in the database, so their rules hold.
-- **Limits per IP don't apply there yet,** because they read a header that only Cloudflare in front of Render sets (D47). That includes Genie's daily limit per visitor.
+- **Limits per IP** read `X-Real-IP` there instead of Cloudflare's header (D47). Measured on 29 Dec: it names the visitor, both directly and through the web address, and a made-up one is overwritten.
