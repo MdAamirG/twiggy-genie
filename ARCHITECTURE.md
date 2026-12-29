@@ -16,7 +16,7 @@ flowchart LR
     WEB[apps/web · Next.js<br/>shop UI · Genie chat · cart · tracking]
   end
 
-  subgraph Render[Render · one always-on Node service]
+  subgraph API[Vercel · a Node function]
     API[apps/api · Hono]
     REST[REST /api/*]
     MCP[/mcp · MCP TS SDK<br/>Streamable HTTP/]
@@ -235,7 +235,7 @@ with overnight ranges like 18:00–02:00 handled.
 | Piece | Where | Notes |
 |---|---|---|
 | Web | Vercel Hobby | Rewrites `/api/*` and `/mcp` to the API |
-| API | Render free web service | Kept warm by UptimeRobot hitting `/health`, which doesn't touch the DB (D37). Migrates on boot, and seeds if the dataset changed |
+| API | Vercel Hobby, a project of its own | One bundled function in Singapore, next to the DB (D138). It ran on Render until 29 Dec 2026, and still can: there it migrates on boot, and seeds if the dataset changed |
 | DB | Neon free | Not Render Postgres (free instances expire after 30 days) |
 
 ## 8. Trade-offs

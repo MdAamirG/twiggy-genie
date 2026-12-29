@@ -59,7 +59,7 @@ flowchart TB
   U[Browser] --> WEB[Web app<br/>Next.js on Vercel]
   EXT[Claude, ChatGPT, Cursor,<br/>automated tests] -- "token or OAuth" --> MCP
   WEB -- "/api, /mcp" --> REST
-  subgraph API[API · Hono on Render]
+  subgraph API[API · Hono on Vercel]
     REST[REST /api]
     GENIE[Genie agent]
     MCP["/mcp · 8 tools"]
@@ -341,7 +341,7 @@ without a key. For Genie, put a free [Google AI Studio](https://aistudio.google.
 | `pnpm smoke` | Checks a running API as a grader would. Add an address to check a deployed one |
 | `pnpm evals --full --only 1-7` | Plays some of the evals on the models of the live site. Needs the key, and uses its quota for the day |
 
-**Deployment:** a push to `main` deploys the web app to Vercel and the API to Render, which migrates and seeds its Neon database when it starts.
+**Deployment:** the web app and the API are two Vercel projects, on one Neon database. A push to `main` deploys the web app; the API is deployed with one command (D138).
 The settings are in [ARCHITECTURE.md](ARCHITECTURE.md#7-deployment).
 
 ## Tech stack and layout

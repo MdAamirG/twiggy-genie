@@ -26,7 +26,7 @@ Read before working: `ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/GUARDRAILS.md
 - pnpm workspaces, TypeScript (strict) everywhere, Node 24. Node runs the `.ts` files directly; there is no build step
   (D34), so imports need the `.ts` extension.
 - `apps/web`: Next.js (App Router), Tailwind, shadcn/ui, Vercel AI SDK UI. Deployed on Vercel.
-- `apps/api`: Hono on Node, official MCP TypeScript SDK, Vercel AI SDK (Genie agent). Deployed on Render.
+- `apps/api`: Hono on Node, official MCP TypeScript SDK, Vercel AI SDK (Genie agent). Deployed on Vercel, by command and not by a push (D138).
 - `packages/core`: domain logic + guardrails + Zod schemas. Pure functions where possible; DB access via `packages/db`.
 - `packages/db`: Drizzle schema, migrations, seed. Postgres (Neon) in prod; PGlite when `DATABASE_URL` is empty.
 - `evals/`: end-to-end eval runner (all 40 dataset intents + our multi-turn scripts).
